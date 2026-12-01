@@ -1,6 +1,6 @@
 # Midas Roadmap
 
-Diperbarui 2026-11-18 dari kondisi kode (`AGENTS.md`, `docs/behavior-spec.md`, `docs/slots.md`, `docs/prototype-spec.md`, `docs/rust-plan.md`). Kalau ada yang beda, dokumen-dokumen itu yang menang.
+Diperbarui 2026-12-01 dari kondisi kode (`AGENTS.md`, `docs/behavior-spec.md`, `docs/slots.md`, `docs/prototype-spec.md`, `docs/rust-plan.md`). Kalau ada yang beda, dokumen-dokumen itu yang menang.
 
 Urutan fase: **0 → 1 → 2 → 3 → 4**. Fase berikutnya baru mulai kalau exit criteria fase sebelumnya terpenuhi.
 
@@ -12,7 +12,7 @@ Legenda: `[x]` = kode ada dan teruji unit test; `[ ]` = belum; catatan "browser"
 - Semua nilai dari variable file (Primitives → Semantic), tidak disalin dari antd.
 - Hug/fill/fixed milik node, tidak pernah ditulis engine.
 - Engine generik dan schema-driven. Tidak ada kode khusus per component di engine.
-- Satu stroke, satu penggambar (`strokeStrategyOf` dipakai bersama Play dan codegen).
+- Satu stroke, satu penggambar (`stroke-area` di core Rust, `geometry/stroke-area.js`, dipakai bersama Play dan codegen).
 - Strict: tanpa legacy, tanpa migration shim. File lama di-regenerate.
 - Preview-only state (hover/active/focus) color-only, studio-only, ditolak saat disabled. Animasi hanya di Play/codegen.
 - Tiap perubahan yang menambah aturan, lokasi file, atau known issue: update `AGENTS.md` 1 sampai 3 baris.
@@ -46,16 +46,16 @@ Referensi struktur: `D:\antd-ref\components\<nama>` (read-only).
 | Batch | Component | Status |
 |---|---|---|
 | 1 | Input (kind `text`, `password`, `textarea`) | ✅ Kode selesai. Text dan Password single-line; Textarea (kind `textarea`) multi-line. Browser: lihat `docs/input-managed-text.md`. |
-| 2 | Checkbox, Radio, Switch | ✅ Kode dan template ada. Radio.Group belum dibuat (Tier 3). |
+| 2 | Checkbox, Radio, Switch | ✅ Kode dan template ada. Radio Group sudah ada (batch A, lihat di bawah). |
 | 3 | Tag, Alert | ✅ Kode dan template ada. Alert punya slot icon, close, action, dan Banner. |
 | 2a (tambahan) | Badge, Card, Divider, Avatar, Text, Title, Paragraph, Link, Icon Button, FormItem, List, InputNumber | ✅ Kode ada (registry dan template). Badge corner count belum dibuat. |
 | 4 | Spin, Empty, Search Field | ✅ Kode, test unit, dan browser lulus (2026-11-19). |
 | 5a | Statistic (Tier 0) | ✅ Kode, template, unit test, conformance. Browser lulus (`spin-empty-search.browser.test.mjs`, 2026-11-24). Size xs sampai xl. |
-| 5c | Skeleton (`antd-skeleton`) | 🟡 Satu komponen; Type memilih Text, Paragraph, Avatar, Button, Input, Image, Node. Shape, Avatar Shape, Block, glyph hanya muncul untuk tipe yang punya. Active aktif default. Builder-core 2936 lulus. Browser parity belum; avatar belum punya jarak ke teks. |
-| 5d | Tabs (`antd-tabs` + `antd-tab`, P1) | 🟡 Kode, template, unit test (2026-11-26). Klik tab di Play memilih satu dan mematikan yang lain (toggle `exclusive`). Tambah tab lewat Plus (seperti Breadcrumb), seleksi browser lulus (`tabs.browser.test.mjs`), parity canvas dan Play lulus (`tabs-parity.browser.test.mjs`). Belum: isi panel per tab (menunggu data Prototype), posisi tab, tab kartu, tab bisa diseret. Tutup tab sudah ada (Play, lewat Closable). |
+| 5c | Skeleton (`antd-skeleton`) | 🟡 Satu komponen; Type memilih Text, Paragraph, Avatar, Button, Input, Image, Node. Shape, Avatar Shape, Block, glyph hanya muncul untuk tipe yang punya. Active aktif default. Builder-core 2936 lulus. Browser parity lulus di semua Type dan Size (`skeleton-parity.browser.test.mjs`, 2026-12-01). Avatar belum punya jarak ke teks. |
+| 5d | Tabs (`antd-tabs` + `antd-tab`, P1) | 🟡 Kode, template, unit test (2026-11-26). Klik tab di Play memilih satu dan mematikan yang lain (toggle `exclusive`). Tambah tab lewat Plus (seperti Breadcrumb), seleksi browser lulus (`tabs.browser.test.mjs`), parity canvas dan Play lulus (`tabs-parity.browser.test.mjs`). Belum: isi panel per tab (menunggu data Prototype), posisi tab, tab kartu, tab bisa diseret. Tutup tab sudah ada (Play, lewat Closable). Parity dengan Closable, Centred, dan Fixed indicator lulus di semua Size (`tabs-options-parity.browser.test.mjs`, 2026-12-01). Belum dicover: icon pada tab dan Indicator Align. |
 | 5b | Progress (Tier 0) | ⛔ Diblokir: butuh lebar dalam persen dari parent (bar), belum ada di model sizing node. Perlu keputusan. |
 | A | Pagination, Breadcrumb, Table Toolbar | 🟡 Kode, template, unit test, conformance (2026-11-23). Browser parity lulus (`navigation-toolbar.browser.test.mjs`). Pagination menampilkan halaman sebagai teks (tanpa daftar tombol halaman). Breadcrumb tiga item tetap dengan separator statis "/". Table Toolbar: Filters menunggu Select. |
-| A | Radio Group | 🟡 Satu nilai dari Radio eksklusif di kotak opsi (2026-11-26, keputusan user). Klik di Play dan pilihan di canvas mengosongkan yang lain. Browser lulus (`radio-group.browser.test.mjs`). Belum: prop `options` dan `value` berbasis data, tombol Plus, export state pilihan. |
+| A | Radio Group | 🟡 Satu nilai dari Radio eksklusif di kotak opsi (2026-11-26, keputusan user). Klik di Play dan pilihan di canvas mengosongkan yang lain. Browser lulus (`radio-group.browser.test.mjs`). Plus sudah ada (batch `addable`, mulai dengan dua Radio). Belum: prop `options` dan `value` berbasis data, export state pilihan. |
 | 5+ | Select, Table, dll. | ❌ Belum ada template. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Daftar lengkap dan urutan ada di `docs/specs/web-components.md` (P1 dulu). |
 
 Per component, selesai kalau:
@@ -70,7 +70,7 @@ Per component, selesai kalau:
 
 Catatan: Input (batch 1) memenuhi semua item kode di atas. Item browser tetap terbuka untuk semua component.
 
-**Exit:** semua component P1 di `docs/specs/web-components.md` punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: component P1 yang belum ada (Select, Table, Dialog, Tabs, dan lainnya, lihat batch 5+).
+**Exit:** semua component P1 di `docs/specs/web-components.md` punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: component P1 yang belum ada (Select, Table, dan lainnya, lihat batch 5+). Dialog dan Tabs sudah ada.
 
 ---
 
@@ -80,10 +80,10 @@ Tujuan: preview DOM setia ke canvas dan prototype lengkap.
 
 Prototype (`docs/prototype-spec.md`):
 - [x] Conditional (Round 7: model, validator, Play, panel).
-- [x] Prototype: interaksi punya daftar aksi berurutan (decision 18, versi 2), dan panel bergaya Figma (kartu per interaksi, aksi sebagai blok). Belum: drag untuk mengurutkan aksi.
+- [x] Prototype: interaksi punya daftar aksi berurutan (decision 18, versi 2), dan panel bergaya Figma (kartu per interaksi, aksi sebagai blok). Drag untuk mengurutkan aksi top-level sudah ada (`prototype-drag.browser.test.mjs`). Belum: drag di cabang conditional.
 - [x] Set variable (decision 17): model, validasi, Play (nilai untuk sesi, dokumen tidak ditulis), panel. `set-variable.browser.test.mjs`.
 - [x] Overlay / dropdown / popover (decision 15 dan 16): model, validasi, player, Play, panel. `overlay.browser.test.mjs`, `overlay-panel.browser.test.mjs`. Export overlay tidak direncanakan (prototype preview, bukan kode komponen).
-- [ ] Interaksi template Modal: menunggu template Dialog (Fase 1, batch C). Input dan Alert: Play dicek di browser (`alert.browser.test.mjs`, `input-live.browser.test.mjs`).
+- [x] Interaksi Modal lewat `antd-dialog`: open/close, klik luar, Escape (`dismissKey`), dan loading di Play (`dialog.browser.test.mjs`, 2026-11-26). Input dan Alert: Play dicek di browser (`alert.browser.test.mjs`, `input-live.browser.test.mjs`).
 
 Fidelity Play:
 - [ ] Grid layout di Play — **ditunda (2026-11-26)**. Desain tetap CSS grid 12 kolom (keputusan 2026-11-25), tapi belum dibangun: grid bukan tipe layout di model dokumen (hanya horizontal, vertical, dan none), dan butuh perubahan canvas, engine, Play, dan codegen. Dikerjakan hanya kalau ada kasus pakai yang butuh reflow kolom (form, dashboard) yang tidak tercapai dengan nested auto layout.
@@ -97,7 +97,7 @@ Di luar daftar ini tapi masih rencana (lihat `docs/play-from-tsx.md`, `docs/form
 - [ ] Play dari TSX (langkah 1 sampai 9)
 - [ ] Validasi FormItem (rules, validateStatus, trigger)
 
-**Exit:** flow prototype dengan conditional, variable, dan overlay jalan di Play tanpa beda dengan canvas. **Belum terpenuhi**: variable dan overlay belum ada.
+**Exit:** flow prototype dengan conditional, variable, dan overlay jalan di Play tanpa beda dengan canvas. **Terpenuhi, sisa grid**: conditional, variable (`set-variable`), dan overlay sudah jalan di Play. Grid layout masih ditunda.
 
 ---
 
@@ -159,6 +159,7 @@ Status: **belum mulai.** Icon saat ini masih dari page `Icons` dan `ICON_SET` (l
 - Test `selColorSwatch` tidak ada di repo (triase 2026-10-31) — isu basi, ditutup.
 - Hampir semua fix terbaru belum diverifikasi di browser (tanpa browser automation). Checklist ada di `docs/manual-test.md`, `docs/slots.md` bagian 6, dan `docs/input-managed-text.md` bagian 6.
 - Suite browser punya kegagalan yang sudah diketahui (lihat `AGENTS.md`, Known issues).
+- `spin-empty-search.browser.test.mjs` (Switch, Statistic, Spin, Empty, Search Field): tercatat lulus (2026-11-19 dan 2026-11-24), dan Play dicek manual aman (2026-12-01). Satu run ulang di 2026-12-01 gagal di kelima kasus pada selisih piksel (geometri lolos, screenshot Play kosong abu-abu). Dugaan: harness, belum dibuktikan. `paragraph-parity.browser.test.mjs` (2026-12-01, baru) gagal dengan pola yang sama: geometri lolos, selisih piksel 21 sampai 31% di Ellipsis-Expand dan Copyable.
 - 2026-11-17, langkah 1 (exporter): `.jsx` untyped tidak lagi memuat sintaks TypeScript (`codegen.js`, `fillHelpers(false)`); hash pin Button dan Input di `icon-button-wave.test.js` di-repin setelah diff hanya memuat anotasi yang dibuang. 2626 tes builder-core lulus. `export-parity`: Button lulus. Input gagal di keadaan kosong: input tidak berada di posisi yang sama antara export dan Play (sm, md, lg, xl, "empty"). Itu selisih geometri yang sudah tercatat sebagai drift (placeholder tanpa elemen Play, gap nilai), belum diperbaiki. Satu percobaan pertama juga gagal karena navigasi halaman, tidak terulang di percobaan kedua.
 - 2026-11-17, lanjutan: `export-parity` lulus penuh (Button dan Input). Penyebab selisih Input: `syncParts` (`midas.js`) menghapus salinan placeholder master saat value terisi, lalu menyalin ulang saat ganti Size, sehingga ada dua layer placeholder. Sekarang hanya part yang dibuat instance sendiri yang dihapus. `parts` browser lulus. Unit test studio: 6 gagal di `desktopBridge.test.js`, sama dengan kode sebelum perubahan (sudah ada sebelumnya, bukan dari perubahan ini).
 - 2026-11-17, langkah 2 (tes basi): `input-live` dan `limits` lulus setelah locator dipersempit ke `input.input-value` (frame Play memuat InputNumber dari stage yang sama). `strict-parity`: ekspektasi outline Input dimatikan (outline transparan saat rest) dan check placeholder kini memastikan tepat dua baris, Input dan placeholder. Yang masih gagal, keputusan Anda: (1) Input piksel 8,0 sampai 8,5% vs batas 8% (sisa rasterizer?); (2) Button xl outline 0,68px vs 0,5px (geometri, bukan tes). Selisih teks Button xs rest (1,13px) berubah-ubah antar run.
