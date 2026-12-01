@@ -31,10 +31,15 @@ export function stepValue(current, direction, { min, max, step, precision }) {
 
 const numberOf = text => (text === null || text === '' ? null : Number.isFinite(Number(text)) ? Number(text) : null);
 
-/** Takes a root out: its exit runs, then it is hidden. A disabled root does not dismiss. */
+/**
+ * Takes a root out: its exit runs, then it is hidden. A root with no exit motion has no transition to wait for, so it is hidden at once (a
+ * Tab's close). A disabled root does not dismiss.
+ */
 function dismissRoot(root) {
     if (root.hasAttribute('aria-disabled') || root.hasAttribute('disabled')) return false;
     root.setAttribute('data-dismissed', '');
+    const style = root.ownerDocument?.defaultView?.getComputedStyle(root);
+    if (style && parseFloat(style.transitionDuration) === 0) { root.style.display = 'none'; return true; }
     root.addEventListener?.('transitionend', e => { if (e.target === root) root.style.display = 'none'; });
     return true;
 }

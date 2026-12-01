@@ -51,18 +51,40 @@ export const TAB = {
         iconPlacement: { ...ICON_PROPS.iconPlacement, visibleIf: { prop: 'hasIcon', is: true } },
         active: { source: 'literal', type: 'boolean', default: false },
         disabled: { source: 'literal', type: 'boolean', default: false },
+        // Card: the tab is a boxed tab with a fill, a border and padding (antd's card tabs). The Tabs sets it and its tabs follow.
+        // Card: the label is centred, and the tab takes antd's card fill (inactive) or the container colour (active, the derived cardActive).
+        card: { source: 'literal', type: 'boolean', default: false, node: { key: 'row', field: 'primaryAlign', values: { true: 'center', false: 'start' } } },
+        cardActive: { source: 'literal', type: 'boolean', default: false, derived: { when: { all: [{ prop: 'card', is: true }, { prop: 'active', is: true }] } } },
     },
     tokens: {
-        fromSize: ['textTypography', 'paddingX', 'paddingY', 'gap', 'iconSize'],
-        fromVariant: ['bg', 'bg-hover', 'bg-active', 'indicatorHeight', 'fg', 'fg-hover', 'fg-active', 'fg-disabled', 'indicator', 'indicator-active'],
+        fromSize: ['textTypography', 'paddingX', 'paddingXCard', 'paddingY', 'paddingYCard', 'gap', 'iconSize', 'radiusTop', 'radiusCard', 'borderWidth', 'borderWidthCard'],
+        fromVariant: ['bg', 'bg-hover', 'bg-active', 'bgCard', 'bgCardActive', 'border', 'borderCard', 'borderBottom', 'indicatorHeight', 'indicatorHeightCard', 'fg', 'fg-hover', 'fg-active', 'fg-disabled', 'indicator', 'indicator-active'],
     },
     tokenKinds: {
-        textTypography: 'typography', paddingX: 'length', paddingY: 'length', gap: 'length', iconSize: 'length', indicatorHeight: 'length',
-        bg: 'color', 'bg-hover': 'color', 'bg-active': 'color', fg: 'color', 'fg-hover': 'color', 'fg-active': 'color', 'fg-disabled': 'color', indicator: 'color', 'indicator-active': 'color',
+        textTypography: 'typography', paddingX: 'length', paddingXCard: 'length', paddingY: 'length', paddingYCard: 'length', gap: 'length', iconSize: 'length', indicatorHeight: 'length', indicatorHeightCard: 'length',
+        radiusTop: 'length', radiusCard: 'length', borderWidth: 'length', borderWidthCard: 'length',
+        bg: 'color', 'bg-hover': 'color', 'bg-active': 'color', bgCard: 'color', bgCardActive: 'color', border: 'color', borderCard: 'color', borderBottom: 'color', fg: 'color', 'fg-hover': 'color', 'fg-active': 'color', 'fg-disabled': 'color', indicator: 'color', 'indicator-active': 'color',
     },
     tokenRoles: {
-        textTypography: roleLadder(['text-xs', 'text-sm', 'text-base', 'text-base', 'text-lg']),
-        paddingX: spaceLadder([8, 12, 16, 16, 24]),
+        // The same type ladder as Button's label: the Size steps are the font size.
+        textTypography: { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg', xl: 'text-xl', default: 'text-base' },
+        // Line: no padding across, no box. Card: antd's card padding (8 across at sm, 16 at md and up; 4 and 8 down, paddingY lg is 12 here, antd 11).
+        paddingX: 'padding-none',
+        paddingXCard: spaceLadder([8, 8, 16, 16, 16]),
+        paddingYCard: spaceLadder([4, 4, 8, 8, 12]),
+        radiusTop: 'radius-none',
+        radiusCard: 'radius-lg',
+        borderWidth: 'border-width-none',
+        borderWidthCard: 'border-width',
+        border: 'transparent',
+        borderCard: 'border-secondary',
+        // antd's card fills: the inactive tab a faint fill, the active one the container colour. Line has none (transparent).
+        bgCard: 'bg-subtle',
+        bgCardActive: 'bg',
+        // antd hides the card's ink bar: the bar is zero high on a card.
+        indicatorHeightCard: 'border-width-none',
+        // The bottom edge is the border colour; only Active takes it away (antd's active card joins the content). Line has no border width, so it does not show.
+        borderBottom: 'border-secondary',
         paddingY: spaceLadder([8, 8, 12, 12, 16]),
         gap: roleLadder(['gap-xs', 'gap-sm', 'gap', 'gap-lg', 'gap-xl']),
         iconSize: roleLadder(['icon-xs', 'icon-sm', 'icon-md', 'icon-lg', 'icon-xl']),
@@ -78,14 +100,20 @@ export const TAB = {
         'indicator-active': 'brand',
     },
     // Active takes the brand text and the brand indicator; disabled is declared last, so it wins over active.
+    // Card is declared last, so its ink bar is hidden (antd hides it on a card) even while the tab is active. antd's card has a fill, but
+    // the page shows none, so a card has no background. shortcut: a card's bottom corners and its active bottom border (antd hides it) are
+    // still drawn: one border colour per tab, no per-side token yet.
     persistentStates: {
-        active: { prop: 'active', tokens: { fg: 'fg-active', indicator: 'indicator-active', bg: 'bg-active' } },
+        card: { prop: 'card', tokens: { bg: 'bgCard', border: 'borderCard', borderWidth: 'borderWidthCard', radiusTop: 'radiusCard', paddingX: 'paddingXCard', paddingY: 'paddingYCard', indicatorHeight: 'indicatorHeightCard' } },
+        active: { prop: 'active', tokens: { fg: 'fg-active', indicator: 'indicator-active', bg: 'bg-active', borderBottom: 'bg' } },
         disabled: { prop: 'disabled', tokens: { fg: 'fg-disabled' } },
+        // Active card: its own fill, over Card's and Active's (its selector has two attributes, so it wins by specificity, not by order).
+        cardActive: { prop: 'cardActive', tokens: { bg: 'bgCardActive' } },
     },
     previewStates: {
         hover: { fg: 'fg-hover', bg: 'bg-hover' },
     },
-    statePseudo: { active: '[data-active]', disabled: ':disabled', hover: ':hover' },
+    statePseudo: { card: '[data-card]', active: '[data-active]', cardActive: '[data-card-active]', disabled: ':disabled', hover: ':hover' },
     // One of the tabs is the selected one: a click selects this tab and deselects the others in its box (Play), the way the Behavior tab's toggle does.
     // Closing takes the tab out of the bar (Play); the canvas keeps it.
     press: [{ slot: 'closer', dismiss: true }],
@@ -97,7 +125,7 @@ export const TAB = {
     ],
     display: {
         // antd's line tab: the label has the vertical padding, and the bar sits flush under it at the tab's bottom edge (on the baseline).
-        root: { fill: 'bg', paddingX: 'paddingX' },
+        root: { fill: 'bg', stroke: 'border', strokeBottom: 'borderBottom', strokeWidth: 'borderWidth', radiusTop: 'radiusTop', paddingX: 'paddingX' },
         row: { gap: 'gap', paddingY: 'paddingY' },
         label: { fill: 'fg', typography: 'textTypography' },
         ...ICON_DISPLAY,

@@ -529,7 +529,7 @@ function openLayoutSettings(anchor) {
     document.addEventListener('pointerdown', lyPop.away, true);
     renderLayoutSettings();
     mountFloatingWindow(el, { anchor: anchor, closeHtml: icon('close', 14) });
-    el.addEventListener('click', e => {
+    el.addEventListener('change', e => {
         const t = e.target.closest('[data-ly-set]');
         if (t)
             setLayoutSetting(t.dataset.lySet, t.value === 'true' ? true : t.value === 'false' ? false : t.value);
@@ -732,7 +732,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
     const el = e.target;
     if (el.matches?.('[data-ly-abs]')) {
-        transaction('Absolute position', () => { for (const n of selected()) { n.layoutPositioning = el.checked ? 'absolute' : 'auto'; doc.touch(n); } });
+        transaction('Absolute position', () => { for (const n of selected()) { n.layoutPositioning = el.checked ? 'absolute' : 'auto'; if (el.checked) moveToLastChild(n); doc.touch(n); } });
     }
 });
 
@@ -3671,6 +3671,7 @@ document.addEventListener('click', e => {
         transaction(abs ? 'Float layer' : 'Return to auto layout', () => { for (const n of selected()) {
             if (isAutoLayout(doc.get(n.parentId))) {
                 n.layoutPositioning = abs ? 'absolute' : 'auto';
+                if (abs) moveToLastChild(n);
                 doc.touch(n);
             }
         } });
@@ -10143,7 +10144,7 @@ function renderLayers() {
         if (depth > 50 || visited.has(parent) || rowCount >= MAX_ROWS)
             return;
         visited.add(parent);
-        for (const n of [...doc.children(parent)].reverse()) {
+        for (const n of doc.children(parent)) {
             if (!n.parentId && n.isOverlay) continue; // overlay instances live in the target panel, not the main tree
             if (rowCount >= MAX_ROWS) {
                 html += '<div class="layer-group"><div class="layer-row dim" style="padding:6px 14px;font-size:11px;opacity:0.65;font-style:italic">…remaining layers hidden (use search to filter)</div></div>';
@@ -11019,7 +11020,9 @@ function syncPropagated(inst, template) {
             const itemValues = resolveProps(templateOfInstance(item), item.behavior?.props ?? {});
             for (const [from, to] of Object.entries(def.propagate)) {
                 if (itemValues[to] === values[from]) continue;
-                item.behavior = setInstanceValue(item, componentById(item.sourceId), to, values[from]);
+                // Through the same plan as a prop edit, so a newly shown icon slot takes its default (a Closable tab's close icon).
+                const master = componentById(item.sourceId);
+                item.behavior = planInstanceEdit({ instance: item, master, prop: to, value: values[from], parent: layer, siblings: doc.children(layer.id), iconDefaults: { defaultIcon: defaultIconId(), roleIcons: roleIconIds(), modes: instanceModeNamesOf(item, master?.behavior) } }).behavior;
                 doc.touch(item); syncInstance(item);
             }
         }
@@ -11976,7 +11979,7 @@ function cloneNodes(roots, offset = 20, asInstance = false, report = []) {
             if (src.id === root.id) {
                 copy.x += offset;
                 copy.y += offset;
-                copy.name = asInstance ? src.name : src.name + ' copy';
+                copy.name = asInstance ? src.name : duplicateName(src);
                 results.push(copy);
             }
             if (asInstance) {
@@ -12011,6 +12014,66 @@ function cloneNodes(roots, offset = 20, asInstance = false, report = []) {
         }
     return results;
 }
+/** A duplicate's name, as Figma's: a name ending in a number counts up ("Frame 5" → "Frame 6"); a name without one is kept. */
+function nextLayerName(name) {
+    const m = /^(.*?)(\d+)$/.exec(name);
+    return m ? m[1] + (Number(m[2]) + 1) : name;
+}
+/**
+ * The name of a duplicate. A text layer named with a number takes the next number after the largest one among its siblings (a copy of
+ * "1" stays "1"); any other layer counts up its own name (nextLayerName).
+ */
+function duplicateName(src) {
+    if (src.type !== 'text' || !/^\d+$/.test(src.name ?? ''))
+        return nextLayerName(src.name);
+    if (src.name === '1')
+        return '1';
+    const largest = Math.max(...doc.children(src.parentId).filter(c => c.type === 'text' && /^\d+$/.test(c.name ?? '')).map(c => Number(c.name)));
+    return String(largest + 1);
+}
+/** The name a new layer of this type starts with ("Rectangle", "Ellipse", "Frame", "Line"). */
+function layerLabelOf(type) {
+    return { rect: 'Rectangle' }[type] ?? type[0].toUpperCase() + type.slice(1);
+}
+/** A new layer's name, as Figma's: the label and the next number after the largest of that label in the file ("Frame 1", then "Frame 2"). */
+function newLayerName(label) {
+    const re = new RegExp(`^${label} (\\d+)$`);
+    const largest = Math.max(0, ...doc.nodes.map(n => re.exec(n.name ?? '')?.[1]).filter(Boolean).map(Number));
+    return `${label} ${largest + 1}`;
+}
+/** The layer and its children, in the order they have in the document. */
+function blockOf(n) {
+    const ids = new Set([n.id, ...doc.descendants(n.id).map(d => d.id)]);
+    return { ids, nodes: doc.nodes.filter(d => ids.has(d.id)) };
+}
+/** Moves a layer and its children to the end of its parent's children, the last child: the bottom of the layer panel and the front of the canvas. */
+function moveToLastChild(n) {
+    const { ids, nodes } = blockOf(n);
+    const kept = doc.nodes.filter(d => !ids.has(d.id));
+    let at = kept.length;
+    if (n.parentId) {
+        const inParent = new Set([n.parentId, ...doc.descendants(n.parentId).map(d => d.id)]);
+        at = kept.reduce((last, d, k) => (inParent.has(d.id) ? k + 1 : last), 0);
+    }
+    doc.nodes.splice(0, doc.nodes.length, ...kept.slice(0, at), ...nodes, ...kept.slice(at));
+    doc.refresh();
+}
+/**
+ * A copy lands next to the layer it copies, with its children. In an auto layout the copy goes after it (the layer panel and the flow grow
+ * down); in a plain frame it goes before it (the copy grows up in the panel, and the layer keeps its place). `copies[i]` copies `sources[i]`.
+ */
+function placeCopiesAfter(sources, copies) {
+    copies.forEach((copy, i) => {
+        const { ids, nodes } = blockOf(copy);
+        const kept = doc.nodes.filter(d => !ids.has(d.id));
+        const from = blockOf(sources[i]).ids;
+        const parent = doc.get(sources[i].parentId);
+        const plain = !!parent && !isAutoLayout(parent);
+        const at = plain ? Math.max(0, kept.findIndex(d => from.has(d.id))) : kept.reduce((last, d, k) => (from.has(d.id) ? k + 1 : last), 0);
+        doc.nodes.splice(0, doc.nodes.length, ...kept.slice(0, at), ...nodes, ...kept.slice(at));
+    });
+    doc.refresh();
+}
 function duplicate() {
     if (!state.selection.size || refusedManaged('duplicate', selectedRoots()))
         return;
@@ -12022,6 +12085,7 @@ function duplicate() {
         if (roots.length && roots.every(n => !n.parentId && n.type === 'frame')) {
             const boxes = roots.map(n => doc.world(n.id).box).filter(Boolean);
             const copies = cloneNodes(roots, 0, false, dropped);
+            placeCopiesAfter(roots, copies);
             if (boxes.length) {
                 const minX = Math.min(...boxes.map(b => b.x)), maxR = Math.max(...boxes.map(b => b.x + b.w));
                 const dx = Math.round((maxR - minX) + 48);
@@ -12033,7 +12097,9 @@ function duplicate() {
             select(copies.map(n => n.id));
         }
         else {
-            const copies = cloneNodes(roots, 20, false, dropped);
+            // A layer inside a frame copies to the same place (its parent places it: an auto layout by its flow); only top-level layers step aside.
+            const copies = cloneNodes(roots, roots.every(n => n.parentId) ? 0 : 20, false, dropped);
+            placeCopiesAfter(roots, copies);
             select(copies.map(n => n.id));
         }
     });
@@ -12253,7 +12319,8 @@ function pasteNodes(data, payload, target, report = []) {
     const added = doc.nodes.splice(startLen);
     let at;
     if (target.kind === 'into') {
-        const first = flipped && doc.nodes.find(n => n.parentId === parent.id);
+        // A plain frame's paste grows up in the layer panel: before its first child. An auto layout keeps the end (or the flip's start).
+        const first = (flipped || !isAutoLayout(parent)) && doc.nodes.find(n => n.parentId === parent.id);
         at = first ? doc.nodes.indexOf(first) : doc.nodes.length;
     }
     else
@@ -12552,7 +12619,7 @@ function instantiate(id, at = null, parent = null, opts = {}) {
             select([root.id]);
     });
 }
-function createAtCenter(type, props = {}) { const c = screenToWorld(area.clientWidth / 2, area.clientHeight / 2); let n; transaction(`Insert ${type}`, () => { n = node(type, props); n.x = Math.round(c.x - n.w / 2); n.y = Math.round(c.y - n.h / 2); doc.add(n); select([n.id]); }); return n; }
+function createAtCenter(type, props = {}) { const c = screenToWorld(area.clientWidth / 2, area.clientHeight / 2); let n; transaction(`Insert ${type}`, () => { n = node(type, props.name || type === 'text' ? props : { ...props, name: newLayerName(layerLabelOf(type)) }); n.x = Math.round(c.x - n.w / 2); n.y = Math.round(c.y - n.h / 2); doc.add(n); select([n.id]); }); return n; }
 function createTextAtCenter(text) { const n = createAtCenter('text', { text, name: text.slice(0, 28), w: 360, h: 70, fontSize: 28, fills: paintOf(contrastTextColor(null)) }); n.h = layoutText(n).height; doc.touch(n); changed({ commit: true }); }
 function insertAsset(type) {
     const center = screenToWorld(area.clientWidth / 2, area.clientHeight / 2);
@@ -13672,7 +13739,7 @@ function pointerDown(e) {
         const under = closeToSlot(resolveSetTarget(hitTest(w, { framesOnly: true }), w)),
             // A section can sit inside another section (the nearest one under the pointer), never inside a plain frame.
             parent = isSection ? [under, ...(under ? doc.ancestors(under) : [])].find(a => a?.isSection) || null : under, inv = parent ? doc.world(parent.id).inverse : identity(), local = (pt => ({ x: Math.round(pt.x), y: Math.round(pt.y) }))(point(inv, w.x, w.y)), type = isSection ? 'frame' : state.tool;
-        const n = doc.add(node(type, { x: local.x, y: local.y, w: .1, h: .1, parentId: parent?.id || null, name: isSection ? 'Section' : type === 'frame' ? 'Frame' : type[0].toUpperCase() + type.slice(1), ...(isSection ? { isSection: true, clip: false } : {}), fills: paintOf(isSection ? '#f1f0f4' : type === 'frame' ? '#ffffff' : type === 'line' ? 'none' : '#8fbcf0'), stroke: type === 'line' ? '#0058CA' : '#000000', strokeWidth: type === 'line' ? 2 : 0, radius: 0 }));
+        const n = doc.add(node(type, { x: local.x, y: local.y, w: .1, h: .1, parentId: parent?.id || null, name: newLayerName(isSection ? 'Section' : layerLabelOf(type)), ...(isSection ? { isSection: true, clip: false } : {}), fills: paintOf(isSection ? '#f1f0f4' : type === 'frame' ? '#ffffff' : type === 'line' ? 'none' : '#8fbcf0'), stroke: type === 'line' ? '#0058CA' : '#000000', strokeWidth: type === 'line' ? 2 : 0, radius: 0 }));
         state.selection = new Set([n.id]);
         state.gesture = { kind: 'create', id: n.id, start: w, localStart: local, parentInverse: inv, type };
         // Frames/sections show only their bounding box while drawing; the background comes back on release.

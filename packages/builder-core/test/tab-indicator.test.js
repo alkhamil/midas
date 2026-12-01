@@ -31,7 +31,7 @@ test('the box places the indicator by Align, centred by default', () => {
 
 test('Tabs propagates its indicator props to the tab it makes', () => {
     const slot = tabs.slots.find(s => s.id === 'items');
-    assert.deepEqual(slot.propagate, { indicatorWidth: 'indicatorWidth', indicatorFixed: 'indicatorFixed', indicatorAlign: 'indicatorAlign', closable: 'closable' });
+    assert.deepEqual(slot.propagate, { indicatorWidth: 'indicatorWidth', indicatorFixed: 'indicatorFixed', indicatorAlign: 'indicatorAlign', closable: 'closable', card: 'card' });
     for (const [from, to] of Object.entries(slot.propagate)) {
         assert.ok(tabs.props[from], `Tabs has ${from}`);
         assert.ok(tab.props[to], `Tab has ${to}`);

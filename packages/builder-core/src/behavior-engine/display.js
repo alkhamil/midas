@@ -21,6 +21,10 @@ export const NODE_PROPERTIES = {
         paddingEnd: { kind: 'length', css: 'padding-inline-end' },
         gap: { kind: 'length', css: 'gap' },
         height: { kind: 'length', css: 'height' },
+        // The two top corners only (a card tab's top, antd's card tabs): the box's radius is the top's, the bottom corners stay square.
+        radiusTop: { kind: 'length', css: ['border-top-left-radius', 'border-top-right-radius'] },
+        // The bottom edge's stroke colour, over the box's stroke (a card tab's bottom: an active tab takes it away, antd's card tabs).
+        strokeBottom: { kind: 'color', css: 'border-bottom-color' },
         // The corners at the end side only (the right ones in a left to right row): a handler column attached to the right edge.
         radiusEnd: { kind: 'length', css: ['border-top-right-radius', 'border-bottom-right-radius'] },
         // A floor under the box's height: the box hugs its content and is never shorter than the token.

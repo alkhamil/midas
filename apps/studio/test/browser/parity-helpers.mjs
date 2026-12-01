@@ -112,7 +112,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     await page.evaluate(id => window.midas.select([id]), rootId);
     await page.locator('#play').click();
     await page.waitForSelector('.play-overlay');
-    // Actual size (1:1), so Play and the canvas are the same scale. The default fits the window. The viewport is white unless the caller gives the
+    // Responsive (1:1, the frame takes the window), so Play and the canvas are the same scale and nothing spills off the left edge: Actual size
+    // centres a frame wider than the window, and the part that spills left cannot be scrolled to. The viewport is white unless the caller gives the
     // canvas's backdrop: Play's default dark background would hide a dark stroke, and the pixels compared are the component's own box.
     await page.locator('.play-overlay [aria-label="View options"]').click();
     await page.locator('.play-overlay [data-background]').evaluate((el, background) => {
@@ -120,9 +121,9 @@ export async function playTree(page, rootId, name, clipSize = null, background =
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }, background);
-    await page.locator('.play-overlay [data-mode="actual-size"]').click();
+    await page.locator('.play-overlay [data-mode="responsive"]').click();
     // The view menu stays open after a choice, and its panel would sit on the shot: Esc closes an open menu first (prototype-spec.md).
-    if (await page.locator('.play-overlay [data-mode="actual-size"]').isVisible()) await page.keyboard.press('Escape');
+    if (await page.locator('.play-overlay [data-mode="responsive"]').isVisible()) await page.keyboard.press('Escape');
     // The stage is laid out at scale 1 (no transform) before anything is measured; the frames after it let the layout and the first paint settle.
     await page.waitForFunction(() => { const s = document.querySelector('.play-overlay .play-stage'); return !!s && (s.style.transform === '' || s.style.transform === 'none'); });
     await settle(page, 6);
