@@ -146,6 +146,7 @@ export function instancePanel(instance, master, collections, modes) {
             rows.push({
                 prop: name,
                 kind: 'variable',
+                control: def.control,
                 label: def.collection,
                 value: modes[name] ?? null,
                 options: collection ? options(collection.modes ?? []) : [],

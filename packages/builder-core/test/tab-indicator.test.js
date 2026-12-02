@@ -31,9 +31,14 @@ test('the box places the indicator by Align, centred by default', () => {
 
 test('Tabs propagates its indicator props to the tab it makes', () => {
     const slot = tabs.slots.find(s => s.id === 'items');
-    assert.deepEqual(slot.propagate, { indicatorWidth: 'indicatorWidth', indicatorFixed: 'indicatorFixed', indicatorAlign: 'indicatorAlign', closable: 'closable', card: 'card' });
-    for (const [from, to] of Object.entries(slot.propagate)) {
+    assert.deepEqual(slot.propagate, { indicatorWidth: 'indicatorWidth', indicatorSize: { prop: 'indicatorFixed', is: 'custom' }, indicatorAlign: 'indicatorAlign', closable: 'closable', hasIcon: 'hasIcon', type: { prop: 'card', is: 'card' }, showIndicator: 'showIndicator' });
+    for (const [from, spec] of Object.entries(slot.propagate)) {
         assert.ok(tabs.props[from], `Tabs has ${from}`);
-        assert.ok(tab.props[to], `Tab has ${to}`);
+        assert.ok(tab.props[typeof spec === 'string' ? spec : spec.prop], `Tab has ${typeof spec === 'string' ? spec : spec.prop}`);
     }
+});
+
+test('Tabs Type is a segmented variable (normal | card), and the indicator box is shown by the Tab switch', () => {
+    assert.deepEqual(tabs.props.type, { source: 'variable', collection: 'Type', modes: ['normal', 'card'], defaultMode: 'normal', control: 'segmented' });
+    assert.deepEqual(tab.anatomy.find(a => a.id === 'indicatorBox').shownWhen, { prop: 'showIndicator', is: true });
 });

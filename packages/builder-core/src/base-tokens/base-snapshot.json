@@ -983,6 +983,26 @@
     },
     {
       "collection": "Primitives",
+      "name": "size/neg1",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": -1
+        }
+      }
+    },
+    {
+      "collection": "Primitives",
+      "name": "size/neg2",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": -2
+        }
+      }
+    },
+    {
+      "collection": "Primitives",
       "name": "size/3",
       "type": "number",
       "values": {
@@ -4563,6 +4583,8 @@
       "Primitives/secondary/900",
       "Primitives/size/0",
       "Primitives/size/2",
+      "Primitives/size/neg1",
+      "Primitives/size/neg2",
       "Primitives/size/3",
       "Primitives/size/4",
       "Primitives/size/5",

@@ -57,9 +57,10 @@ function propProblems(name, def, props) {
     }
     if (def.visibleIf !== undefined) out.push(...conditionProblems(def.visibleIf, props, `prop "${name}" visibleIf`));
     if (def.control !== undefined) {
+        const count = def.source === 'variable' ? def.modes?.length : def.options?.length;
         if (def.control !== 'segmented') out.push(`prop "${name}" control "${def.control}" is not segmented`);
-        else if (def.type !== 'enum') out.push(`prop "${name}" control "segmented" needs an enum prop`);
-        else if (!Array.isArray(def.options) || def.options.length < 2 || def.options.length > 3) out.push(`prop "${name}" control "segmented" takes 2 to 3 options`);
+        else if (def.source === 'literal' && def.type !== 'enum') out.push(`prop "${name}" control "segmented" needs an enum prop`);
+        else if (!(count >= 2 && count <= 3)) out.push(`prop "${name}" control "segmented" takes 2 to 3 options`);
     }
     // A remembered prop keeps its value while a switch hides it, so it only means something on a prop that a visibleIf hides.
     if (def.remembered !== undefined) {
@@ -232,6 +233,7 @@ export function validateTemplateSchema(schema, { templateIds, schemas } = {}) {
     out.push(...elementProblems(schema));
     if (schema.rootLayout !== undefined && !['horizontal', 'vertical'].includes(schema.rootLayout)) out.push(`rootLayout "${schema.rootLayout}" must be horizontal or vertical`);
     if (schema.rootPrimaryAlign !== undefined && !['start', 'center', 'end'].includes(schema.rootPrimaryAlign)) out.push(`rootPrimaryAlign "${schema.rootPrimaryAlign}" must be start, center or end`);
+    if (schema.rootReverseZ !== undefined && typeof schema.rootReverseZ !== 'boolean') out.push('rootReverseZ must be true (first on top) or false (last on top)');
     if (schema.rootWidth !== undefined && !(typeof schema.rootWidth === 'number' && Number.isFinite(schema.rootWidth) && schema.rootWidth > 0)) out.push('rootWidth must be a positive number of px');
     if (schema.rootAlign !== undefined && !['start', 'center', 'end'].includes(schema.rootAlign)) out.push(`rootAlign "${schema.rootAlign}" must be start, center or end`);
     if (schema.isControl !== undefined && typeof schema.isControl !== 'boolean') out.push('isControl must be true or false');
@@ -478,8 +480,17 @@ function propagateProblems(slot, props, schemas, tag) {
     if (!isPlainObject(map)) return [`${tag} propagate must be an object`];
     const child = schemas?.get(slot.seed?.[0]?.template ?? slot.accepts?.[0]);
     const out = [];
-    for (const [ownerProp, itemProp] of Object.entries(map)) {
+    for (const [ownerProp, target] of Object.entries(map)) {
         if (!props?.[ownerProp]) { out.push(`${tag} propagates "${ownerProp}", which is not a prop of this template`); continue; }
+        // A variable mode or an enum option may set a boolean: { prop, is } is true while the owner's mode or option is `is` (the Tabs' Type card sets the tabs' card).
+        if (isPlainObject(target)) {
+            const owner = props[ownerProp];
+            const modeOk = owner.source === 'variable' ? Array.isArray(owner.modes) && owner.modes.includes(target.is) : owner.type === 'enum' && Array.isArray(owner.options) && owner.options.includes(target.is);
+            if (!modeOk) out.push(`${tag} propagate "${ownerProp}" names "${target.is}", which is not a mode or option of it`);
+            else if (child && child.props?.[target.prop]?.type !== 'boolean') out.push(`${tag} propagate "${ownerProp}" must set a boolean prop of the item template`);
+            continue;
+        }
+        const itemProp = target;
         if (child && !child.props?.[itemProp]) out.push(`${tag} propagate names "${itemProp}", which is not a prop of the item template`);
         else if (child && child.props[itemProp].type !== props[ownerProp].type) out.push(`${tag} propagate pairs "${ownerProp}" with "${itemProp}", which have different types`);
     }

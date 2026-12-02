@@ -9,7 +9,7 @@ import { literalFields } from '../src/behavior-engine/display.js';
 const tabs = TEMPLATES.get('antd-tabs');
 
 /** The box's field values a set of props writes. */
-const boxFields = props => Object.fromEntries(literalFields(tabs, props).filter(w => w.key === 'itemsBox').map(w => [w.field, w.value]));
+const boxFields = props => Object.fromEntries(literalFields(tabs, props).filter(w => w.key === 'root').map(w => [w.field, w.value]));
 
 test('Tabs is valid with Centred, hugs its tabs, and has a baseline under them', () => {
     assert.deepEqual(validateTemplateSchema(tabs, { templateIds: new Set(TEMPLATES.keys()) }), []);
@@ -21,6 +21,6 @@ test('Tabs is valid with Centred, hugs its tabs, and has a baseline under them',
 });
 
 test('centred centres the tabs in the box; off puts them at the start', () => {
-    assert.equal(boxFields({ centered: true }).primaryAlign, 'center');
-    assert.equal(boxFields({ centered: false }).primaryAlign, 'start');
+    assert.equal(boxFields({ centered: true }).counterAlign, 'center');
+    assert.equal(boxFields({ centered: false }).counterAlign, 'start');
 });

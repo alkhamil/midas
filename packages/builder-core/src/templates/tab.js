@@ -4,8 +4,8 @@ import { ICON_DEFS, ICON_DISPLAY, ICON_END, ICON_PROPS, ICON_START } from './ico
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Tab (antd Tabs item): one tab in a Tabs' row, a label over an indicator. An optional icon sits before or after the label, in the same row. Variant is underline only (a bar under the label, brand when the tab is
-// active). Active is exclusive in its box: a click in Play, or turning it on in the Behavior tab,
-// turns it off on the other tabs (the toggle's `exclusive`). Size is the one variable dimension besides Variant. Ant Design structure only.
+// active). Type is normal or card: the card's border, fill and radius are its modes, so the canvas and Play draw them from the variable (its padding stays a persistent state, by Size). Active is exclusive in its box: a click in Play, or turning it on in the Behavior tab,
+// turns it off on the other tabs (the toggle's `exclusive`). Size is the one variable dimension besides Variant and Type. Ant Design structure only.
 
 /** The close is quiet and darkens on hover (Play and the export only). */
 const CLOSE_TOKENS = { colour: 'fg', disabledColour: 'fg', size: 'iconSize', hoverColour: 'fg-hover' };
@@ -28,16 +28,20 @@ export const TAB = {
         { id: 'closer', kind: 'frame', parent: 'row', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', managed: true, shownWhen: { prop: 'closable', is: true } },
         { id: 'close', kind: 'icon', parent: 'closer', optional: true, managed: true },
         // The indicator is a bar in its own box, which spans the tab: the box's align places the bar (start, centre or end) when it has a width.
-        { id: 'indicatorBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', fill: true },
+        { id: 'indicatorBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', fill: true, managed: true, shownWhen: { prop: 'showIndicator', is: true } },
         { id: 'indicator', kind: 'frame', parent: 'indicatorBox', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', fill: true },
     ],
     icons: [...ICON_DEFS, { show: 'closable', slot: 'close', component: 'closeIcon', role: 'close', tokens: CLOSE_TOKENS }],
     rootLayout: 'vertical',
     rootAlign: 'center',
     rootPrimaryAlign: 'center',
+    // Last on top: the bar (after the row) paints over the row's border.
+    rootReverseZ: false,
     props: {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         variant: { source: 'variable', collection: 'Variant', modes: ['underline'], defaultMode: 'underline' },
+        // Type: normal, or card (the Tabs sets it and its tabs follow).
+        type: { source: 'variable', collection: 'Type', modes: ['normal', 'card'], defaultMode: 'normal' },
         label: { source: 'literal', type: 'string', default: 'Tab', node: { key: 'label', field: 'text' } },
         ...ICON_PROPS,
         closable: { source: 'literal', type: 'boolean', default: false },
@@ -45,51 +49,64 @@ export const TAB = {
         // The indicator's width (px, used while Fixed is on) and its align: the Tabs sets them and its tabs follow.
         indicatorWidth: { source: 'literal', type: 'number', default: 24, node: { key: 'indicator', field: 'width' } },
         indicatorAlign: { source: 'literal', type: 'enum', options: ['start', 'center', 'end'], default: 'center', node: { key: 'indicatorBox', field: 'primaryAlign', values: { start: 'start', center: 'center', end: 'end' } } },
+        // The indicator's switch: off, the bar is not drawn (the Tabs sets it and its tabs follow).
+        showIndicator: { source: 'literal', type: 'boolean', default: true },
         // Fixed takes the width; off, the indicator fills the tab (written after the width, so it wins).
         indicatorFixed: { source: 'literal', type: 'boolean', default: false, node: { key: 'indicator', field: 'widthSizing', values: { true: 'fixed', false: 'fill' } } },
         // Tab has no loading state, so the placement shows with the icon only.
         iconPlacement: { ...ICON_PROPS.iconPlacement, visibleIf: { prop: 'hasIcon', is: true } },
         active: { source: 'literal', type: 'boolean', default: false },
         disabled: { source: 'literal', type: 'boolean', default: false },
-        // Card: the tab is a boxed tab with a fill, a border and padding (antd's card tabs). The Tabs sets it and its tabs follow.
-        // Card: the label is centred, and the tab takes antd's card fill (inactive) or the container colour (active, the derived cardActive).
+        // Card: the card's padding (by Size) and the label's centring follow this prop; the card's look is the Type mode.
         card: { source: 'literal', type: 'boolean', default: false, node: { key: 'row', field: 'primaryAlign', values: { true: 'center', false: 'start' } } },
         cardActive: { source: 'literal', type: 'boolean', default: false, derived: { when: { all: [{ prop: 'card', is: true }, { prop: 'active', is: true }] } } },
     },
     tokens: {
-        fromSize: ['textTypography', 'paddingX', 'paddingXCard', 'paddingY', 'paddingYCard', 'gap', 'iconSize', 'radiusTop', 'radiusCard', 'borderWidth', 'borderWidthCard'],
-        fromVariant: ['bg', 'bg-hover', 'bg-active', 'bgCard', 'bgCardActive', 'border', 'borderCard', 'borderBottom', 'indicatorHeight', 'indicatorHeightCard', 'fg', 'fg-hover', 'fg-active', 'fg-disabled', 'indicator', 'indicator-active'],
+        fromSize: ['textTypography', 'paddingX', 'paddingXCard', 'paddingY', 'paddingYCard', 'gap', 'gapRoot', 'iconSize', 'borderWidth'],
+        fromVariant: ['bg-hover', 'fg', 'fg-hover', 'fg-active', 'fg-disabled', 'indicator', 'indicator-active'],
+        // The fills and borders a persistent state swaps (active, card active) are Type tokens: a state's token must sit in the same collection as its base.
+        fromType: ['bg', 'bg-active', 'bgCardActive', 'border', 'borderBottom','borderLeftWidth', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'radiusTopLeft', 'radiusTopRight', 'radiusBottomLeft', 'radiusBottomRight', 'borderBottomWidthActive', 'indicatorHeight'],
     },
     tokenKinds: {
-        textTypography: 'typography', paddingX: 'length', paddingXCard: 'length', paddingY: 'length', paddingYCard: 'length', gap: 'length', iconSize: 'length', indicatorHeight: 'length', indicatorHeightCard: 'length',
-        radiusTop: 'length', radiusCard: 'length', borderWidth: 'length', borderWidthCard: 'length',
-        bg: 'color', 'bg-hover': 'color', 'bg-active': 'color', bgCard: 'color', bgCardActive: 'color', border: 'color', borderCard: 'color', borderBottom: 'color', fg: 'color', 'fg-hover': 'color', 'fg-active': 'color', 'fg-disabled': 'color', indicator: 'color', 'indicator-active': 'color',
+        textTypography: 'typography', paddingX: 'length', paddingXCard: 'length', paddingY: 'length', paddingYCard: 'length', gap: 'length', gapRoot: 'length', iconSize: 'length', indicatorHeight: 'length',
+        radiusTopLeft: 'length', radiusTopRight: 'length', radiusBottomLeft: 'length', radiusBottomRight: 'length',
+        borderLeftWidth: 'length', borderTopWidth: 'length', borderRightWidth: 'length', borderBottomWidth: 'length', borderBottomWidthActive: 'length', borderWidth: 'length',
+        bg: 'color', 'bg-hover': 'color', 'bg-active': 'color', bgCardActive: 'color', border: 'color', borderBottom: 'color', fg: 'color', 'fg-hover': 'color', 'fg-active': 'color', 'fg-disabled': 'color', indicator: 'color', 'indicator-active': 'color',
     },
     tokenRoles: {
         // The same type ladder as Button's label: the Size steps are the font size.
         textTypography: { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg', xl: 'text-xl', default: 'text-base' },
-        // Line: no padding across, no box. Card: antd's card padding (8 across at sm, 16 at md and up; 4 and 8 down, paddingY lg is 12 here, antd 11).
+        // Card padding: antd's card padding (8 across at sm, 16 at md and up; 4 and 8 down, paddingY lg is 12 here, antd 11). Normal has none across.
         paddingX: 'padding-none',
         paddingXCard: spaceLadder([8, 8, 16, 16, 16]),
         paddingYCard: spaceLadder([4, 4, 8, 8, 12]),
-        radiusTop: 'radius-none',
-        radiusCard: 'radius-lg',
-        borderWidth: 'border-width-none',
-        borderWidthCard: 'border-width',
-        border: 'transparent',
-        borderCard: 'border-secondary',
-        // antd's card fills: the inactive tab a faint fill, the active one the container colour. Line has none (transparent).
-        bgCard: 'bg-subtle',
+        // The Type modes: a card has antd's border, fill and top radius; normal (the line tab) has none, and a card's ink bar is zero high.
+        bg: { normal: 'transparent', card: 'bg-subtle' },
+        border: { normal: 'transparent', card: 'border-secondary' },
+        // Each side and corner is its own variable: a card has a 1px left, top and right border, no bottom border, and rounds its top two corners.
+        borderLeftWidth: { normal: 'border-width-none', card: 'border-width' },
+        borderTopWidth: { normal: 'border-width-none', card: 'border-width' },
+        borderRightWidth: { normal: 'border-width-none', card: 'border-width' },
+        radiusTopLeft: { normal: 'radius-none', card: 'radius-lg' },
+        radiusTopRight: { normal: 'radius-none', card: 'radius-lg' },
+        radiusBottomLeft: { normal: 'radius-none', card: 'radius-none' },
+        radiusBottomRight: { normal: 'radius-none', card: 'radius-none' },
+        // The bar shows in both types (a card's bar sits at its bottom edge, over the baseline): the same height in each, 2px.
+        indicatorHeight: 'tab-indicator-height',
+        // The root's gap: -2, so the bar overlaps the row's bottom edge.
+        gapRoot: 'gap-overlap-tab',
+        // The bottom edge has no width in either mode: a card's bottom is the baseline's line, and the active one joins the content.
+        // A card's bottom edge is its baseline's line (1px) while the tab is inactive; Active swaps it for the zero width (borderBottomWidthActive).
+        borderBottomWidth: { normal: 'border-width-none', card: 'border-width' },
+        borderBottomWidthActive: 'border-width-none',
+        // The root's own stroke width is 1 in every mode: the sides (above) decide which edges show, the width makes the stroke exist.
+        borderWidth: 'border-width',
         bgCardActive: 'bg',
-        // antd hides the card's ink bar: the bar is zero high on a card.
-        indicatorHeightCard: 'border-width-none',
         // The bottom edge is the border colour; only Active takes it away (antd's active card joins the content). Line has no border width, so it does not show.
         borderBottom: 'border-secondary',
         paddingY: spaceLadder([8, 8, 12, 12, 16]),
         gap: roleLadder(['gap-xs', 'gap-sm', 'gap', 'gap-lg', 'gap-xl']),
         iconSize: roleLadder(['icon-xs', 'icon-sm', 'icon-md', 'icon-lg', 'icon-xl']),
-        indicatorHeight: 'outline-width',
-        bg: 'transparent',
         'bg-hover': 'transparent',
         'bg-active': 'transparent',
         fg: 'fg-secondary',
@@ -100,12 +117,11 @@ export const TAB = {
         'indicator-active': 'brand',
     },
     // Active takes the brand text and the brand indicator; disabled is declared last, so it wins over active.
-    // Card is declared last, so its ink bar is hidden (antd hides it on a card) even while the tab is active. antd's card has a fill, but
-    // the page shows none, so a card has no background. shortcut: a card's bottom corners and its active bottom border (antd hides it) are
-    // still drawn: one border colour per tab, no per-side token yet.
+    // Card's padding is a persistent state (by Size); its border, fill, radius and ink bar are the Type mode. shortcut: a card's active bottom
+    // border (antd hides it) is still drawn: one border colour per tab, no per-side colour token yet.
     persistentStates: {
-        card: { prop: 'card', tokens: { bg: 'bgCard', border: 'borderCard', borderWidth: 'borderWidthCard', radiusTop: 'radiusCard', paddingX: 'paddingXCard', paddingY: 'paddingYCard', indicatorHeight: 'indicatorHeightCard' } },
-        active: { prop: 'active', tokens: { fg: 'fg-active', indicator: 'indicator-active', bg: 'bg-active', borderBottom: 'bg' } },
+        card: { prop: 'card', tokens: { paddingX: 'paddingXCard', paddingY: 'paddingYCard' } },
+        active: { prop: 'active', tokens: { fg: 'fg-active', indicator: 'indicator-active', bg: 'bg-active', borderBottom: 'bg', borderBottomWidth: 'borderBottomWidthActive' } },
         disabled: { prop: 'disabled', tokens: { fg: 'fg-disabled' } },
         // Active card: its own fill, over Card's and Active's (its selector has two attributes, so it wins by specificity, not by order).
         cardActive: { prop: 'cardActive', tokens: { bg: 'bgCardActive' } },
@@ -124,9 +140,15 @@ export const TAB = {
         { id: 'hover', reason: 'pointer state; the canvas shows the rest state and the Preview panel shows hover' },
     ],
     display: {
-        // antd's line tab: the label has the vertical padding, and the bar sits flush under it at the tab's bottom edge (on the baseline).
-        root: { fill: 'bg', stroke: 'border', strokeBottom: 'borderBottom', strokeWidth: 'borderWidth', radiusTop: 'radiusTop', paddingX: 'paddingX' },
-        row: { gap: 'gap', paddingY: 'paddingY' },
+        // antd's line tab: the row holds the padding (across and up and down), and the bar spans the whole tab at its bottom edge (on the baseline).
+        // The bar overlaps the row's bottom edge (the root's gap is -2), so the bar is drawn over the tab's box.
+        root: { gap: 'gapRoot' },
+        // The tab box is the row: its fill, border and corners are the row's, and its padding is the row's.
+        row: {
+            gap: 'gap', paddingX: 'paddingX', paddingY: 'paddingY', fill: 'bg', stroke: 'border', strokeBottom: 'borderBottom',
+            strokeWidth: 'borderWidth', strokeLeftWidth: 'borderLeftWidth', strokeTopWidth: 'borderTopWidth', strokeRightWidth: 'borderRightWidth', strokeBottomWidth: 'borderBottomWidth',
+            radiusTopLeft: 'radiusTopLeft', radiusTopRight: 'radiusTopRight', radiusBottomLeft: 'radiusBottomLeft', radiusBottomRight: 'radiusBottomRight',
+        },
         label: { fill: 'fg', typography: 'textTypography' },
         ...ICON_DISPLAY,
         indicator: { fill: 'indicator', height: 'indicatorHeight' },

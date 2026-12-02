@@ -198,7 +198,7 @@ export function strokeClosed(n) { return !(n.type === 'line' || (n.type === 'pat
  * @returns {{ t: number, r: number, b: number, l: number }}
  */
 export function strokeSideWidths(n) {
-    const w = n.strokeWidth || 0, m = n.strokeSides || 'all';
+    const w = n.strokeWidth || 0, m = strokeSidesOf(n);
     if (m === 'custom')
         return { t: n.strokeT ?? w, r: n.strokeR ?? w, b: n.strokeB ?? w, l: n.strokeL ?? w };
     if (m === 'all')
@@ -243,6 +243,18 @@ export function setStrokeWeight(n, width) {
 export function setStrokeSide(n, key, width) {
     n[key] = width;
     n.strokeWidth = widest(strokeSideWidths(n));
+}
+
+/**
+ * The sides a stroke draws on: its own mode, or `custom` when a side's width differs from the weight (a side bound to a variable, as a card's
+ * bottom is 0 while its sides are 1), else `all`. The one answer for the canvas, Play, the export and the Stroke section.
+ * @param {any} n
+ * @returns {'all' | 'top' | 'right' | 'bottom' | 'left' | 'custom'}
+ */
+export function strokeSidesOf(n) {
+    if (n.strokeSides !== undefined) return n.strokeSides;
+    const w = n.strokeWidth || 0;
+    return [n.strokeT, n.strokeR, n.strokeB, n.strokeL].some(v => v !== undefined && v !== w) ? 'custom' : 'all';
 }
 
 /**

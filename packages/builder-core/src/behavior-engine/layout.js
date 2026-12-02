@@ -73,7 +73,8 @@ export function fillShareCount(parent, children) {
  */
 export function flexOf(n, flowCount) {
     const vertical = n.layout === 'vertical';
-    const P = layoutPads(n), gap = layoutGap(n), mainGap = n.gapAuto ? 0 : gap, crossGap = layoutGapCross(n, gap);
+    // A negative gap is never a flex gap (CSS refuses it): the flow's children take it as a negative margin instead (overlapMarginOf).
+    const P = layoutPads(n), gap = layoutGap(n), mainGap = n.gapAuto ? 0 : Math.max(0, gap), crossGap = Math.max(0, layoutGapCross(n, gap));
     const edge = { start: 'flex-start', center: 'center', end: 'flex-end' };
     const mode = n.gapMode || 'between';
     let justify = edge[n.primaryAlign ?? 'start'] ?? 'flex-start';
@@ -92,6 +93,17 @@ export function flexOf(n, flowCount) {
         alignContent: 'flex-start',
         boxSizing: 'border-box',
     };
+}
+
+/**
+ * A negative gap as the margin each flow child after the first takes along the main axis (Play writes it; the export writes the same with min()).
+ * Null when the gap is not negative or is auto.
+ * @param {any} n
+ * @returns {Record<string, string> | null}
+ */
+export function overlapMarginOf(n) {
+    if (n.gapAuto || !(layoutGap(n) < 0)) return null;
+    return n.layout === 'vertical' ? { marginTop: `${layoutGap(n)}px` } : { marginLeft: `${layoutGap(n)}px` };
 }
 
 /**

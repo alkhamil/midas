@@ -33,11 +33,11 @@ function tabsDemo() {
 test('a Tabs width, Fixed and align reach every tab and its indicator layers', () => {
     const { replay, tabsInst, tabs, layersOf } = tabsDemo();
     assert.ok(tabs().length >= 1, 'the demo Tabs holds tabs');
-    replay.setInstanceValueTo(tabsInst, 'indicatorFixed', true);
+    replay.setInstanceValueTo(tabsInst, 'indicatorSize', 'custom');
     replay.setInstanceValueTo(tabsInst, 'indicatorWidth', 40);
     replay.setInstanceValueTo(tabsInst, 'indicatorAlign', 'end');
     for (const tab of tabs()) {
-        assert.equal(tab.behavior.props.indicatorFixed, true, 'Fixed is on in the tab');
+        assert.equal(tab.behavior.props.indicatorFixed, true, 'Custom is on in the tab (indicatorFixed)');
         assert.equal(tab.behavior.props.indicatorWidth, 40, 'the width is 40 in the tab');
         assert.equal(tab.behavior.props.indicatorAlign, 'end', 'the align is end in the tab');
         const { indicator, box } = layersOf(tab);
@@ -49,7 +49,7 @@ test('a Tabs width, Fixed and align reach every tab and its indicator layers', (
 
 test('turning Fixed off makes the indicator fill its tab again', () => {
     const { replay, tabsInst, tabs, layersOf } = tabsDemo();
-    replay.setInstanceValueTo(tabsInst, 'indicatorFixed', true);
-    replay.setInstanceValueTo(tabsInst, 'indicatorFixed', false);
+    replay.setInstanceValueTo(tabsInst, 'indicatorSize', 'custom');
+    replay.setInstanceValueTo(tabsInst, 'indicatorSize', 'fill');
     for (const tab of tabs()) assert.equal(layersOf(tab).indicator.layoutSizingH, 'fill');
 });

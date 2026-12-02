@@ -120,13 +120,20 @@ function instanceHtml(panel, esc, findings, preview, expanded = false) {
         const notice = empty('This component has no template. Bind the main component first.');
         return findings?.length ? notice + diagnosticsSection(findings, [], esc, null, null, expanded) : notice;
     }
-    const variable = panel.rows.filter(r => r.kind === 'variable').map(r => {
+    const modeRowOf = r => {
         const name = esc(r.prop);
-        const control = `<select data-bp="value" data-bp-kind="variable" data-bp-prop="${name}" aria-label="${name}" ${r.disabled ? 'disabled' : ''}>
+        // A mode that asks for a segmented control (the Tabs' Type): one button per mode, the same primitive as a literal segmented enum.
+        const control = r.control === 'segmented'
+            ? `<div class="ly-seg${r.options.length === 3 ? ' n3' : ''}" role="group" aria-label="${name}">${r.options.map(o => `<button type="button" class="${o.id === r.value ? 'on' : ''}" data-bp-action="mode-segment" data-bp-prop="${name}" data-bp-value="${esc(o.id)}" aria-pressed="${o.id === r.value}"${r.disabled ? ' disabled' : ''}>${esc(o.name)}</button>`).join('')}</div>`
+            : `<select data-bp="value" data-bp-kind="variable" data-bp-prop="${name}" aria-label="${name}" ${r.disabled ? 'disabled' : ''}>
                 ${r.options.map(o => `<option value="${esc(o.id)}" ${o.id === r.value ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}
             </select>`;
         return row(r.label, control, esc, r.prop) + (r.hint ? note(r.hint, esc) : '');
-    }).join('');
+    };
+    // A mode that is a segmented control (the Tabs' Type) is a prop, at the top of Props; the other modes are the Collections.
+    const modeRows = panel.rows.filter(r => r.kind === 'variable');
+    const variable = modeRows.filter(r => r.control !== 'segmented').map(modeRowOf).join('');
+    const segmentedModes = modeRows.filter(r => r.control === 'segmented').map(modeRowOf).join('');
     const literal = panel.rows.filter(r => r.kind === 'literal' || r.kind === 'icon' || r.kind === 'image');
     // A toggle that adds a part is a Prop; the part is a slot. The Slots block is the template's slot list, in its order, the one the component's slot properties show.
     const rowFor = e => literal.find(r => r.prop === e.prop && (e.kind === 'text' || e.kind === 'image' || r.kind === 'icon' && r.label === e.name));
@@ -134,7 +141,7 @@ function instanceHtml(panel, esc, findings, preview, expanded = false) {
         : e.kind === 'instance' && e.addable ? addableRows(e, esc)
         : e.kind === 'instance' ? row(e.name, `<button class="cmp-input" data-bp-action="slot-fill" data-bp-slot="${esc(e.id)}" aria-label="${esc(e.name)}">Insert instance</button>`, esc, e.id)
         : row(e.name, '<span class="small-label">Edit in the Design tab</span>', esc, e.id);
-    const props = literal.filter(r => !r.slot).map(r => literalRow(r, esc)).join('');
+    const props = segmentedModes + literal.filter(r => !r.slot).map(r => literalRow(r, esc)).join('');
     const slots = (panel.slots ?? []).map(slotRow).join('');
     const state = preview ? `<select data-bp="preview" aria-label="Preview state">${PREVIEW_STATES.filter(([id]) => id === 'default' || (preview.available ?? PREVIEW_STATES.map(([s]) => s)).includes(id)).map(([id, label]) => `<option value="${id}" ${id === preview.state ? 'selected' : ''}>${label}</option>`).join('')}</select>` : '';
     return block('Collections', variable, esc)

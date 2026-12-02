@@ -159,6 +159,8 @@ export function applyTemplateToFrame(template, { frame, children, binding, varia
     if (!frame.layout || frame.layout === 'none') {
         Object.assign(frame, { layout: template.rootLayout ?? 'horizontal', gap: 0, padding: 0, counterAlign: template.rootAlign ?? 'start', layoutSizingH: 'hug' });
         if (template.rootPrimaryAlign !== undefined) frame.primaryAlign = template.rootPrimaryAlign;
+        // Canvas stacking: true is first on top (the Tabs' default), the layer order is unchanged.
+        if (template.rootReverseZ !== undefined) frame.layoutReverseZ = template.rootReverseZ;
     }
     // The fixed width is a bind-time default, not a layout one: binding a frame takes it even when the frame already lays out,
     // but a rebind, Auto Fix or a sync never resets the designer's own width (see bindSizePatch).

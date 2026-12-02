@@ -801,7 +801,14 @@ function displayRules(template, master, childrenOf, geometry) {
         if (kind === 'line') decls.push(...lineDecls(template, key, props, tokens));
         if (!decls.length) return '';
         const selector = key === 'root' ? `.${template.id}` : `.${template.id}-${key}`;
-        const rule = `${selector} {\n${decls.join('')}}\n`;
+        // A gap a token maps may be negative, which CSS drops (the gap is 0 then); each flow child after the first takes min(0px, gap) as its margin.
+        const gapRef = props.gap !== undefined && tokens.includes(props.gap) ? `var(${cssVarOf(template.id, props.gap)})` : null;
+        let overlap = '';
+        if (gapRef !== null) {
+            const vertical = (key === 'root' ? template.rootLayout : template.anatomy.find(s => s.id === key)?.layout) === 'vertical';
+            overlap = `${selector} > * + * {\n  ${vertical ? 'margin-top' : 'margin-left'}: min(0px, ${gapRef});\n}\n`;
+        }
+        const rule = `${selector} {\n${decls.join('')}}\n${overlap}`;
         if (controlOf(template)?.slot === key && props.placeholder) return `${rule}${selector}::placeholder {\n  color: var(${cssVarOf(template.id, props.placeholder)});\n}\n`;
         // A glyph draws its outline as an inline svg: without a display of its own it sits on the text
         // baseline, so the strut pushes it below the span centre on every font. As a block it fills the

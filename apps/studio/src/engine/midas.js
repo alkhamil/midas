@@ -1,7 +1,7 @@
 // Midas editor engine (ported from midas.html). Runs once, after the React shell has mounted.
 import { errorBoundaryHtml, guarded } from './errorBoundary.js';
 import { mountFloatingWindow } from './floatingWindow.js';
-import { moveStopKeys, gradientColorAt, BLEND_MODES, contrastRatio, wcagLevels, patternStepOf, patternCellOf, gradientStops, gradientReverse, gradientAddStop, gradientRemoveStop, gradientSetStop, colorFormats, colorFromFormat, documentColors, imageAdjustFilter, imageRotationOf, isGradientFill, patternTileOf, patternPhaseOf, patternSvgUrl, patternTileId, imageSvgUrl, gradientCss, remapFillKeys, moveFillKeys, shiftStopKeys, stopBindingKey, parseStopKey, fillParamType, parseCssColor, gradientHandlePoints, gradientHandleMove, cropZoomFor, cropRotateFor, patternLayout, videoPosterOf, PLACEHOLDER_IMAGE, PLACEHOLDER_IMAGE_ID, VIDEO_PENDING, IMAGE_PENDING, slotListOf, betweenPlan, planInstanceEdit, syncOpKindOf, selectedAtStart, variableKey, slotRefusal, slotRestricts, textWriteBacks, decorationLinesOf, pinnedFrame, liftedPartFrame, markManagedContainers, multilineLayerBounds, nodeFieldPatch, sidedPartOrder, variantStrokePatch, activateDocumentTemplates, withDocumentTemplates, applyCustomSchema, remapCprops, templateIdsOf,layoutPads, layoutGap, layoutGapCross, sizingOf, fixBoundAxes, isContentSlot, diagnoseSlots, introducedSlotProblems, slotNotice, withoutFreshMinimums, slotVisible, slotFillPatch, releaseSlot, claimSlot, slotKeepsContent, slotOwnerOf, selectableThroughSlot, emptySlotFloor, canBeSlot as isSlotCandidate, slotCounts, slotFullMessage, slotAccepts, slotPreferredWith, slotPreferredWithout, slotLimitFrom, slotOptionPatch, uniqueSlotName, newSlotProp, slotPropsWithout, slotBadgeCenter, slotBadgeAt as findSlotBadge, layoutOrder, strokeOutside, operandPolygons, combine, resultPathOf, assertBehaviorData, restoreStrokePaint, setStrokeSide, setStrokeSides, setStrokeWeight, strokeWeightOf, swatchPaint, variableValue, typographyOf, WEIGHT_NUMBER, INTER_FONT_STACK, DEFAULT_TYPOGRAPHY, applyTemplateToFrame, childOrderAfterBind, slotShown, newlyShownIconDefaults, createdIconDefaults, DESIGN_SYSTEM_PAGE, ICONS_SECTION, defaultIconOf, roleIconsOf, iconRolesOf, iconNodes, planIcons, designSystemSummary, planDesignSystem, rootSpec, sectionSpecs, iconBoundKeysOf, instanceOf, setMasterTemplate, fontFamilyCss, summaryOf, setMember, weightNamesOf, weightForFamily, unaliasMember, isAliasMember, attachedVars, detachedVars, nodeFieldsOf, withInstanceBehavior, masterPanel, instancePanel, setInstanceValue, clearsPreview, forgetCollection, planTemplateChange, planCollectionChange, applyPlan, pruneBehaviorData, resolveSelectTarget, planInstanceAnatomy, managedBehavior, managedSlotLayer, managedPartLayer, managedTextLayer, planManagedTextBindings, BEHAVIOR_DATA_VERSION, detachBehavior, managedRefusal, iconPickerEntries, iconEntryMatches, iconSlotBindings, iconColourTokenOf, iconFillSizing, partColourTargets, isIconSlotVarKey, iconSlotTargets, variableIdNamed, missingIconVariable, behaviorProblem, isManagedLayer, isSlotIconInstance, orderChildren, TEMPLATES as BEHAVIOR_TEMPLATES, previewOf, generateComponent, componentNameOf, diagnoseDocument, planAutoMatch, assertPagesBehavior, managedPasteRefusal, planStateBindings, resolveProps, resolveMode, activeStateOf, literalFields, partWrites, canvasPartsOf, planBindTokens, ownedVarKeys, literalFieldNames, withoutOwnedVars, mergeCopiedVars, sameVars, fieldsBoundBy, isCopiedField, isLayoutOwnedField, canvasColorsOf, previewStateOf, cssVarOf, labelLayerOf, masterLayersByKey, assertPrototypeData, saveBlockedBy, validatePrototype, introducedProblems, assertCanOwnInteractions, planNodeRemoval, planCopiedInteractions, withInteractions, withFlowStart, flowStartOf, destinationLabel, planDetach, removeInteraction, moveAction, addInteraction, editInteraction, setOverflow, overflowWarnings, playStartOf, interactionPatch, nestedPatch, navigateTo, conditionalOp, defaultVariableOf, CONDITION_OPERATORS, destinationOptions,nextInteractionId, defaultNavigate, transitionFieldsOf, flowFrames, varsWithOp, varModesWith, applyBindTokens, collectionOfProp, RECT_LIKE, hasRadii, cornerRadii, roundRectD, strokeIsOn, strokeClosed, pathSegments, strokeSideWidths, strokeSidesUniform, strokeDashArray, strokeMiterLimit, svgShapeEl, svgStrokeAttrs, svgStrokeExtra, strokeAreaOf, strokeWithPaintLayer, gradientRaster, pictureExtent, arcActive, arcParams, arcPoly, pathCommands, svgPathD, getFills, replayCommands, clamp, paintOf, topColorOf, topOpacityOf, topFillOf, withTopColor, cssBackgroundOf, displayFills, colorWithAlpha, svgNumber as f, escapeAttr as e, borderStyleOf, BASE_SNAPSHOT, planFromSnapshot, applyBasePlan, planAutoFix, applyAutoFix, pathCurveBounds, pathContours, normalizeVectorGeometry } from '@midas/builder-core';
+import { moveStopKeys, gradientColorAt, BLEND_MODES, contrastRatio, wcagLevels, patternStepOf, patternCellOf, gradientStops, gradientReverse, gradientAddStop, gradientRemoveStop, gradientSetStop, colorFormats, colorFromFormat, documentColors, imageAdjustFilter, imageRotationOf, isGradientFill, patternTileOf, patternPhaseOf, patternSvgUrl, patternTileId, imageSvgUrl, gradientCss, remapFillKeys, moveFillKeys, shiftStopKeys, stopBindingKey, parseStopKey, fillParamType, parseCssColor, gradientHandlePoints, gradientHandleMove, cropZoomFor, cropRotateFor, patternLayout, videoPosterOf, PLACEHOLDER_IMAGE, PLACEHOLDER_IMAGE_ID, VIDEO_PENDING, IMAGE_PENDING, slotListOf, betweenPlan, planInstanceEdit, syncOpKindOf, selectedAtStart, variableKey, slotRefusal, slotRestricts, textWriteBacks, decorationLinesOf, pinnedFrame, liftedPartFrame, markManagedContainers, multilineLayerBounds, nodeFieldPatch, sidedPartOrder, variantStrokePatch, activateDocumentTemplates, withDocumentTemplates, applyCustomSchema, remapCprops, templateIdsOf,layoutPads, layoutGap, layoutGapCross, sizingOf, fixBoundAxes, isContentSlot, diagnoseSlots, introducedSlotProblems, slotNotice, withoutFreshMinimums, slotVisible, slotFillPatch, releaseSlot, claimSlot, slotKeepsContent, slotOwnerOf, selectableThroughSlot, emptySlotFloor, canBeSlot as isSlotCandidate, slotCounts, slotFullMessage, slotAccepts, slotPreferredWith, slotPreferredWithout, slotLimitFrom, slotOptionPatch, uniqueSlotName, newSlotProp, slotPropsWithout, slotBadgeCenter, slotBadgeAt as findSlotBadge, layoutOrder, strokeOutside, operandPolygons, combine, resultPathOf, assertBehaviorData, restoreStrokePaint, setStrokeSide, setStrokeSides, strokeSidesOf, setStrokeWeight, strokeWeightOf, swatchPaint, variableValue, typographyOf, WEIGHT_NUMBER, INTER_FONT_STACK, DEFAULT_TYPOGRAPHY, applyTemplateToFrame, childOrderAfterBind, slotShown, newlyShownIconDefaults, createdIconDefaults, DESIGN_SYSTEM_PAGE, ICONS_SECTION, defaultIconOf, roleIconsOf, iconRolesOf, iconNodes, planIcons, designSystemSummary, planDesignSystem, rootSpec, sectionSpecs, iconBoundKeysOf, instanceOf, setMasterTemplate, fontFamilyCss, summaryOf, setMember, weightNamesOf, weightForFamily, unaliasMember, isAliasMember, attachedVars, detachedVars, nodeFieldsOf, withInstanceBehavior, masterPanel, instancePanel, setInstanceValue, clearsPreview, forgetCollection, planTemplateChange, planCollectionChange, applyPlan, pruneBehaviorData, resolveSelectTarget, planInstanceAnatomy, managedBehavior, managedSlotLayer, managedPartLayer, managedTextLayer, planManagedTextBindings, BEHAVIOR_DATA_VERSION, detachBehavior, managedRefusal, iconPickerEntries, iconEntryMatches, iconSlotBindings, iconColourTokenOf, iconFillSizing, partColourTargets, isIconSlotVarKey, iconSlotTargets, variableIdNamed, missingIconVariable, behaviorProblem, isManagedLayer, isSlotIconInstance, orderChildren, TEMPLATES as BEHAVIOR_TEMPLATES, previewOf, generateComponent, componentNameOf, diagnoseDocument, planAutoMatch, assertPagesBehavior, managedPasteRefusal, planStateBindings, resolveProps, resolveMode, activeStateOf, literalFields, partWrites, canvasPartsOf, planBindTokens, ownedVarKeys, literalFieldNames, withoutOwnedVars, mergeCopiedVars, sameVars, fieldsBoundBy, isCopiedField, isLayoutOwnedField, canvasColorsOf, previewStateOf, cssVarOf, labelLayerOf, masterLayersByKey, assertPrototypeData, saveBlockedBy, validatePrototype, introducedProblems, assertCanOwnInteractions, planNodeRemoval, planCopiedInteractions, withInteractions, withFlowStart, flowStartOf, destinationLabel, planDetach, removeInteraction, moveAction, addInteraction, editInteraction, setOverflow, overflowWarnings, playStartOf, interactionPatch, nestedPatch, navigateTo, conditionalOp, defaultVariableOf, CONDITION_OPERATORS, destinationOptions,nextInteractionId, defaultNavigate, transitionFieldsOf, flowFrames, varsWithOp, varModesWith, applyBindTokens, collectionOfProp, RECT_LIKE, hasRadii, cornerRadii, roundRectD, strokeIsOn, strokeClosed, pathSegments, strokeSideWidths, strokeSidesUniform, strokeDashArray, strokeMiterLimit, svgShapeEl, svgStrokeAttrs, svgStrokeExtra, strokeAreaOf, strokeWithPaintLayer, gradientRaster, pictureExtent, arcActive, arcParams, arcPoly, pathCommands, svgPathD, getFills, replayCommands, clamp, paintOf, topColorOf, topOpacityOf, topFillOf, withTopColor, cssBackgroundOf, displayFills, colorWithAlpha, svgNumber as f, escapeAttr as e, borderStyleOf, BASE_SNAPSHOT, planFromSnapshot, applyBasePlan, planAutoFix, applyAutoFix, pathCurveBounds, pathContours, normalizeVectorGeometry } from '@midas/builder-core';
 import { behaviorPanelHtml, codeDownloads } from './behaviorPanel.js';
 import { UI_ICON_STROKE, UI_ICONS } from './uiIcons.js';
 import { cachedSnapshot, cacheSnapshot } from '../libraryCache.js';
@@ -875,8 +875,10 @@ function writeBound(n, prop, val, type) {
         if (prop === 'lineHeight')
             return set('lineHeight', clamp(v / (n.fontSize || 16), .05, 20));
         if (['rTL', 'rTR', 'rBR', 'rBL'].includes(prop)) {
-            if (!hasRadii(n))
+            if (!RECT_LIKE.includes(n.type))
                 return false;
+            // A bound corner makes the node's corners its own (from its radius until then), so the corner is drawn and the radius reads Mixed.
+            if (!hasRadii(n)) n.radii = [n.radius ?? 0, n.radius ?? 0, n.radius ?? 0, n.radius ?? 0];
             const idx = { rTL: 0, rTR: 1, rBR: 2, rBL: 3 }[prop], r = [...n.radii];
             v = Math.max(0, v);
             if (r[idx] === v)
@@ -899,11 +901,15 @@ function writeBound(n, prop, val, type) {
             const a = set('padT', v), b = set('padB', v);
             return a || b;
         }
-        if (prop === 'w' || prop === 'h')
+        // A height may be 0 (a Tab's indicator in a card); a width keeps a minimum of .1.
+        if (prop === 'w')
             v = Math.max(.1, v);
+        else if (prop === 'h')
+            v = Math.max(0, v);
         else if (prop === 'fontSize')
             v = clamp(v, 1, 512);
-        else if (prop !== 'letterSpacing')
+        // A gap may be negative: the overlap of a bar's tabs over its baseline (Tabs' gap is -1, as antd's).
+        else if (prop !== 'letterSpacing' && prop !== 'gap')
             v = Math.max(0, v);
         return set(prop, v);
     }
@@ -1022,6 +1028,9 @@ function applyVariables(d) {
                     remeasure.add(n);
             }
         }
+        // A bound width or height is fixed, whatever the sizing was (a state swap may have bound it).
+        if (fixBoundAxes(n))
+            touched.add(n);
         if (!Object.keys(n.vars).length)
             delete n.vars;
     }
@@ -1403,46 +1412,40 @@ const CORNER_ICON = {
     br: icon('cornerBR', 12)
 };
 const CORNER_TOGGLE_ICON = icon('squareRoundCorner', 14);
+// The corner rows a designer has open, per node (UI state only): the corners themselves are the node's radii, so Mixed shows whether they are open or not.
+const cornersOpen = new Set();
 function appearanceTopHtml(n) {
-    const rl = RECT_LIKE.includes(n.type), indep = hasRadii(n), r = indep ? n.radii : null;
+    const rl = RECT_LIKE.includes(n.type), indep = hasRadii(n), r = indep ? n.radii : null, open = indep && cornersOpen.has(n.id);
     const op = field(icon('opacity', 12), 'opacity', n.opacity * 100, { unit: '%', min: 0, max: 100 });
     const rad = indep && !r.every(v => v === r[0])
         ? fieldBase(icon('radius', 12), 'radius', 0, { min: 0, title: 'Corner radius' }).replace(/value="[^"]*"/, 'value="" placeholder="Mixed"')
         : field(icon('radius', 12), 'radius', indep ? r[0] : n.radius, { min: 0, title: 'Corner radius' });
-    let h = `<div class="rad-grid">${op}${rad}${rl ? `<button class="wh-lock ${indep ? 'active' : ''}" data-corners-toggle title="Independent corners" aria-label="Independent corners" aria-pressed="${indep}">${CORNER_TOGGLE_ICON}</button>` : '<span></span>'}</div>`;
-    if (indep)
+    let h = `<div class="rad-grid">${op}${rad}${rl ? `<button class="wh-lock ${open ? 'active' : ''}" data-corners-toggle title="Independent corners" aria-label="Independent corners" aria-pressed="${open}">${CORNER_TOGGLE_ICON}</button>` : '<span></span>'}</div>`;
+    if (open)
         h += `<div class="rad-grid rad-sub">${field(CORNER_ICON.tl, 'rTL', r[0], { min: 0, title: 'Top left radius' })}${field(CORNER_ICON.tr, 'rTR', r[1], { min: 0, title: 'Top right radius' })}<span></span>${field(CORNER_ICON.bl, 'rBL', r[3], { min: 0, title: 'Bottom left radius' })}${field(CORNER_ICON.br, 'rBR', r[2], { min: 0, title: 'Bottom right radius' })}<span></span></div>`;
     return h;
 }
 document.addEventListener('click', e => {
-    if (e.target.closest('[data-corners-toggle]')) {
-        transaction('Independent corners', () => { for (const n of selected().filter(x => RECT_LIKE.includes(x.type))) {
-            if (hasRadii(n)) {
-                n.radius = n.radii[0];
-                delete n.radii;
-                // The four corners bound to one variable become the single radius variable.
-                const v = n.vars;
-                if (v?.rTL && v.rTL === v.rTR && v.rTL === v.rBL && v.rTL === v.rBR) {
-                    v.radius = v.rTL;
-                    for (const k of ['rTL', 'rTR', 'rBL', 'rBR'])
-                        delete v[k];
-                }
-                // An instance keeps this choice instead of taking the corners back from its main component.
-                if (n.sourceId)
-                    (n.overrides ||= {}).radii = null;
-            }
-            else {
-                const r = n.radius || 0;
-                n.radii = [r, r, r, r];
-                if (n.vars?.radius) {
-                    for (const k of ['rTL', 'rTR', 'rBL', 'rBR'])
-                        n.vars[k] = n.vars.radius;
-                    delete n.vars.radius;
-                }
+    if (!e.target.closest('[data-corners-toggle]'))
+        return;
+    const nodes = selected().filter(x => RECT_LIKE.includes(x.type));
+    const opening = nodes.some(n => !cornersOpen.has(n.id));
+    transaction('Independent corners', () => { for (const n of nodes) {
+        // The toggle only opens the corner rows: it never takes the corners away, so a Mixed radius stays Mixed (as in Figma).
+        if (!hasRadii(n)) {
+            const r = n.radius || 0;
+            n.radii = [r, r, r, r];
+            if (n.vars?.radius) {
+                for (const k of ['rTL', 'rTR', 'rBL', 'rBR'])
+                    n.vars[k] = n.vars.radius;
+                delete n.vars.radius;
             }
             doc.touch(n);
-        } });
-    }
+        }
+        if (opening) cornersOpen.add(n.id);
+        else cornersOpen.delete(n.id);
+    } });
+    renderInspector();
 });
 // ===== stroke section (laid out like Fill) =====
 const STROKE_SIDES = [['all', 'All'], ['top', 'Top'], ['bottom', 'Bottom'], ['left', 'Left'], ['right', 'Right'], ['custom', 'Custom']];
@@ -1470,7 +1473,7 @@ function strokeSectionHtml(n) {
         : `<div class="fr-field"><input class="fr-hex-in" data-fill-hex="stroke" value="${esc(col.replace('#', '').toUpperCase())}" spellcheck="false" autocomplete="off" aria-label="Stroke color: hex or variable name"></div>`;
     const op = `<label class="fr-op-in"><input type="number" min="0" max="100" step="1" value="${fmt(so * 100)}" data-prop="strokeOpacity" aria-label="Stroke opacity"><i>%</i></label>`;
     const ops = `<button class="ui-icon-button small" data-st-visible title="${hidden ? 'Show stroke' : 'Hide stroke'}" aria-label="Toggle stroke visibility">${icon(hidden ? 'eyeOff' : 'eye', 14)}</button><button class="ui-icon-button small" data-action="toggleStroke" title="Remove stroke" aria-label="Remove stroke">${icon('minus', 14)}</button>`;
-    const mode = rl ? (n.strokeSides || 'all') : 'all', align = n.strokeAlign || 'center';
+    const mode = rl ? strokeSidesOf(n) : 'all', align = n.strokeAlign || 'center';
     const alignSel = closed ? selectField('strokeAlign', align, [['inside', 'Inside'], ['center', 'Center'], ['outside', 'Outside']]) : '<span></span>';
     const widthPart = field('≡', 'strokeWidth', strokeWeightOf(n), { min: 0, max: 1000, title: 'Stroke width' });
     let h = `<div class="fr fr2 ${hidden ? 'off' : ''}">${sw}${hex}${op}${ops}</div>`;
@@ -1519,7 +1522,7 @@ function strokeSettingsHtml(n) {
     return h;
 }
 function strokeSidesHtml(n) {
-    const cur = n.strokeSides || 'all';
+    const cur = strokeSidesOf(n);
     return STROKE_SIDES.map(([v, l]) => `${v === 'custom' ? '<div class="menu-divider"></div>' : ''}<button data-st-side="${v}" class="${cur === v ? 'on' : ''}"><span class="chk">${cur === v ? '✓' : ''}</span>${l}</button>`).join('');
 }
 function openStrokePop(kind, anchor) {
@@ -10669,6 +10672,13 @@ function onBehaviorClick(e) {
         return whenAllPagesLoaded(() => { if (!setInstanceValueTo(owner, imageClear.dataset.bpProp, null)) renderInspector(); });
     }
     // A segmented enum (the Input's Text|Icon kind) writes its option like the dropdown it replaces.
+    const modeSegment = e.target.closest?.('[data-bp-action="mode-segment"]');
+    if (modeSegment) {
+        const owner = activeNode();
+        if (!setBehaviorMode(owner, modeSegment.dataset.bpProp, modeSegment.dataset.bpValue)) renderInspector();
+        else followNestedModes(owner, modeSegment.dataset.bpProp);
+        return;
+    }
     const segment = e.target.closest?.('[data-bp-action="segment"]');
     if (segment) {
         const owner = activeNode();
@@ -11013,16 +11023,19 @@ function syncSelected(inst, template) {
 /** A slot's `propagate` map (owner prop -> item prop): each item of the box takes the owner's value, so the items follow one prop of the owner. Runs inside the edit. */
 function syncPropagated(inst, template) {
     const values = resolveProps(template, inst.behavior?.props ?? {});
+    const binding = componentById(inst.sourceId)?.behavior, modeNames = binding ? instanceModeNamesOf(inst, binding) : {};
     for (const def of (template.slots ?? []).filter(s => s.propagate)) {
         const layer = slotLayerOf(inst, def.id), itemMaster = templateMasterOf(def.seed?.[0]?.template ?? def.accepts?.[0]);
         if (!layer || !itemMaster) continue;
         for (const item of doc.children(layer.id).filter(c => c.sourceId === itemMaster.id)) {
             const itemValues = resolveProps(templateOfInstance(item), item.behavior?.props ?? {});
-            for (const [from, to] of Object.entries(def.propagate)) {
-                if (itemValues[to] === values[from]) continue;
+            for (const [from, spec] of Object.entries(def.propagate)) {
+                // A mode or an enum option may set a boolean: { prop, is } is true while the owner's mode (or option) is `is`.
+                const to = typeof spec === 'string' ? spec : spec.prop, value = typeof spec === 'string' ? values[from] : (modeNames[from] ?? values[from]) === spec.is;
+                if (itemValues[to] === value) continue;
                 // Through the same plan as a prop edit, so a newly shown icon slot takes its default (a Closable tab's close icon).
                 const master = componentById(item.sourceId);
-                item.behavior = planInstanceEdit({ instance: item, master, prop: to, value: values[from], parent: layer, siblings: doc.children(layer.id), iconDefaults: { defaultIcon: defaultIconId(), roleIcons: roleIconIds(), modes: instanceModeNamesOf(item, master?.behavior) } }).behavior;
+                item.behavior = planInstanceEdit({ instance: item, master, prop: to, value, parent: layer, siblings: doc.children(layer.id), iconDefaults: { defaultIcon: defaultIconId(), roleIcons: roleIconIds(), modes: instanceModeNamesOf(item, master?.behavior) } }).behavior;
                 doc.touch(item); syncInstance(item);
             }
         }
@@ -11167,6 +11180,20 @@ function syncInstance(inst) {
             if (kind === 'remove') doc.remove([op.id]);
             else if (kind === 'move') placeAmongChildren(inst, doc.get(op.id), op.index);
             else if (kind === 'swap') setSlotIcon(doc.get(op.id), op.component);
+            else if (kind === 'frame') {
+                // A managed frame of the anatomy (a Tab's indicator box) is made as its anatomy says; its own children follow as their ops.
+                const def = template.anatomy.find(s => s.id === op.slot);
+                const holder = containerOf(inst, op.parent);
+                const n = doc.add(node('frame', { parentId: holder.id, name: op.slot, w: 0, h: 0, layout: def.layout, primaryAlign: def.primaryAlign, counterAlign: def.counterAlign, gap: 0, padding: 0, fills: [], clip: false, layoutSizingH: def.fill === true ? 'fill' : 'hug', layoutSizingV: 'hug', behavior: managedBehavior(op.slot) }));
+                placeAmongChildren(holder, n, op.index);
+                // The plain anatomy frames it holds (the indicator in its box) come with it: they are groups, not managed slots, so no op makes them.
+                // Each is a copy of the master's layer (its source and bindings), so the state plan binds it like the copies the instance was made with.
+                const masterNode = componentById(inst.sourceId);
+                for (const child of template.anatomy.filter(s => s.kind === 'frame' && s.parent === op.slot && !s.managed)) {
+                    const src = masterNode ? doc.descendants(masterNode.id).find(m => m.behavior?.group === child.id) : undefined;
+                    doc.add({ ...node('frame',{ parentId: n.id, name: child.id, w: 0, h: 0, layout: child.layout, primaryAlign: child.primaryAlign, counterAlign: child.counterAlign, gap: 0, padding: 0, fills: [], clip: false, layoutSizingH: child.fill === true ? 'fill' : 'hug', layoutSizingV: 'hug', behavior: { version: BEHAVIOR_DATA_VERSION, group: child.id } }), ...(src ? { sourceId: src.id, vars: { ...(src.vars ?? {}) }, fills: structuredClone(src.fills ?? []) } : {}) });
+                }
+            }
             else if (kind === 'text') {
                 // A managed text layer holds the text its prop kept; the layer is new, the content is not (see managedTextLayer).
                 const holder = containerOf(inst, op.parent);
@@ -11477,6 +11504,7 @@ function applyStateBindings(inst, ops) {
         const vars = varsWithOp(n.vars, op);
         if (vars) n.vars = vars;
         else delete n.vars;
+        fixBoundAxes(n);
         doc.touch(n, { structure: false }); // only the variable bindings change
     }
 }
@@ -11589,7 +11617,7 @@ function onBehaviorChange(e) {
 function setBehaviorMode(inst, prop, modeId) {
     const collectionId = collectionOfProp(componentById(inst.sourceId)?.behavior, prop);
     if (!collectionId) { toast(`"${prop}" has no bound collection`); return false; }
-    transaction('Set variable mode', () => { writeVarMode([inst], collectionId, modeId ?? ''); const master = componentById(inst.sourceId); if (master) bindMasterTokens(master); });
+    transaction('Set variable mode', () => { writeVarMode([inst], collectionId, modeId ?? ''); const master = componentById(inst.sourceId); if (master) bindMasterTokens(master); const template = templateOfInstance(inst); if (template) syncPropagated(inst, template); });
     return true;
 }
 /**

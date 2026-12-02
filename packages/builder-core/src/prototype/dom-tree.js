@@ -20,7 +20,7 @@ import { previewOf } from '../behavior-engine/preview.js';
 import { overrideStyleOf } from './node-overrides.js';
 import { componentNameOf, generateComponent, loopAnimation, pulseAnimation, scaleAnimation, SPIN_ANIMATION, spinAnimation } from '../behavior-engine/codegen.js';
 import { controlOf, iconDefOn, placementsOfDef, primarySlotOf, slotDefsOf, swapDefsOf } from '../behavior-engine/anatomy.js';
-import { flexOf, flowSizing, rootLayoutOf, instanceLayoutOf, labelLayoutOf, rootClassWidth } from '../behavior-engine/layout.js';
+import { flexOf, flowSizing, rootLayoutOf, instanceLayoutOf, labelLayoutOf, overlapMarginOf, rootClassWidth } from '../behavior-engine/layout.js';
 import { labelEntryOf } from '../behavior-engine/layers.js';
 import { attrOfProp, dismissKeyOf, elementTagOf, maskedOn, localAttrOf, maskUnlessOf, multilineOf, pressAttrsOf, ariaCheckedOf, canvasPartsOf, conditionHolds, fieldStyleOf, fieldWritersOf, placeholderPartOf, stateAttributesOf, stateOn, toggleOf } from '../behavior-engine/display.js';
 import { arcActive, cornerRadii, hasRadii, strokeDashArray, strokeIsOn, strokeMiterLimit, strokeSideWidths, strokeSidesUniform, svgShapeEl, svgStrokeAttrs } from '../geometry/shapes.js';
@@ -142,6 +142,9 @@ function renderNode(n, parent, scope, icon = false) {
         // The flow is the children that are not absolutely positioned: a space-between with one of them starts it, as the canvas does.
         const flowCount = children.filter(c => c.style.position !== 'absolute').length;
         if (isAutoLayout(n)) Object.assign(style, flexOf(n, flowCount));
+        // A negative gap: each flow child after the first takes it as a margin (see overlapMarginOf).
+        const overlap = isAutoLayout(n) ? overlapMarginOf(n) : null;
+        if (overlap) children.filter(c => c.style.position !== 'absolute').slice(1).forEach(c => Object.assign(c.style, overlap));
         Object.assign(style, overflowOf(n));
     }
     if (n.type === 'group' && n.clip) style.overflow = 'hidden';

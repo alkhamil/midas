@@ -23,8 +23,18 @@ export const NODE_PROPERTIES = {
         height: { kind: 'length', css: 'height' },
         // The two top corners only (a card tab's top, antd's card tabs): the box's radius is the top's, the bottom corners stay square.
         radiusTop: { kind: 'length', css: ['border-top-left-radius', 'border-top-right-radius'] },
+        // Each corner on its own (the node's rTL, rTR, rBR, rBL): a card tab rounds its top two and keeps its bottom square.
+        radiusTopLeft: { kind: 'length', css: 'border-top-left-radius' },
+        radiusTopRight: { kind: 'length', css: 'border-top-right-radius' },
+        radiusBottomRight: { kind: 'length', css: 'border-bottom-right-radius' },
+        radiusBottomLeft: { kind: 'length', css: 'border-bottom-left-radius' },
         // The bottom edge's stroke colour, over the box's stroke (a card tab's bottom: an active tab takes it away, antd's card tabs).
         strokeBottom: { kind: 'color', css: 'border-bottom-color' },
+        // Each side's width (the node's strokeL, strokeT, strokeR, strokeB): drawn from the node like the stroke width, so no css.
+        strokeLeftWidth: { kind: 'length' },
+        strokeTopWidth: { kind: 'length' },
+        strokeRightWidth: { kind: 'length' },
+        strokeBottomWidth: { kind: 'length' },
         // The corners at the end side only (the right ones in a left to right row): a handler column attached to the right edge.
         radiusEnd: { kind: 'length', css: ['border-top-right-radius', 'border-bottom-right-radius'] },
         // A floor under the box's height: the box hugs its content and is never shorter than the token.
@@ -408,6 +418,14 @@ export const VARIABLE_KEYS = {
     minWidth: ['minW'],
     minHeight: ['minH'],
     radiusEnd: ['rTR', 'rBR'],
+    radiusTopLeft: ['rTL'],
+    radiusTopRight: ['rTR'],
+    radiusBottomRight: ['rBR'],
+    radiusBottomLeft: ['rBL'],
+    strokeLeftWidth: ['strokeL'],
+    strokeTopWidth: ['strokeT'],
+    strokeRightWidth: ['strokeR'],
+    strokeBottomWidth: ['strokeB'],
     size: ['w', 'h'],
     shadow: ['effects'],
 };

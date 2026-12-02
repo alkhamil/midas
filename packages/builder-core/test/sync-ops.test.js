@@ -19,6 +19,10 @@ test('an inserted non-icon anatomy slot is a managed text layer', () => {
     assert.equal(syncOpKindOf(template, { op: 'insert', slot: 'label' }), 'text');
 });
 
+test('an inserted anatomy frame is a frame layer, not a text layer', () => {
+    assert.equal(syncOpKindOf(template, { op: 'insert', slot: 'box' }), 'frame');
+});
+
 test('an inserted icon slot is an icon layer; an unknown slot is an icon layer too', () => {
     assert.equal(syncOpKindOf(template, { op: 'insert', slot: 'iconStart' }), 'icon');
     assert.equal(syncOpKindOf(template, { op: 'insert', slot: 'unknown' }), 'icon');

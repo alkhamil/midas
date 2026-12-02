@@ -95,6 +95,10 @@ A component with a Size variable that holds an instance in a slot, where that ne
 
 ## Status
 
+2026-12-02 (Tabs, follow-up from the studio check): the Tab's padding is on its row (card padding swaps there); the Tabs stack first on top (`rootReverseZ`); a bound corner makes the node's radii (the radius reads Mixed without opening Independent corners, and the toggle only opens the rows); a bound height may be 0 and every bound w/h is fixed. Builder-core 3024 + the new layout-owner test pass; studio: the same 8 failures as before. Canvas checked in a fresh file.
+
+2026-12-02 (Tabs, uncommitted on feat/fahmi): Tabs Type normal | card (gap 32 | 2, the bar's gap -1), Tab Type with a card border, fill and radii per side and corner; Tabs Show Indicator and Indicator Size (Fill | Custom, with width and align); Centred writes the root's counterAlign. Builder-core Tab and Tabs tests pass (22 of 22 in the Tab set). Canvas checks in a fresh file: card and Show Indicator on/off work; the active card is white and the bar's -1 overlaps on the canvas after two fixes (state tokens moved into the Type collection, canvas keeps a negative gap). Centred still does nothing with a hugging root (open: the user decides). Builder-core 3024 tests, 0 failing; studio: 8 failing (the 7 known, plus `managedTextWiring`, a source-order check in `syncInstance` not touched here).
+
 2026-11-26 (Tabs): `antd-tabs` and `antd-tab` added; a toggle may be `exclusive` (one selected among siblings, Play and canvas), and a slot's `selected` keeps the first item selected. Builder-core 2975 tests, 0 failing; studio: the same 7 known failures. Browser parity passes (`tabs-parity.browser.test.mjs`, 2026-11-26).
 
 2026-11-26 (Dialog): closeOnEsc built (`dismissKey`, Play and export); the export's dismiss state now exists on the typed path too (it was missing there). Builder-core 2916 tests, 0 failing; studio: the same 7 known failures. Browser parity passes (`dialog.browser.test.mjs`, 2026-11-26).
