@@ -746,6 +746,9 @@ function displayRules(template, master, childrenOf, geometry) {
         // A root with no focus ring of its own (Checkbox, Radio, Switch draw focus on the box border) must not show the browser's default one.
         if (key === 'root' && !template.outline) decls.push('  outline: none;\n');
         // An anchor has no underline of its own (the browser draws one): the underline prop draws it on the label.
+        // A root that paints its first child on top (rootReverseZ, as the canvas does) stacks its children by their place: a line under the tabs stays under the active tab.
+        const stackKids = template.rootReverseZ ? template.anatomy.filter(s => !s.parent) : [];
+        if (stackKids.some(s => s.id === key)) decls.push('  position: relative;\n', `  z-index: ${stackKids.length - stackKids.findIndex(s => s.id === key)};\n`);
         if (key === 'root' && template.element.hrefProp) decls.push('  text-decoration: none;\n');
         // A root that draws no border of its own (Switch is a button) must not show the browser's default button border.
         if (key === 'root' && !('stroke' in (template.display.root ?? {}))) decls.push('  border: 0;\n');
