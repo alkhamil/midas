@@ -332,6 +332,13 @@ function renderTemplate(n, template, parent, scope) {
     Object.assign(attrs, fields.attrs);
     // A persistent state the stylesheet selects as an attribute is drawn from its prop, as the export writes it.
     for (const { attr, prop } of stateAttributesOf(template)) if (props[prop] === true) attrs[attr] = true;
+    // A derived state (Tab's card-active: card and active) is an attribute too; a click in Play keeps it in step (applyToggle reads data-derived).
+    const attrOfProp = prop => stateAttributesOf(template).find(a => a.prop === prop)?.attr;
+    const derivedRules = stateAttributesOf(template).flatMap(({ attr, prop }) => {
+        const needs = (template.props[prop]?.derived?.when?.all ?? []).map(c => (c.is === true ? attrOfProp(c.prop) : undefined));
+        return needs.length && needs.every(Boolean) ? [`${attr}:${needs.join(',')}`] : [];
+    });
+    if (derivedRules.length) attrs['data-derived'] = derivedRules.join(';');
     // A toggle control: the root says what a click changes (Play needs no template for it) and its aria-checked.
     const toggle = toggleOf(template);
     if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });

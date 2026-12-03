@@ -35,6 +35,21 @@ test('Play: a selected tab says aria-selected true; a loose tab is not exclusive
     assert.equal(root.attrs['aria-checked'], undefined);
 });
 
+test('Play: a card tab lists its card-active rule, so a click keeps it in step', () => {
+    const model = modelFor(tab);
+    const nodes = instanceFor(model, { active: true, card: true });
+    const { root } = toDomTree({ pages: [{ id: 'p', name: 'S', nodes: [model.frame, ...model.created, ...nodes] }], variables: model.variables }, nodes[0].id);
+    assert.equal(root.attrs['data-derived'], 'data-card-active:data-card,data-active');
+});
+
+test('the row draws its four sides from their width tokens, and the card active state swaps the bottom one to zero', () => {
+    const model = modelFor(tab);
+    const css = generateComponent(tab, model.binding, model.variables, tab.name, model.frame, id => model.created.filter(n => n.parentId === id)).files[`${tab.name}.css`];
+    // The bottom band reads its width token, so a state that swaps the token (a card tab's active edge) moves the band.
+    assert.ok(css.includes('inset 0 calc(-1 * var(--antd-tab-border-bottom-width)) 0 0 var(--antd-tab-border)'), 'the bottom band reads its token');
+    assert.ok(css.split('}').some(block => block.includes('[data-active]') && block.includes('--antd-tab-border-bottom-width: 0px;')), 'active swaps the bottom width to zero');
+});
+
 test('the export gives a tab aria-selected, from its active prop', () => {
     const model = modelFor(tab);
     const jsx = generateComponent(tab, model.binding, model.variables, tab.name, model.frame, id => model.created.filter(n => n.parentId === id)).files[`${tab.name}.jsx`];

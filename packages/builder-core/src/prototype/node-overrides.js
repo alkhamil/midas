@@ -5,7 +5,7 @@
 //   - it is unbound: Play draws the node's raw value (px, hex).
 // Either result is drawn inline only when it differs from what the stylesheet already gives, so a layer that follows its token adds nothing.
 import { VARIABLE_KEYS, targetKindOf } from '../behavior-engine/display.js';
-import { cssVarOf, splitColor, withOpacity } from '../behavior-engine/tokens.js';
+import { cssVarOf, splitColor, variableKey, withOpacity } from '../behavior-engine/tokens.js';
 import { variableValue } from '../behavior-engine/variable-value.js';
 import { typographyCss, typographyOf } from '../behavior-engine/typography.js';
 import { displayFills, topColorOf, topOpacityOf } from '../geometry/fills.js';
@@ -59,6 +59,14 @@ function same(a, b) {
     return !!x && !!y && x.rgb === y.rgb && x.alpha === y.alpha;
 }
 
+/**
+ * Whether a layer's bound variable is a persistent state's own token for `token` (a Tab's active brand). The canvas binds it while the state is on; the stylesheet
+ * draws that state, so it is never copied inline, where it would outlive the state (a tab deselected in Play kept its brand colour).
+ */
+function stateOwned(template, token, item) {
+    return Object.values(template.persistentStates ?? {}).some(def => def.tokens?.[token] !== undefined && variableKey(item.name) === variableKey(def.tokens[token]));
+}
+
 /** The font size, weight, line height and spacing a text layer holds, as the members the typography token writes (the family is compared by its first name). */
 function nodeTypography(n) {
     if (typeof n.fontSize !== 'number') return undefined;
@@ -94,6 +102,7 @@ export function overrideStyleOf({ template, key, node, tokenVars, variables, mod
         const gives = tokenVars[cssVarOf(template.id, token)];
         if (spec) {
             const item = boundItem(prop);
+            if (item && stateOwned(template, token, item)) continue;
             // Bound: the variable's value in the node's modes. Unbound: the node's own value.
             const wanted = item ? spec.bound(variableValue(variables, item, c => readMode(c.id))) : spec.read(node);
             if (!wanted) continue;
@@ -104,6 +113,7 @@ export function overrideStyleOf({ template, key, node, tokenVars, variables, mod
         }
         if (prop === 'typography' && kind === 'text') {
             const item = boundItem('typography');
+            if (item && stateOwned(template, token, item)) continue;
             const style = item ? typographyOf(variables, item, c => readMode(c.id)).style : null;
             const wanted = item ? (style ? typographyCss(style) : undefined) : nodeTypography(node);
             if (!wanted) continue;

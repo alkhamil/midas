@@ -41,6 +41,15 @@ test('an exclusive item deselects only the siblings of its own master (as the ca
     assert.equal(c.hasAttribute('data-active'), true, 'an item of another master keeps its selection');
 });
 
+test("a derived state (card-active: card and active) follows the click on the item and on its rivals", () => {
+    const derived = { 'data-derived': 'data-card-active:data-card,data-active' };
+    const tab = (on) => el({ 'data-toggle': 'data-active', 'data-toggle-once': '', 'data-toggle-exclusive': '', 'data-toggle-group': 'tabs', 'data-toggle-aria': 'selected', 'data-card': '', ...derived, ...(on ? { 'data-active': '', 'data-card-active': '' } : {}) });
+    const [a, b] = box(tab(true), tab(false));
+    assert.equal(applyToggle(b), true);
+    assert.equal(a.hasAttribute('data-card-active'), false, 'the deselected tab loses its card-active look');
+    assert.equal(b.hasAttribute('data-card-active'), true);
+});
+
 test('a non-exclusive toggle leaves its siblings alone', () => {
     const plain = on => el({ 'data-toggle': 'data-checked', 'data-toggle-once': '', ...(on ? { 'data-checked': '' } : {}) });
     const [a, b] = box(plain(true), plain(false));

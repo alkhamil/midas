@@ -190,7 +190,16 @@ Props: `label`, `icon`, `active`, `badge`, `disabled`, `level`. Events: `onClick
 Props: `title`, `breadcrumbs`, `actions` (slot), `userMenu` (slot). Events: `onMenuToggle`.
 
 ### Tabs (P1)
-Props: `items[{key,label,icon,badge,disabled}]`, `activeKey`, `variant` (underline), `size`. Events: `onChange(key)`.
+Dibangun sebagai dua template: `antd-tabs` (container) dan `antd-tab` (item). Status dan bug terbaru ada di `docs/roadmap.md` (5d) dan catatan di `AGENTS.md`.
+
+- **Tabs** (container): Size xs sampai xl; Type `normal` (gap 32) atau `card` (gap 2, bar gap -1); Show Indicator; Indicator Size `Fill` atau `Custom` (dengan Indicator Width dan Align); Centred (menulis `counterAlign` root, bar yang menentukan pemusatan). Isi tab di slot `items` (box `itemsBox`, `start: 2`, Plus menambah satu tab, hanya menerima `antd-tab`).
+- **Tab** (item): Active (toggle `exclusive`, `aria-selected`); Type `normal` atau `card` (border, fill, radius per sisi, dan padding card lewat state); Size; Variant underline; Has Icon, Icon, dan Placement (start atau end); Closable (ikon tutup, tab hilang di Play saja, kanvas tetap menyimpannya).
+- **Seleksi**: di Play dan kanvas, memilih satu tab mematikan Active pada saudaranya dalam box yang sama. Slot `selected` membuat tab pertama terpilih jika belum ada yang terpilih.
+- **Propagate** dari Tabs ke tiap tab: Type `card` ke `card`, Has Icon, Closable, Show Indicator, Indicator Size ke `indicatorFixed`, Indicator Align, dan Indicator Width. Diperbarui saat Tabs diedit dan saat tab ditambah.
+- **Bentuk**: padding ada di row tab. Root memakai gap -2 agar bar menimpa tepi bawah row. Bar 2 px (`tab-indicator-height`). Di card, tepi bawah 1 px saat tidak aktif dan 0 saat aktif (`borderBottomWidthActive`); sisi card digambar sebagai inset band per sisi dari token lebarnya (`sideBandsOf`).
+- **Play**: ink bar meluncur antar tab (`data-toggle-slide`, 200 ms). State turunan card-active (`data-derived`) ikut diperbarui saat klik.
+- **Belum dibangun**: isi panel per tab (menunggu data Prototype), posisi tab, tab yang bisa diseret, Variant yang dipropagasi ke tab yang sudah ada (hanya saat dibuat), kursor untuk tab disabled, dan selection state di export (hanya `aria-selected` statis).
+- **Verifikasi**: `tab.test.js`, `tab-selection.test.js`, `toggle-exclusive.test.js`, `tab-indicator.test.js`, `tabs-centered.test.js`, `tab-close.test.js`, `node-overrides-state.test.js`. Browser: `tabs.browser.test.mjs` (seleksi), `tabs-parity.browser.test.mjs`, `tabs-options-parity.browser.test.mjs`. Belum dijalankan di browser: parity untuk Type card dan Show Indicator.
 
 ### Breadcrumbs (P1)
 Props: `items[{label,href}]`, `separator`, `maxItems`. Events: `onNavigate`.

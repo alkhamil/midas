@@ -10724,6 +10724,10 @@ function commitPlan(label, master, plan) {
     if (reason) toast(`Managed layers were not updated: ${reason}.`);
 }
 /** Runs fn with a page as the current one: layer edits work on the current page only. */
+/** The nodes under a master, read on the page the master is on: a master on another page (the Design System) has no children in the current page's index. */
+function masterDescendantsOf(master) {
+    return onPage(pageOfNode(master.id)?.id, () => doc.descendants(master.id));
+}
 function onPage(pageId, fn) {
     if (!pageId || pageId === doc.data.pageId)
         return fn();
@@ -11150,7 +11154,7 @@ function seedSlot(owner, layer, def) {
         }
         const icon = seed.icon === undefined ? undefined : roleIconIds()[seed.icon] ?? defaultIconId();
         const props = { ...template.sampleProps, ...(seed.props ?? {}), ...(icon === undefined ? {} : { icon }) };
-        const copies = instanceOf(template, master, doc.descendants(master.id), props, { id: () => uid(), varModes });
+        const copies = instanceOf(template, master, masterDescendantsOf(master), props, { id: () => uid(), varModes });
         copies[0].parentId = layer.id;
         copies[0].x = 0;
         copies[0].y = 0;
@@ -11190,7 +11194,7 @@ function syncInstance(inst) {
                 // Each is a copy of the master's layer (its source and bindings), so the state plan binds it like the copies the instance was made with.
                 const masterNode = componentById(inst.sourceId);
                 for (const child of template.anatomy.filter(s => s.kind === 'frame' && s.parent === op.slot && !s.managed)) {
-                    const src = masterNode ? doc.descendants(masterNode.id).find(m => m.behavior?.group === child.id) : undefined;
+                    const src = masterNode ? masterDescendantsOf(masterNode).find(m => m.behavior?.group === child.id) : undefined;
                     doc.add({ ...node('frame',{ parentId: n.id, name: child.id, w: 0, h: 0, layout: child.layout, primaryAlign: child.primaryAlign, counterAlign: child.counterAlign, gap: 0, padding: 0, fills: [], clip: false, layoutSizingH: child.fill === true ? 'fill' : 'hug', layoutSizingV: 'hug', behavior: { version: BEHAVIOR_DATA_VERSION, group: child.id } }), ...(src ? { sourceId: src.id, vars: { ...(src.vars ?? {}) }, fills: structuredClone(src.fills ?? []) } : {}) });
                 }
             }
@@ -11462,7 +11466,7 @@ function applyLiteralFields(inst) {
 function copyPairsOf(inst, master) {
     const copies = doc.descendants(inst.id);
     const pairs = [];
-    for (const m of doc.descendants(master.id)) {
+    for (const m of masterDescendantsOf(master)) {
         const key = m.behavior?.group ?? m.behavior?.part;
         const copy = key !== undefined ? copies.find(c => c.sourceId === m.id) : undefined;
         if (copy) pairs.push({ key, instance: { id: copy.id, vars: copy.vars }, master: { vars: m.vars } });

@@ -677,6 +677,20 @@ function shownJsx(cond) {
  * token's custom property. Literal sources (width, text) are not CSS and are written by the component.
  * @param {import('../templates/schema.js').TemplateSchema} template
  */
+/**
+ * A box's four side widths as inset bands, one per side, each at its own width token: a template that maps every side width gets its bottom from the bottom
+ * token, so a persistent state that swaps one side (a card tab's bottom edge) moves it. Null when the template maps fewer than four sides.
+ * @param {any} template
+ * @param {Record<string, string>} props the display mapping of the box
+ * @returns {string | null}
+ */
+function sideBandsOf(template, props) {
+    const sides = ['strokeTopWidth', 'strokeRightWidth', 'strokeBottomWidth', 'strokeLeftWidth'];
+    if (!sides.every(s => props[s])) return null;
+    const v = s => `var(${cssVarOf(template.id, props[s])})`, color = `var(${cssVarOf(template.id, props.stroke)})`;
+    return [`inset 0 ${v('strokeTopWidth')} 0 0 ${color}`, `inset calc(-1 * ${v('strokeRightWidth')}) 0 0 0 ${color}`, `inset 0 calc(-1 * ${v('strokeBottomWidth')}) 0 0 ${color}`, `inset ${v('strokeLeftWidth')} 0 0 0 ${color}`].join(', ');
+}
+
 function rootBorderWidthOf(master) {
     return typeof master.strokeWidth === 'number' && master.strokeWidth > 0 ? master.strokeWidth : 0;
 }
@@ -732,6 +746,9 @@ function displayRules(template, master, childrenOf, geometry) {
             } else decls.push('  position: absolute;\n', `  left: calc((${box} - ${self}) / 2);\n`, `  top: calc(${box} * ${(1 - lifted.lift.ring / 100) / 4} - ${self} / 2);\n`);
         }
         if (template.parts?.some(p => p.parent === key && p.lift !== undefined)) decls.push('  position: relative;\n');
+        // A root that paints its first child on top (rootReverseZ, as the canvas does) stacks its children by their place: a line under the tabs stays under the active tab.
+        const stackKids = template.rootReverseZ ? template.anatomy.filter(s => !s.parent) : [];
+        if (stackKids.some(s => s.id === key)) decls.push('  position: relative;\n', `  z-index: ${stackKids.length - stackKids.findIndex(s => s.id === key)};\n`);
         // A template that clips its content (a Card's cover follows the rounded top) clips the root's children to its corners, as the canvas does.
         if (key === 'root' && template.clipsContent) decls.push('  overflow: hidden;\n');
         if (key === 'root' && template.outline) {
@@ -746,9 +763,6 @@ function displayRules(template, master, childrenOf, geometry) {
         // A root with no focus ring of its own (Checkbox, Radio, Switch draw focus on the box border) must not show the browser's default one.
         if (key === 'root' && !template.outline) decls.push('  outline: none;\n');
         // An anchor has no underline of its own (the browser draws one): the underline prop draws it on the label.
-        // A root that paints its first child on top (rootReverseZ, as the canvas does) stacks its children by their place: a line under the tabs stays under the active tab.
-        const stackKids = template.rootReverseZ ? template.anatomy.filter(s => !s.parent) : [];
-        if (stackKids.some(s => s.id === key)) decls.push('  position: relative;\n', `  z-index: ${stackKids.length - stackKids.findIndex(s => s.id === key)};\n`);
         if (key === 'root' && template.element.hrefProp) decls.push('  text-decoration: none;\n');
         // A root that draws no border of its own (Switch is a button) must not show the browser's default button border.
         if (key === 'root' && !('stroke' in (template.display.root ?? {}))) decls.push('  border: 0;\n');
@@ -769,7 +783,9 @@ function displayRules(template, master, childrenOf, geometry) {
             const w = rootBorderWidthOf(box);
             const side = box.strokeSides;
             // A box with a stroke on one side only (the handler column's inline-start and the divider above the down half) draws that side as an inset shadow of the width token. The canvas draws it without taking room, so a child is laid out on the full box.
-            if (['left', 'top', 'right', 'bottom'].includes(side)) decls.push('  box-sizing: border-box;\n', `  box-shadow: ${sideShadowOf(side, `var(${cssVarOf(template.id, props.strokeWidth)})`, `var(${cssVarOf(template.id, props.stroke)})`)};\n`);
+            const bands = side === undefined && lineStyleOf(box) === 'solid' && !('shadow' in props) ? sideBandsOf(template, props) : null;
+            if (bands !== null) decls.push('  box-sizing: border-box;\n', `  box-shadow: ${bands};\n`, `  background-clip: border-box;\n`);
+            else if (['left', 'top', 'right', 'bottom'].includes(side)) decls.push('  box-sizing: border-box;\n', `  box-shadow: ${sideShadowOf(side,`var(${cssVarOf(template.id, props.strokeWidth)})`, `var(${cssVarOf(template.id, props.stroke)})`)};\n`);
             // A solid box stroke is drawn inside as an inset shadow: a border would add its width to a hugging box, which the canvas does not (its stroke takes no room).
             else if (w > 0 && lineStyleOf(box) === 'solid' && !('shadow' in props)) decls.push('  box-sizing: border-box;\n', `  box-shadow: inset 0 0 0 var(${cssVarOf(template.id, props.strokeWidth)}) var(${cssVarOf(template.id, props.stroke)});\n`, `  background-clip: border-box;\n`);
             else decls.push('  box-sizing: border-box;\n', `  border-width: ${w}px;\n`, `  border-style: ${w === 0 ? 'none' : lineStyleOf(box)};\n`, `  background-clip: border-box;\n`);

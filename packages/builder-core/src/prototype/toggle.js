@@ -11,6 +11,15 @@ export function nextToggle(state, { once, clears = false }) {
     return { checked: once ? true : !state.checked, indeterminate: clears ? false : state.indeterminate };
 }
 
+/** Sets each derived state the root lists in `data-derived` (`<attr>:<needed attrs>`, as dom-tree writes it) on when every needed attribute is there, else off. */
+function deriveStates(node) {
+    for (const rule of (node.getAttribute('data-derived') ?? '').split(';')) {
+        if (!rule) continue;
+        const [target, needs] = rule.split(':');
+        if (needs.split(',').every(n => node.hasAttribute(n))) node.setAttribute(target, ''); else node.removeAttribute(target);
+    }
+}
+
 /**
  * A click on a toggle control's root (Play): flips the state attributes the root carries, as `nextToggle` says, and brings the rest of the DOM in line with them:
  * aria-checked, and the alignment attribute and style of a root that moves its content (a Switch's handle). The glyphs need nothing: the stylesheet shows them from the state attributes. Nothing happens
@@ -35,8 +44,10 @@ export function applyToggle(root) {
         for (const { node } of exclusiveRivals({ node: root, group: root.getAttribute('data-toggle-group') }, items)) {
             node.removeAttribute(attr);
             node.setAttribute(aria, 'false');
+            deriveStates(node);
         }
     }
+    deriveStates(root);
     const align = `${attr}-align`;
     if (root.hasAttribute(align)) {
         const side = next.checked ? 'end' : 'start';
