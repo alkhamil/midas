@@ -77,7 +77,7 @@ test('/mcp needs a valid token and speaks JSON-RPC', async () => {
     assert.equal(init.body.result.protocolVersion, '2025-03-26');
     assert.equal((await rpc(adminToken, 'notifications/initialized', undefined, null)).status, 202);
     const list = (await rpc(adminToken, 'tools/list')).body.result.tools.map((t: { name: string }) => t.name);
-    assert.deepEqual(list.sort(), ['find_layers', 'get_file', 'get_layer', 'get_page', 'get_variables', 'list_components', 'list_files', 'list_folders']);
+    assert.deepEqual(list.sort(), ['apply_changes', 'find_layers', 'get_file', 'get_layer', 'get_operation', 'get_page', 'get_variables', 'list_components', 'list_files', 'list_folders']);
     assert.equal((await rpc(adminToken, 'nope')).body.error.code, -32601);
     assert.equal((await app.inject({ method: 'GET', url: '/mcp' })).statusCode, 405);
 });

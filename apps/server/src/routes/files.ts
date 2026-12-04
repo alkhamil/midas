@@ -30,7 +30,7 @@ function summary(f: FileRow) {
     };
 }
 
-async function findFile(req: FastifyRequest, id: string): Promise<FileRow | null> {
+export async function findFile(req: FastifyRequest, id: string): Promise<FileRow | null> {
     const [f] = await db.select().from(designFiles)
         .where(and(eq(designFiles.id, id), eq(designFiles.workspaceId, req.user!.workspaceId), isNull(designFiles.deletedAt)))
         .limit(1);

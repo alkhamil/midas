@@ -60,3 +60,19 @@ Principle: one executor, the one that already has undo, the backstop, and the fi
 1. Is a Studio tab open for the file an acceptable requirement for an agent write (Option A), or must it work with no tab open (Option B)?
 2. Should batches expire (suggest 10 minutes) or wait?
 3. Which file-level rule applies when the user edits a layer the agent is also changing (last write wins, or the batch is rejected)?
+
+## Status (2026-12-04): option A, first slice built
+
+Built, not committed.
+
+- **Server.** Migration `0009_file_ops` (table `file_ops`; `api_tokens.scope`, default `read`). `POST /api/files/:id/ops` (editor or admin, file access), `GET /api/files/:id/ops/stream` (SSE; a batch goes to one open tab at a time, and goes back to the pool when that tab closes), `POST /api/file-ops/:opId/ack` (only a pending batch takes an ack). MCP `apply_changes` (write token only, `readOnlyHint` false) and `get_operation`. Reads carry `version` and `savedAt`. Logic in `apps/server/src/lib/file-ops.ts`.
+- **Studio.** `applyAgentOps` in midas.js runs the five ops through the existing commands (`instantiate`, `setInstanceValueTo`, `addSlotInstance` = Plus, `bindVariableOn`, a new layer). One `transaction('Agent: …')`. A failed op or a backstop rollback rejects the whole batch and leaves no history entry. A batch waits while a drag, a save, a conflict dialog or a lazy page load is in progress.
+- **Tests.** Server: `apps/server/test/ops.test.ts` (auth, scope, expiry, ack, live stream). Browser: `agent-ops.browser.test.mjs` (all five ops through MCP, live update, one undo, a rejected batch changes nothing). Studio unit failures stay at the 8 that were already failing.
+
+Open, for the next slice:
+
+- The token screen has no write-scope choice; a write token is made through `POST /api/tokens` only.
+- An `insertInstance` id is the Studio's, not the agent's, so a later batch cannot name that layer until `find_layers` returns it. Returning created ids in the ack needs a result column.
+- A batch applied while the save fails is acked `applied` with the last saved version.
+- Routing is in memory: one server process only.
+- No screenshots (the open tab's `makeThumb` path is the plan), no chat panel, no design-rules guide.

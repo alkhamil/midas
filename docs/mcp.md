@@ -1,11 +1,12 @@
 # MCP: Midas untuk asisten AI
 
-Midas punya server **MCP** (Model Context Protocol) di `POST /mcp` (Streamable HTTP, tanpa sesi). Asisten AI seperti Claude atau Cursor bisa **membaca** desain Anda: daftar file, struktur layer, komponen, dan variabel. Tidak ada yang bisa diubah lewat MCP.
+Midas punya server **MCP** (Model Context Protocol) di `POST /mcp` (Streamable HTTP, tanpa sesi). Asisten AI seperti Claude atau Cursor bisa **membaca** desain Anda: daftar file, struktur layer, komponen, dan variabel. Dengan token **write** (lihat Akses), asisten juga bisa **mengantre perubahan** lewat `apply_changes`; perubahan itu diterapkan oleh tab Studio yang sedang membuka file tersebut.
 
 ## Akses
 
 - Setiap user membuat **token API pribadi**: avatar/workspace → **API access (MCP)** → **Create**. Token (`mdt_…`) tampil **sekali**; yang disimpan server hanya hash-nya.
 - Asisten bertindak **sebagai pemilik token**: ia hanya melihat file yang boleh dibuka user itu (role dan cakupan akses berlaku). Token berhenti bekerja saat dicabut (**Revoke**) atau user dimatikan.
+- Token baru bersifat **read** (hanya membaca). Token **write** dibuat lewat API (`POST /api/tokens` dengan `"scope": "write"`); pilihannya belum ada di layar API access. Token read yang memanggil `apply_changes` ditolak.
 - Tanpa token yang sah, `/mcp` menjawab 401.
 
 ## Menyambungkan
@@ -24,7 +25,7 @@ Klien lain (JSON):
 
 Di pengembangan lokal alamatnya `http://127.0.0.1:4000/mcp` (atau lewat Studio di `:5173` yang mem-proxy `/mcp`).
 
-## Tools (semua read-only)
+## Tools
 
 | Tool | Fungsi |
 |---|---|
@@ -36,5 +37,11 @@ Di pengembangan lokal alamatnya `http://127.0.0.1:4000/mcp` (atau lewat Studio d
 | `find_layers` | Cari layer menurut nama atau isi teks |
 | `list_components` | Component set (dengan properti variant) dan komponen tunggal |
 | `get_variables` | Koleksi variabel, mode, dan nilainya per mode |
+| `apply_changes` | **Tulis** (token write): antre satu batch perubahan (`label`, `ops`) untuk tab Studio yang membuka file. Batch diterapkan sebagai satu langkah undo, atau ditolak utuh bila ada pemeriksaan yang gagal. Kedaluwarsa setelah 10 menit bila tidak diterapkan |
+| `get_operation` | Status satu batch: `pending`, `applied`, `rejected` (dengan alasan), atau `expired` |
+
+Op yang dikenal: `addLayer` (`id`, `kind` frame|text, `parent_id`, posisi, ukuran, teks), `setProp` (`layer_id`, `prop`, `value`), `insertInstance` (`id`, `component_id`, `parent_id`), `fillSlot` (`layer_id`, `slot`: Plus), `bindVariable` (`layer_id`, `prop`, `variable_id`). Id `insertInstance` dibuat Studio; cari lewat `find_layers` untuk memakainya di batch berikutnya.
+
+Hasil baca menyebut `version` dan `savedAt`: keadaan terakhir yang tersimpan. Perubahan yang belum tersimpan di tab yang terbuka belum terlihat.
 
 Jawaban dibatasi ±90 ribu karakter; bila terpotong, persempit dengan `layer_id`, `depth`, `limit`, atau `query`.

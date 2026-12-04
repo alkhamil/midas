@@ -20,6 +20,8 @@ export interface AuthUser {
     accessMode: 'all' | 'selected';
     /** Untuk mode selected: id folder (sudah termasuk subfoldernya) dan id file yang diberikan. */
     grants: { folders: Set<string>; files: Set<string> };
+    /** Set only for an API token: read (the default) or write (may queue changes through apply_changes). */
+    tokenScope?: 'read' | 'write';
 }
 
 declare module 'fastify' {
@@ -93,7 +95,7 @@ export async function userFromToken(header: string | undefined): Promise<AuthUse
     const token = /^Bearer\s+(\S+)$/i.exec(header ?? '')?.[1];
     if (!token || !token.startsWith(TOKEN_PREFIX))
         return null;
-    const [row] = await db.select({ ...userColumns, tokenId: apiTokens.id }).from(apiTokens)
+    const [row] = await db.select({ ...userColumns, tokenId: apiTokens.id, tokenScope: apiTokens.scope }).from(apiTokens)
         .innerJoin(users, eq(users.id, apiTokens.userId))
         .innerJoin(workspaceMembers, eq(workspaceMembers.userId, users.id))
         .where(and(eq(apiTokens.tokenHash, hashToken(token)), eq(users.active, true)))
@@ -101,8 +103,8 @@ export async function userFromToken(header: string | undefined): Promise<AuthUse
     if (!row)
         return null;
     await db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, row.tokenId));
-    const { tokenId: _t, ...rest } = row;
-    return toAuthUser(rest);
+    const { tokenId: _t, tokenScope, ...rest } = row;
+    return { ...(await toAuthUser(rest)), tokenScope: tokenScope === 'write' ? 'write' : 'read' };
 }
 
 /** preHandler untuk route yang wajib login. */

@@ -53,6 +53,19 @@ async function api(method, url, body, { raw = false } = {}) {
 }
 
 const enc = encodeURIComponent;
+
+/** The file version this tab last saved (null until the first save). */
+export const fileVersionOf = fileId => fileVersions.get(fileId) ?? null;
+
+/** The live feed of batches an agent queued for a file. Each `op` event is one batch; the browser reconnects by itself. Returns a close function. */
+export function subscribeFileOps(fileId, onBatch) {
+    const source = new EventSource(`/api/files/${enc(fileId)}/ops/stream`);
+    source.addEventListener('op', e => onBatch(JSON.parse(e.data)));
+    return () => source.close();
+}
+
+/** Reports what this tab did with a batch: { status: 'applied', version } or { status: 'rejected', reason }. */
+export const ackFileOp = (opId, body) => api('POST', `/api/file-ops/${enc(opId)}/ack`, body);
 const fileUrl = id => `/api/files/${enc(id)}`;
 const assetUrl = (fileId, assetId) => `${fileUrl(fileId)}/assets/${enc(assetId)}`;
 const isServerAsset = (fileId, url) => typeof url === 'string' && url.startsWith(`${fileUrl(fileId)}/assets/`);

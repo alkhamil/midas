@@ -1,11 +1,14 @@
-// Midas as an MCP server (Model Context Protocol, Streamable HTTP, stateless): AI agents read designs through tools.
-// Auth: a personal API token (Authorization: Bearer mdt_…). The agent acts as the token's owner and only reads:
-// it sees exactly the files that user can open (role and file scope apply).
+// Midas as an MCP server (Model Context Protocol, Streamable HTTP, stateless): AI agents read designs through tools,
+// and a write token may queue changes (apply_changes) for an open Studio tab.
+// Auth: a personal API token (Authorization: Bearer mdt_…). The agent acts as the token's owner: it sees exactly the files
+// that user can open (role and file scope apply).
 import { and, eq, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { db } from '../db/index.js';
 import { designFilePages, designFiles, designFolders } from '../db/schema.js';
 import { canSeeFile, userFromToken, visibleFolders, type AuthUser } from '../lib/auth.js';
+import { batchSchema, createOperation, expireOps, openTabsOf, opView, MAX_OPS } from '../lib/file-ops.js';
+import { fileOps } from '../db/schema.js';
 
 type Json = Record<string, unknown>;
 type Node = Json & { id: string; name: string; type: string; parentId?: string | null; text?: string };
@@ -24,6 +27,12 @@ async function openFile(user: AuthUser, id: unknown) {
     return f;
 }
 const pagesOf = (fileId: string) => db.select().from(designFilePages).where(eq(designFilePages.fileId, fileId));
+
+/** The version of a file as last saved (what a read shows); open tabs may hold newer edits that are not saved yet. */
+async function savedAt(fileId: string) {
+    const [f] = await db.select({ version: designFiles.version, updatedAt: designFiles.updatedAt }).from(designFiles).where(eq(designFiles.id, fileId)).limit(1);
+    return f ? { version: f.version, savedAt: f.updatedAt.toISOString() } : {};
+}
 
 /** A layer reduced to what an agent needs to understand the design. */
 function brief(n: Node): Json {
@@ -66,7 +75,7 @@ function tree(nodes: Node[], rootIds: string[], depth: number, budget: { left: n
 
 const asNum = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : d);
 
-interface Tool { name: string; description: string; inputSchema: Json; run: (user: AuthUser, args: Json) => Promise<unknown> }
+interface Tool { name: string; description: string; inputSchema: Json; write?: boolean; run: (user: AuthUser, args: Json) => Promise<unknown> }
 const idProp = { file_id: { type: 'string', description: 'File id from list_files' } };
 
 const TOOLS: Tool[] = [
@@ -210,9 +219,66 @@ const TOOLS: Tool[] = [
             };
         },
     },
+    {
+        name: 'apply_changes',
+        write: true,
+        description: 'Queue a batch of changes to a design file (write token only). An open Midas Studio tab with the file applies the batch as one undo step, after the same checks as a click: if any op fails or a check fails, the whole batch is rejected and nothing changes. Ops: addLayer, setProp, insertInstance, fillSlot, bindVariable. The batch expires after 10 minutes if no tab applies it. Check the result with get_operation.',
+        inputSchema: {
+            type: 'object',
+            properties: {
+                ...idProp,
+                label: { type: 'string', description: 'Shown as the undo step, e.g. "Add a Primary button"' },
+                ops: {
+                    type: 'array', maxItems: MAX_OPS, description: 'Applied in order. Ids you pick for new layers (id) must be new in the file.',
+                    items: {
+                        type: 'object', required: ['op'],
+                        properties: {
+                            op: { enum: ['addLayer', 'setProp', 'insertInstance', 'fillSlot', 'bindVariable'] },
+                            id: { type: 'string', description: 'addLayer, insertInstance: the new layer\'s id (yours, unique in the file)' },
+                            parent_id: { type: 'string', description: 'Layer to put it in (a frame, or a slot of an instance)' },
+                            kind: { enum: ['frame', 'text'], description: 'addLayer' },
+                            name: { type: 'string' }, text: { type: 'string' },
+                            x: { type: 'number' }, y: { type: 'number' }, w: { type: 'number' }, h: { type: 'number' },
+                            component_id: { type: 'string', description: 'insertInstance: a component (see list_components)' },
+                            layer_id: { type: 'string', description: 'setProp, fillSlot, bindVariable: the instance or layer' },
+                            prop: { type: 'string', description: 'setProp: a component property name; bindVariable: a layer property such as fill, stroke, radius' },
+                            value: { type: ['string', 'number', 'boolean'], description: 'setProp' },
+                            slot: { type: 'string', description: 'fillSlot: the slot id (the Plus of a box slot)' },
+                            variable_id: { type: 'string', description: 'bindVariable: a variable (see get_variables)' },
+                        },
+                    },
+                },
+            },
+            required: ['file_id', 'label', 'ops'],
+        },
+        async run(user, a) {
+            const f = await openFile(user, a.file_id);
+            const batch = batchSchema.safeParse({ label: a.label, ops: a.ops });
+            if (!batch.success)
+                throw new ToolError(`Invalid batch: ${batch.error.issues[0].path.join('.')} ${batch.error.issues[0].message}`);
+            const row = await createOperation(user.id, f.id, batch.data.label, batch.data.ops);
+            const tabs = openTabsOf(f.id);
+            return { operation: opView(row), open_tabs: tabs, note: tabs ? 'Waiting for an open Studio tab to apply it.' : 'No Studio tab has this file open, so nothing applies it until one does. The batch expires after 10 minutes.' };
+        },
+    },
+    {
+        name: 'get_operation',
+        description: 'The state of a queued change (apply_changes): pending, applied, rejected (reason says which check failed) or expired. The version is the file version it was saved as.',
+        inputSchema: { type: 'object', properties: { operation_id: { type: 'string' } }, required: ['operation_id'] },
+        async run(user, a) {
+            const id = typeof a.operation_id === 'string' && /^[0-9a-f-]{36}$/i.test(a.operation_id) ? a.operation_id : null;
+            const [op] = id ? await db.select().from(fileOps).where(eq(fileOps.id, id)).limit(1) : [];
+            if (!op)
+                throw new ToolError(`Operation ${String(a.operation_id)} was not found`);
+            await openFile(user, op.fileId);
+            await expireOps(op.fileId);
+            const [fresh] = await db.select().from(fileOps).where(eq(fileOps.id, op.id)).limit(1);
+            return { operation: opView(fresh) };
+        },
+    },
 ];
 
-const INSTRUCTIONS = 'Midas design files, read-only. Start with list_files, then get_file for the pages, get_page for the layer tree, get_layer for one layer\'s details, find_layers to search, list_components and get_variables for the design system. Sizes are in pixels; colors are hex.';
+const INSTRUCTIONS = 'Midas design files. Reads show each file as last saved (version and savedAt). Start with list_files, then get_file for the pages, get_page for the layer tree, get_layer for one layer\'s details, find_layers to search, list_components and get_variables for the design system. apply_changes (write token only) queues edits for an open Studio tab; check them with get_operation. Sizes are in pixels; colors are hex.';
 
 async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
     const id = msg.id as string | number | undefined, method = String(msg.method ?? '');
@@ -227,7 +293,7 @@ async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
     if (method === 'ping')
         return ok({});
     if (method === 'tools/list')
-        return ok({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema, annotations: { readOnlyHint: true } })) });
+        return ok({ tools: TOOLS.map(({ name, description, inputSchema, write }) => ({ name, description, inputSchema, annotations: { readOnlyHint: !write } })) });
     if (method === 'resources/list')
         return ok({ resources: [] });
     if (method === 'prompts/list')
@@ -236,8 +302,14 @@ async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
         const p = (msg.params ?? {}) as { name?: string; arguments?: Json }, tool = TOOLS.find(t => t.name === p.name);
         if (!tool)
             return fail(-32602, `Unknown tool: ${String(p.name)}`);
+        if (tool.write && (user.role === 'viewer' || user.tokenScope !== 'write'))
+            return ok({ content: [{ type: 'text', text: user.role === 'viewer' ? 'This account can view files but not change them.' : 'This token is read-only. Create a token with write access to queue changes.' }], isError: true });
         try {
-            let text = JSON.stringify(await tool.run(user, p.arguments ?? {}), null, 1);
+            const args = p.arguments ?? {};
+            const result = (await tool.run(user, args)) as Json;
+            // After the run: it has checked that the account can open the file. A read says which version it shows (open tabs may hold unsaved edits).
+            const asOf = typeof args.file_id === 'string' && !tool.write ? await savedAt(args.file_id) : {};
+            let text = JSON.stringify({ ...asOf, ...result }, null, 1);
             if (text.length > MAX_TEXT)
                 text = `${text.slice(0, MAX_TEXT)}\n… (cut: the answer was too long; narrow it down with layer_id, depth, limit or query)`;
             return ok({ content: [{ type: 'text', text }] });

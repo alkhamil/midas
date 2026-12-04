@@ -30,9 +30,24 @@ export const apiTokens = pgTable('api_tokens', {
     tokenHash: text('token_hash').notNull().unique(),
     /** Beberapa karakter awal, untuk dikenali di daftar. */
     prefix: text('prefix').notNull(),
+    /** read | write. Only a write token may queue changes (apply_changes); every other token only reads. */
+    scope: text('scope').notNull().default('read'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
 });
+
+/** Batch of changes an agent queued for an open Studio tab (see lib/file-ops.ts). status: pending | applied | rejected | expired. */
+export const fileOps = pgTable('file_ops', {
+    id: uuid('id').primaryKey().defaultRandom(),
+    fileId: text('file_id').notNull().references(() => designFiles.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    batch: jsonb('batch').notNull(),
+    status: text('status').notNull().default('pending'),
+    reason: text('reason'),
+    version: integer('version'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('file_ops_file_idx').on(t.fileId, t.createdAt)]);
 
 export const sessions = pgTable('sessions', {
     id: text('id').primaryKey(),

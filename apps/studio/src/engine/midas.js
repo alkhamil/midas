@@ -15,7 +15,7 @@ import { desktopMenuGroups, openAppMenu } from '../desktop/appMenu.js';
 let documentNameOf = () => undefined;
 const desktop = startDesktop(window, { onError: e => toast(`Desktop file error: ${e?.message || e}`), commands: { 'save-as': () => saveFile(true), play: () => startPlay(), 'rename-file': () => renameFile() }, documentName: () => documentNameOf() });
 import { choiceDialog, confirmDialog } from '../confirm.js';
-import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libraryApi, folderApi, userApi, tokenApi, assetsAsDataUrls } from '../storage.js';
+import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libraryApi, folderApi, userApi, tokenApi, assetsAsDataUrls, subscribeFileOps, ackFileOp, fileVersionOf } from '../storage.js';
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
@@ -1279,20 +1279,22 @@ function repairBoundStroke(n) {
     return true;
 }
 function bindVariable(prop, id) {
-    transaction('Apply variable', () => {
-        for (const n of varTargets()) {
-            n.vars = { ...(n.vars || {}), [prop]: id };
-            // One variable for all corners / both sides replaces the per-corner / per-side ones.
-            for (const k of prop === 'radius' ? ['rTL', 'rTR', 'rBL', 'rBR'] : prop === 'padH' ? ['padL', 'padR'] : prop === 'padV' ? ['padT', 'padB'] : [])
-                delete n.vars[k];
-            if (prop === 'stroke' && !(n.strokeWidth > 0))
-                setStrokeWeight(n, 1);
-            if (prop === 'stroke')
-                repairBoundStroke(n);
-            fixBoundAxes(n);
-            doc.touch(n);
-        }
-    });
+    transaction('Apply variable', () => bindVariableOn(varTargets(), prop, id));
+}
+/** Binds a variable to a property of each node (one undo step is the caller's). Also used by an agent's bindVariable op. */
+function bindVariableOn(nodes, prop, id) {
+    for (const n of nodes) {
+        n.vars = { ...(n.vars || {}), [prop]: id };
+        // One variable for all corners / both sides replaces the per-corner / per-side ones.
+        for (const k of prop === 'radius' ? ['rTL', 'rTR', 'rBL', 'rBR'] : prop === 'padH' ? ['padL', 'padR'] : prop === 'padV' ? ['padT', 'padB'] : [])
+            delete n.vars[k];
+        if (prop === 'stroke' && !(n.strokeWidth > 0))
+            setStrokeWeight(n, 1);
+        if (prop === 'stroke')
+            repairBoundStroke(n);
+        fixBoundAxes(n);
+        doc.touch(n);
+    }
 }
 function detachVariable(prop) {
     transaction('Detach variable', () => {
@@ -4017,6 +4019,7 @@ async function loadIntoEditor(data, id) {
     }
     catch { }
     lib.fileId = id;
+    connectAgentOps(id);
     libMountUsed(data).catch(e => console.warn("Mounting the libraries failed", e));
     try {
         await kvPut('last', id);
@@ -9754,7 +9757,8 @@ function rolledBackForPrototype() {
     doc.refresh();
     refreshUI();
     const where = problem.node ? `"${problem.node}" on page "${problem.page}"` : `page "${problem.page}"`;
-    toast(`Not applied: ${where}: ${problem.message}.`);
+    lastRollback = `${where}: ${problem.message}`;
+    toast(`Not applied: ${lastRollback}.`);
     return true;
 }
 function rolledBackForBehavior() {
@@ -9764,8 +9768,126 @@ function rolledBackForBehavior() {
     history.cancel();
     doc.refresh();
     refreshUI();
-    toast(`Not applied: "${problem.name}" ${problem.problem}.`);
+    lastRollback = `"${problem.name}" ${problem.problem}`;
+    toast(`Not applied: ${lastRollback}.`);
     return true;
+}
+/** Plus on a box slot: one more instance from the slot's seed. The body of the slot-add action, also an agent's fillSlot op. */
+function addSlotInstance(owner, def) {
+    const template = templateOfInstance(owner), layer = def && slotLayerOf(owner, def.id);
+    if (!layer) return false;
+    seedSlot(owner, layer, def);
+    doc.touch(layer);
+    syncSeparators(owner, template);
+    return true;
+}
+
+// Changes an agent queued for the open file (the server keeps them, see lib/file-ops.ts). A batch is one undo step, checked like a click:
+// an op that fails, or a backstop rollback, rejects the whole batch and leaves no history entry. A batch waits while this tab is busy.
+class AgentRejected extends Error { }
+const agentQueue = [], agentSeen = new Set();
+let agentFileId = null, agentClose = null, agentBusy = false, agentRetry = 0;
+
+function connectAgentOps(fileId) {
+    if (agentFileId === fileId) return;
+    agentClose?.();
+    agentFileId = fileId;
+    agentQueue.length = 0;
+    agentSeen.clear();
+    agentClose = subscribeFileOps(fileId, batch => {
+        if (!batch || agentSeen.has(batch.id)) return;
+        agentSeen.add(batch.id);
+        agentQueue.push(batch);
+        drainAgentQueue();
+    });
+}
+function agentReady() {
+    return !conflictOpen && !savingInProgress && !history.pending && transactionDepth === 0 && lazyPages.size === 0;
+}
+function drainAgentQueue() {
+    if (agentBusy || !agentQueue.length) return;
+    if (!agentReady()) {
+        clearTimeout(agentRetry);
+        agentRetry = setTimeout(drainAgentQueue, 400);
+        return;
+    }
+    agentBusy = true;
+    runAgentBatch(agentQueue.shift()).finally(() => { agentBusy = false; drainAgentQueue(); });
+}
+async function runAgentBatch(batch) {
+    const ack = body => ackFileOp(batch.id, body).catch(e => toast(`Agent change "${batch.label}" could not be reported: ${e.message}`));
+    if (Date.parse(batch.expires_at) - 5000 < Date.now())
+        return ack({ status: 'rejected', reason: 'It expired before this tab could apply it' });
+    const fileId = lib.fileId;
+    lastRollback = null;
+    let reason = null;
+    try {
+        transaction(`Agent: ${batch.label}`, () => applyAgentOps(batch.ops));
+    }
+    catch (e) {
+        reason = e instanceof AgentRejected ? e.message : `the Studio failed (${e.message})`;
+        if (!(e instanceof AgentRejected)) console.error(e);
+    }
+    reason ??= lastRollback;
+    if (reason) {
+        history.cancel();
+        doc.refresh();
+        refreshUI();
+        invalidate();
+        if (!lastRollback) toast(`Agent change not applied: ${reason}.`);
+        return ack({ status: 'rejected', reason });
+    }
+    await save();
+    return ack({ status: 'applied', version: fileVersionOf(fileId) });
+}
+/** Runs the ops in order. Each maps to the command a click runs (instantiate, setInstanceValueTo, seedSlot, bindVariableOn). Throws AgentRejected to stop. */
+function applyAgentOps(ops) {
+    const aliases = new Map(); // an insertInstance id (given by the agent) -> the layer the Studio made
+    const layer = (id, role = 'Layer') => {
+        const n = doc.get(aliases.get(id) ?? id);
+        if (!n) throw new AgentRejected(`${role} "${id}" is not on the open page`);
+        return n;
+    };
+    for (const op of ops) {
+        if (op.op === 'addLayer') {
+            if (doc.data.pages.some(p => p.nodes.some(n => n.id === op.id))) throw new AgentRejected(`id "${op.id}" is already used`);
+            const parent = op.parent_id ? layer(op.parent_id, 'Parent') : null;
+            const text = op.kind === 'text';
+            const props = { id: op.id, name: op.name ?? (text ? 'Text' : 'Frame'), parentId: parent?.id ?? null, x: op.x ?? 0, y: op.y ?? 0, w: op.w ?? (text ? 240 : 400), h: op.h ?? (text ? 44 : 300) };
+            if (text) props.text = op.text ?? 'Text';
+            doc.add(node(op.kind, props));
+        }
+        else if (op.op === 'setProp') {
+            const inst = layer(op.layer_id);
+            if (!inst.isInstance) throw new AgentRejected(`"${inst.name}" is not a component instance`);
+            if (!setInstanceValueTo(inst, op.prop, op.value)) throw new AgentRejected(`"${op.prop}" on "${inst.name}" was refused`);
+        }
+        else if (op.op === 'insertInstance') {
+            if (aliases.has(op.id)) throw new AgentRejected(`id "${op.id}" is already used in this batch`);
+            const parent = op.parent_id ? layer(op.parent_id, 'Parent') : null;
+            let root = null;
+            instantiate(op.component_id, op.x === undefined || op.y === undefined ? null : { x: op.x, y: op.y }, parent, { keepSelection: true, onCreated: n => { root = n; } });
+            if (!root) throw new AgentRejected(`component "${op.component_id}" could not be placed`);
+            aliases.set(op.id, root.id);
+        }
+        else if (op.op === 'fillSlot') {
+            const owner = layer(op.layer_id);
+            const entry = templateSlotsOf(owner)?.find(e => e.id === op.slot);
+            if (!entry?.addable) throw new AgentRejected(`"${op.slot}" on "${owner.name}" has no Plus`);
+            if (!addSlotInstance(owner, templateOfInstance(owner).slots.find(s => s.id === op.slot))) throw new AgentRejected(`slot "${op.slot}" has no layer to fill`);
+        }
+        else if (op.op === 'bindVariable') {
+            const n = layer(op.layer_id);
+            const item = varItem(op.variable_id);
+            if (!item) throw new AgentRejected(`variable "${op.variable_id}" is not in this file`);
+            if (/^(vprop|cprop):/.test(op.prop)) throw new AgentRejected(`"${op.prop}" is not a layer property`);
+            if (!bindTypes(op.prop).includes(item.type)) throw new AgentRejected(`"${item.name}" (${item.type}) does not fit ${op.prop}`);
+            bindVariableOn([n], op.prop, op.variable_id);
+        }
+        else throw new AgentRejected(`unknown op "${op.op}"`);
+        // A backstop rollback inside a nested edit ends the batch: its history is gone, so the rest would run on a restored file.
+        if (lastRollback) throw new AgentRejected(lastRollback);
+    }
 }
 // Stops an action that would touch a managed layer on its own: says why (see managedRefusal) and returns true.
 /** A layer a box slot holds as an instance (a List Item, a Divider of its separator) goes from the Slots section of the Behavior tab, not from the canvas. */
@@ -9795,6 +9917,8 @@ function refusedManaged(action, nodes) {
 // One change is one undo step (changed() checks that the change leaves the file able to open).
 // The prototype problems of the document before an edit: an edit that adds one is rolled back (see rolledBackForPrototype).
 let protoBefore = null;
+// Why the last change was rolled back by the backstop (set by rolledBackForPrototype / rolledBackForBehavior), so a batch of agent changes can tell.
+let lastRollback = null;
 let transactionDepth = 0;
 // The instances (and the layers inside them) the running edit created from a component: see instantiate and the slot notice in transaction.
 const freshInstanceIds = new Set();
@@ -10624,9 +10748,9 @@ function onBehaviorClick(e) {
     const slotAdd = e.target.closest?.('[data-bp-action="slot-add"]');
     if (slotAdd) {
         const owner = activeNode(), template = owner && templateOfInstance(owner);
-        const def = template?.slots?.find(s => s.id === slotAdd.dataset.bpSlot), layer = def && slotLayerOf(owner, def.id);
-        if (layer) {
-            transaction('Add instance', () => { seedSlot(owner, layer, def); doc.touch(layer); syncSeparators(owner, template); });
+        const def = template?.slots?.find(s => s.id === slotAdd.dataset.bpSlot);
+        if (def && slotLayerOf(owner, def.id)) {
+            transaction('Add instance', () => addSlotInstance(owner, def));
             renderInspector();
         }
         return;
@@ -11658,7 +11782,7 @@ function setInstanceValueTo(inst, prop, value) {
         if (template) syncSeparators(inst, template);
     });
     if (reason) toast(`Managed layers were not updated: ${reason}.`);
-    return true;
+    return !reason;
 }
 /** The Variables window's delete actions: the behavior data that names the collection goes with it (see forgetCollection). */
 function deleteWhenLoaded(label, fn) {
