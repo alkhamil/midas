@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { db } from '../db/index.js';
 import { fileOps } from '../db/schema.js';
 import { requireUser } from '../lib/auth.js';
-import { batchSchema, createOperation, dispatch, expireOps, opView, released, subscribe, unsubscribe, type OpRow } from '../lib/file-ops.js';
+import { batchSchema, createOperation, dispatch, expireOps, keepScreenshot, opView, released, subscribe, unsubscribe, type OpRow } from '../lib/file-ops.js';
 import { findFile } from './files.js';
 
 const ALLOWED = (role: string) => role === 'admin' || role === 'editor';
@@ -59,6 +59,10 @@ export async function opsRoutes(app: FastifyInstance) {
             status: z.enum(['applied', 'rejected']),
             reason: z.string().max(500).optional(),
             version: z.number().int().optional(),
+            saved: z.boolean().optional(),
+            created: z.record(z.string().regex(/^\d+$/), z.string().min(1).max(64)).optional(),
+            /** base64 PNG of the frame the batch touched; dropped (not an error) when it is not a usable PNG. */
+            screenshot: z.string().max(4_000_000).optional(),
         }).safeParse(req.body);
         if (!body.success)
             return reply.code(400).send({ error: 'invalid', message: body.error.issues[0].message });
@@ -66,12 +70,15 @@ export async function opsRoutes(app: FastifyInstance) {
         if (!op || !(await findFile(req, op.fileId)))
             return reply.code(404).send({ error: 'not_found', message: 'Operation not found' });
         await expireOps(op.fileId);
-        const [row] = await db.update(fileOps)
-            .set({ status: body.data.status, reason: body.data.reason ?? null, version: body.data.version ?? null })
+        // The picture is stored only once the batch is known to be pending: a refused ack leaves no object behind.
+        const [settled] = await db.update(fileOps)
+            .set({ status: body.data.status, reason: body.data.reason ?? null, version: body.data.version ?? null, saved: body.data.saved ?? null, created: body.data.created ?? null })
             .where(and(eq(fileOps.id, op.id), eq(fileOps.status, 'pending')))
             .returning();
-        if (!row)
+        if (!settled)
             return reply.code(409).send({ error: 'not_pending', message: `The operation is ${(await db.select({ s: fileOps.status }).from(fileOps).where(eq(fileOps.id, op.id)))[0].s}, not pending` });
+        const screenshotKey = body.data.screenshot ? await keepScreenshot(op.id, body.data.screenshot) : null;
+        const row = screenshotKey ? (await db.update(fileOps).set({ screenshotKey }).where(eq(fileOps.id, op.id)).returning())[0] : settled;
         released(op.id);
         return { operation: opView(row) };
     });

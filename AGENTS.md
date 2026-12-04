@@ -219,7 +219,7 @@
 
 - Count-driven box (2026-12-04, list pattern): a box slot may name `count` (a number prop; the box holds that many items, added from its seed or removed from the end, `syncCount` in midas.js, `box-count.js`). With `window: { page }` (a number prop) the box holds at most 7 items, labelled from the page window (`box-window.js`: page numbers and ellipses, the ellipsis disabled); Play re-labels a windowed box on a click (`prototype/window.js`, the box's `data-window-*` attributes). A count box has no Plus row. Pagination uses it; List and Breadcrumb do not.
 
-- AI write path (option A, first slice, 2026-12-04): an agent's `apply_changes` (write token) queues a batch in `file_ops`; the open Studio tab applies it in `applyAgentOps` (midas.js) as one undo step and acks it. Five ops only; status and open items in `docs/ai-plan.md`.
+- AI write path (option A, slices 1 and 2, 2026-12-04): an agent's `apply_changes` (write token) queues a batch in `file_ops`; the open Studio tab applies it in `applyAgentOps` (midas.js) as one undo step and acks it with `created`, `saved` and a picture of the frame. Five ops only; the agent guide is `docs/ai-design-guide.md`; status and open items in `docs/ai-plan.md`.
 
 ## Maintenance
 

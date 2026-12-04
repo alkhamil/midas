@@ -5025,13 +5025,13 @@ async function apiAccessDialog(fresh = null) {
     const ago = t => t ? timeAgo(t) : 'never';
     modal(`${modalHeader('API access', 'Let an AI assistant (Claude, Cursor, …) read your designs through MCP.')}
 <div class="lp-form">
-<p class="small-label dk-intro">The assistant acts as you and only reads: it sees the files you can open and cannot change anything. Make one token per assistant and revoke it when you stop using it.</p>
+<p class="small-label dk-intro">The assistant acts as you and sees the files you can open. A read token only reads; a write token can also queue changes to them. Make one token per assistant and revoke it when you stop using it.</p>
 ${fresh ? `<div class="lp-field"><span>Your new token — copy it now, it is not shown again</span><pre class="token-code lp-code" id="tk-new">${esc(fresh.token)}</pre><button type="button" class="wide-button" data-copy="tk-new">Copy token</button></div>` : ''}
-<form id="tk-form" class="lp-field"><span>New token</span><div class="lp-version"><input class="lp-input" id="tk-name" placeholder="Name, e.g. Claude on my laptop" maxlength="80" required><button class="wide-button primary" id="tk-make">Create</button></div></form>
+<form id="tk-form" class="lp-field"><span>New token</span><div class="lp-version"><input class="lp-input" id="tk-name" placeholder="Name, e.g. Claude on my laptop" maxlength="80" required><button class="wide-button primary" id="tk-make">Create</button></div><div class="lp-field tk-access"><span>Access</span><select class="lp-input" id="tk-scope"><option value="read">Read only</option><option value="write">Read and write</option></select></div><div class="lp-warn" id="tk-warn" style="display:none">A write token lets the assistant change the files you can edit, through the open Studio tab, as you. Give it only to an assistant you trust, and revoke it when you stop.</div></form>
 <div class="lp-field"><span>Connect</span><small>Server address</small><pre class="token-code lp-code" id="tk-url">${esc(url)}</pre>
 <small>Claude Code</small><pre class="token-code lp-code" id="tk-claude">${esc(claude)}</pre><button type="button" class="wide-button" data-copy="tk-claude">Copy command</button>
 <small>Other clients (JSON)</small><pre class="token-code lp-code" id="tk-json">${esc(json)}</pre><button type="button" class="wide-button" data-copy="tk-json">Copy JSON</button></div>
-<div class="lp-field"><span>Your tokens</span>${tokens.length ? tokens.map(t => `<div class="dk-row"><span><b>${esc(t.name)}</b> <small class="lp-mono">${esc(t.prefix)}…</small><small> · created ${ago(t.created)} · last used ${ago(t.lastUsed)}</small></span><button type="button" class="home-link danger" data-tk-revoke="${esc(t.id)}">Revoke</button></div>`).join('') : '<small>No tokens yet.</small>'}</div>
+<div class="lp-field"><span>Your tokens</span>${tokens.length ? tokens.map(t => `<div class="dk-row"><span><b>${esc(t.name)}</b> <small class="lp-mono">${esc(t.prefix)}…</small><small> · ${t.scope === 'write' ? 'read and write' : 'read only'} · created ${ago(t.created)} · last used ${ago(t.lastUsed)}</small></span><button type="button" class="home-link danger" data-tk-revoke="${esc(t.id)}">Revoke</button></div>`).join('') : '<small>No tokens yet.</small>'}</div>
 <div class="modal-actions"><button type="button" class="wide-button" data-close-modal>Close</button></div>
 </div>`);
     const root = $('#modal');
@@ -5046,11 +5046,12 @@ ${fresh ? `<div class="lp-field"><span>Your new token — copy it now, it is not
             apiAccessDialog();
         }
     };
+    $('#tk-scope').onchange = () => { $('#tk-warn').style.display = $('#tk-scope').value === 'write' ? '' : 'none'; };
     $('#tk-form').onsubmit = async e => {
         e.preventDefault();
         $('#tk-make').disabled = true;
         try {
-            apiAccessDialog(await tokenApi.create($('#tk-name').value.trim()));
+            apiAccessDialog(await tokenApi.create($('#tk-name').value.trim(), $('#tk-scope').value));
         }
         catch (err) {
             toast(err?.message || String(err));
@@ -9775,11 +9776,13 @@ function rolledBackForBehavior() {
 /** Plus on a box slot: one more instance from the slot's seed. The body of the slot-add action, also an agent's fillSlot op. */
 function addSlotInstance(owner, def) {
     const template = templateOfInstance(owner), layer = def && slotLayerOf(owner, def.id);
-    if (!layer) return false;
+    if (!layer) return null;
+    const had = new Set(doc.children(layer.id).map(c => c.id));
     seedSlot(owner, layer, def);
     doc.touch(layer);
     syncSeparators(owner, template);
-    return true;
+    // The layers the Plus made in the box (the row, and a separator with it); an agent's fillSlot names the row.
+    return doc.children(layer.id).filter(c => !had.has(c.id)).map(c => c.id);
 }
 
 // Changes an agent queued for the open file (the server keeps them, see lib/file-ops.ts). A batch is one undo step, checked like a click:
@@ -9820,9 +9823,9 @@ async function runAgentBatch(batch) {
         return ack({ status: 'rejected', reason: 'It expired before this tab could apply it' });
     const fileId = lib.fileId;
     lastRollback = null;
-    let reason = null;
+    let reason = null, created = {};
     try {
-        transaction(`Agent: ${batch.label}`, () => applyAgentOps(batch.ops));
+        transaction(`Agent: ${batch.label}`, () => { created = applyAgentOps(batch.ops); });
     }
     catch (e) {
         reason = e instanceof AgentRejected ? e.message : `the Studio failed (${e.message})`;
@@ -9838,17 +9841,43 @@ async function runAgentBatch(batch) {
         return ack({ status: 'rejected', reason });
     }
     await save();
-    return ack({ status: 'applied', version: fileVersionOf(fileId) });
+    // The frame the batch touched, drawn for the agent: its created layers first, then the layers its ops name.
+    const touched = [...Object.values(created), ...batch.ops.flatMap(op => [op.layer_id, op.parent_id]).filter(Boolean)];
+    const screenshot = await touchedFrameShot(touched);
+    return ack({ status: 'applied', version: fileVersionOf(fileId), saved: !state.dirty, created, ...(screenshot ? { screenshot } : {}) });
+}
+/** The top-level frame of the first layer in `ids` on the open page, drawn at most 1200px on its long side, as base64 PNG; null when there is none. */
+async function touchedFrameShot(ids) {
+    try {
+        let root = null;
+        for (const id of ids) {
+            let n = doc.get(id);
+            while (n?.parentId) n = doc.get(n.parentId);
+            if (n) { root = n; break; }
+        }
+        if (!root) return null;
+        const src = await renderNodeAnyPage([root.id], Math.min(2, 1200 / Math.max(root.w, root.h, 1)));
+        if (!src.width) return null;
+        const out = document.createElement('canvas');
+        out.width = src.width;
+        out.height = src.height;
+        out.getContext('2d').drawImage(src, 0, 0);
+        return out.toDataURL('image/png').split(',')[1];
+    }
+    catch {
+        return null;
+    }
 }
 /** Runs the ops in order. Each maps to the command a click runs (instantiate, setInstanceValueTo, seedSlot, bindVariableOn). Throws AgentRejected to stop. */
 function applyAgentOps(ops) {
     const aliases = new Map(); // an insertInstance id (given by the agent) -> the layer the Studio made
+    const created = {}; // op index -> the real id of the layer the op made (addLayer, insertInstance, fillSlot's row)
     const layer = (id, role = 'Layer') => {
         const n = doc.get(aliases.get(id) ?? id);
         if (!n) throw new AgentRejected(`${role} "${id}" is not on the open page`);
         return n;
     };
-    for (const op of ops) {
+    for (const [i, op] of ops.entries()) {
         if (op.op === 'addLayer') {
             if (doc.data.pages.some(p => p.nodes.some(n => n.id === op.id))) throw new AgentRejected(`id "${op.id}" is already used`);
             const parent = op.parent_id ? layer(op.parent_id, 'Parent') : null;
@@ -9856,11 +9885,22 @@ function applyAgentOps(ops) {
             const props = { id: op.id, name: op.name ?? (text ? 'Text' : 'Frame'), parentId: parent?.id ?? null, x: op.x ?? 0, y: op.y ?? 0, w: op.w ?? (text ? 240 : 400), h: op.h ?? (text ? 44 : 300) };
             if (text) props.text = op.text ?? 'Text';
             doc.add(node(op.kind, props));
+            created[i] = op.id;
         }
         else if (op.op === 'setProp') {
             const inst = layer(op.layer_id);
             if (!inst.isInstance) throw new AgentRejected(`"${inst.name}" is not a component instance`);
-            if (!setInstanceValueTo(inst, op.prop, op.value)) throw new AgentRejected(`"${op.prop}" on "${inst.name}" was refused`);
+            const kind = templateOfInstance(inst)?.props?.[op.prop]?.source;
+            if (kind === 'variable') {
+                // A variable prop (Size, Variant, Color) is an Appearance mode: its value is a mode name of the collection the master binds to it.
+                const cid = collectionOfProp(componentById(inst.sourceId)?.behavior, op.prop);
+                const modes = cid ? varColl(cid)?.modes ?? [] : [];
+                const mode = modes.find(m => m.name === op.value || m.id === op.value);
+                if (!mode) throw new AgentRejected(`"${op.value}" is not a ${op.prop} of "${inst.name}" (its modes: ${modes.map(m => m.name).join(', ') || 'none'})`);
+                if (!setBehaviorMode(inst, op.prop, mode.id)) throw new AgentRejected(`"${op.prop}" on "${inst.name}" was refused`);
+                followNestedModes(inst, op.prop);
+            }
+            else if (!setInstanceValueTo(inst, op.prop, op.value)) throw new AgentRejected(`"${op.prop}" on "${inst.name}" was refused`);
         }
         else if (op.op === 'insertInstance') {
             if (aliases.has(op.id)) throw new AgentRejected(`id "${op.id}" is already used in this batch`);
@@ -9868,13 +9908,21 @@ function applyAgentOps(ops) {
             let root = null;
             instantiate(op.component_id, op.x === undefined || op.y === undefined ? null : { x: op.x, y: op.y }, parent, { keepSelection: true, onCreated: n => { root = n; } });
             if (!root) throw new AgentRejected(`component "${op.component_id}" could not be placed`);
+            // x and y are the top-left in the parent (addLayer's convention), not the drop point instantiate centres on.
+            if (op.x !== undefined && op.y !== undefined && !isAutoLayout(parent)) { root.x = op.x; root.y = op.y; doc.touch(root); }
             aliases.set(op.id, root.id);
+            created[i] = root.id;
         }
         else if (op.op === 'fillSlot') {
             const owner = layer(op.layer_id);
             const entry = templateSlotsOf(owner)?.find(e => e.id === op.slot);
             if (!entry?.addable) throw new AgentRejected(`"${op.slot}" on "${owner.name}" has no Plus`);
-            if (!addSlotInstance(owner, templateOfInstance(owner).slots.find(s => s.id === op.slot))) throw new AgentRejected(`slot "${op.slot}" has no layer to fill`);
+            // The row is the new instance of the slot's seed master (the Plus may also add a separator, another instance).
+            const def = templateOfInstance(owner).slots.find(s => s.id === op.slot);
+            const seedMaster = doc.data.pages.flatMap(p => p.nodes).find(n => n.component && n.behavior?.templateId === def?.seed?.[0]?.template)?.id;
+            const made = addSlotInstance(owner, def)?.map(id => doc.get(id)).find(n => n?.isInstance && n.sourceId === seedMaster);
+            if (!made) throw new AgentRejected(`slot "${op.slot}" has no layer to fill`);
+            created[i] = made.id;
         }
         else if (op.op === 'bindVariable') {
             const n = layer(op.layer_id);
@@ -9888,6 +9936,7 @@ function applyAgentOps(ops) {
         // A backstop rollback inside a nested edit ends the batch: its history is gone, so the rest would run on a restored file.
         if (lastRollback) throw new AgentRejected(lastRollback);
     }
+    return created;
 }
 // Stops an action that would touch a managed layer on its own: says why (see managedRefusal) and returns true.
 /** A layer a box slot holds as an instance (a List Item, a Divider of its separator) goes from the Slots section of the Behavior tab, not from the canvas. */

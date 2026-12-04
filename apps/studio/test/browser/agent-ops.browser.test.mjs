@@ -2,7 +2,7 @@
 // A batch that fails a check changes nothing (the document and the undo history are as they were) and is reported rejected.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { API_URL, ARTIFACTS, ensureDevServers, launchBrowser, openImportedFile, settle } from './harness.mjs';
 import { createFromPanel, isolatedStage } from './parity-helpers.mjs';
 
@@ -34,7 +34,7 @@ async function tool(token, name, args) {
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     });
     const { result } = await res.json();
-    return { isError: !!result.isError, text: result.content[0].text };
+    return { isError: !!result.isError, text: result.content[0].text, content: result.content };
 }
 
 test('agent batch: applies live as one undo step, and a rejected batch leaves the file and its history as they were', async t => {
@@ -115,10 +115,81 @@ test('agent batch: applies live as one undo step, and a rejected batch leaves th
     await settle(page, 6);
     await page.screenshot({ path: `${ARTIFACTS}/agent-ops-applied.png` });
 
-    // 2. One undo takes the whole batch back.
+    // The ids the batch made come back by op index: the frame (op 0), the Tag (op 1), the List (op 3), its new row from Plus (op 4).
+    const created = applied.created;
+    assert.equal(created['0'], 'agent-stage', 'an addLayer gives back its own id');
+    assert.ok(await page.evaluate(id => !!window.midas.doc.get(id)?.isInstance, created['1']), 'the Tag is an instance under its real id');
+    assert.equal(await page.evaluate(([id, master]) => window.midas.doc.get(id)?.sourceId === master, [created['3'], listMaster]), true, 'the List is the List master\'s instance');
+    assert.equal(await page.evaluate(([id, master]) => window.midas.doc.get(id)?.sourceId === master, [created['4'], itemMaster]), true, 'fillSlot gives back the new row');
+    assert.equal(applied.saved, true, 'the batch is saved');
+    assert.equal(applied.image, true, 'the operation has a picture');
+
+    // insertInstance x and y are the top-left in the parent: the List and the Tag are where the ops put them.
+    const at = await page.evaluate(([f, l, t]) => { const d = window.midas.doc; return { list: { x: d.get(l).x, y: d.get(l).y }, tag: { x: d.get(t).x, y: d.get(t).y } }; }, ['agent-stage', created['3'], created['1']]);
+    assert.deepEqual(at.list, { x: 0, y: 100 }, 'the List is placed at its x and y');
+    assert.deepEqual(at.tag, { x: 40, y: 40 }, 'the Tag is placed at its x and y');
+    // The picture: the agent's own PNG, kept in the artifacts so it can be looked at. Not blank: no single colour covers most of it.
+    const { content } = await tool(token, 'get_operation', { operation_id: queuedOp.operation.id });
+    const image = content.find(c => c.type === 'image');
+    assert.ok(image && image.mimeType === 'image/png', 'get_operation returns the picture as image content');
+    writeFileSync(`${ARTIFACTS}/agent-batch-picture.png`, Buffer.from(image.data, 'base64'));
+    const picture = await page.evaluate(async b64 => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const x = c.getContext('2d');
+        x.drawImage(img, 0, 0);
+        const px = x.getImageData(0, 0, c.width, c.height).data, counts = new Map();
+        for (let i = 0; i < px.length; i += 4) {
+            const key = (px[i] << 24 | px[i + 1] << 16 | px[i + 2] << 8 | px[i + 3]) >>> 0;
+            counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+        const total = c.width * c.height, top = Math.max(...counts.values());
+        return { width: c.width, height: c.height, otherShare: (total - top) / total };
+    }, image.data);
+    assert.ok(picture.width > 0 && picture.width <= 1200 && picture.height <= 1200, `the picture is at most 1200px (${picture.width}x${picture.height})`);
+    assert.ok(picture.otherShare >= 0.1, `the picture is not blank: ${(picture.otherShare * 100).toFixed(1)}% of its pixels differ from the main colour`);
+
+    // 1b. A second batch edits what the first one made, by the id it was given: the Tag's label.
+    const second = await tool(token, 'apply_changes', {
+        file_id: fileId, label: 'Relabel the tag',
+        ops: [{ op: 'setProp', layer_id: created['1'], prop: 'label', value: 'Second' }],
+    });
+    assert.equal(second.isError, false, second.text);
+    await page.waitForFunction(id => window.midas.doc.descendants(id).some(n => n.type === 'text' && n.text === 'Second'), 'agent-stage', { timeout: 20000 });
+    assert.equal((await waitFor(JSON.parse(second.text).operation.id, 'applied')).status, 'applied', 'the second batch applies');
+    await settle(page, 4);
+
+    // 1c. A Size is an Appearance mode: a mode name sets it. A name the Size does not have is refused, and the file stays as it was.
+    const sizeOf = id => page.evaluate(id => {
+        const inst = window.midas.doc.get(id);
+        const cid = window.midas.componentById(inst.sourceId).behavior.variables.size;
+        const coll = window.midas.doc.data.variables.collections.find(c => c.id === cid);
+        return coll.modes.find(m => m.id === inst.varModes?.[cid])?.name ?? null;
+    }, id);
+    const sized = await tool(token, 'apply_changes', { file_id: fileId, label: 'Size the tag to lg', ops: [{ op: 'setProp', layer_id: created['1'], prop: 'size', value: 'lg' }] });
+    assert.equal((await waitFor(JSON.parse(sized.text).operation.id, 'applied')).status, 'applied', 'the mode name applies');
+    assert.equal(await sizeOf(created['1']), 'lg', 'the Tag is now lg');
+    const beforeBadSize = await state();
+    const badSize = await tool(token, 'apply_changes', { file_id: fileId, label: 'Size the tag to huge', ops: [{ op: 'setProp', layer_id: created['1'], prop: 'size', value: 'huge' }] });
+    const refused = await waitFor(JSON.parse(badSize.text).operation.id, 'rejected');
+    assert.equal(refused.status, 'rejected');
+    assert.match(refused.reason, /huge/, 'the reason names the value');
+    assert.equal(await sizeOf(created['1']), 'lg', 'a refused mode leaves the Size as it was');
+    assert.equal(canon((await state()).pages), canon(beforeBadSize.pages), 'and changes nothing else');
+    await settle(page, 4);
+
+    // 2. Undo takes back the three batches, one step each.
     await page.evaluate(() => window.midas.actions.undo());
     await settle(page, 4);
-    assert.equal(await page.evaluate(() => !!window.midas.doc.get('agent-stage')), false, 'one undo removes the frame and its instance');
+    await page.evaluate(() => window.midas.actions.undo());
+    await settle(page, 4);
+    await page.evaluate(() => window.midas.actions.undo());
+    await settle(page, 4);
+    assert.equal(await page.evaluate(() => !!window.midas.doc.get('agent-stage')), false, 'undo removes the frame and its instance');
     const undone = await state();
     assert.equal(canon(undone.pages), canon(before.pages), `the layers are as before the batch: ${firstDifference(before.pages, undone.pages)}`);
 
@@ -136,5 +207,33 @@ test('agent batch: applies live as one undo step, and a rejected batch leaves th
     const rejected = await state();
     assert.equal(canon(rejected.pages), canon(before.pages), `a rejected batch leaves the layers as they were: ${firstDifference(before.pages, rejected.pages)}`);
     assert.equal(rejected.undo, undone.undo, 'and leaves no step in the undo history');
+    assert.deepEqual(errors, [], 'no page errors');
+});
+
+test('API access: a token is read only by default; write shows a warning, and the token list says its scope', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'token-scope.midas' }));
+    await page.evaluate(() => window.midas.actions.apiAccess());
+    await page.waitForSelector('#tk-scope');
+    assert.equal(await page.inputValue('#tk-scope'), 'read', 'a new token is read only');
+    assert.equal(await page.locator('#tk-warn').isVisible(), false, 'no warning for read');
+    await page.selectOption('#tk-scope', 'write');
+    assert.equal(await page.locator('#tk-warn').isVisible(), true, 'write shows the warning');
+    await page.locator('#modal').screenshot({ path: `${ARTIFACTS}/token-scope-write.png` });
+    const name = `Scope check ${Date.now()}`;
+    await page.fill('#tk-name', name);
+    await page.click('#tk-make');
+    await page.waitForSelector('#tk-new');
+    const row = await page.locator('.dk-row', { hasText: name }).innerText();
+    assert.match(row, /read and write/, 'the list says the token can write');
+    await page.locator('#modal').screenshot({ path: `${ARTIFACTS}/token-scope-list.png` });
+    // The test token is revoked again: it must not stay in the account.
+    await page.evaluate(async name => {
+        const { tokens } = await (await fetch('/api/tokens')).json();
+        for (const t of tokens.filter(x => x.name === name)) await fetch(`/api/tokens/${t.id}`, { method: 'DELETE' });
+    }, name);
     assert.deepEqual(errors, [], 'no page errors');
 });

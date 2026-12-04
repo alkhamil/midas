@@ -9,6 +9,12 @@ import { designFilePages, designFiles, designFolders } from '../db/schema.js';
 import { canSeeFile, userFromToken, visibleFolders, type AuthUser } from '../lib/auth.js';
 import { batchSchema, createOperation, expireOps, openTabsOf, opView, MAX_OPS } from '../lib/file-ops.js';
 import { fileOps } from '../db/schema.js';
+import { getObject } from '../lib/s3.js';
+import { readFile } from 'node:fs/promises';
+import { BUILT_IN_TEMPLATES, createTemplateRegistry, slotListOf, TEMPLATES } from '@midas/builder-core';
+
+// The design guide is an editable file in the repository (docs/ai-design-guide.md), read when asked: four levels up from src/routes or dist/routes.
+const GUIDE_PATH = new URL('../../../../docs/ai-design-guide.md', import.meta.url);
 
 type Json = Record<string, unknown>;
 type Node = Json & { id: string; name: string; type: string; parentId?: string | null; text?: string };
@@ -76,6 +82,27 @@ function tree(nodes: Node[], rootIds: string[], depth: number, budget: { left: n
 const asNum = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : d);
 
 interface Tool { name: string; description: string; inputSchema: Json; write?: boolean; run: (user: AuthUser, args: Json) => Promise<unknown> }
+/** A master built from a template: its template id, props (with the values each takes), and slots (Plus-addable marked). */
+/** The templates a file uses: the built-ins, and the Custom ones the file holds (its behavior.templates, as the Studio registers them on open). */
+function registryOf(meta: Json): Map<string, Json> {
+    const custom = Object.values(((meta.behavior as { templates?: Record<string, Json> } | undefined)?.templates) ?? {});
+    return custom.length ? createTemplateRegistry([...BUILT_IN_TEMPLATES.values(), ...custom]) : TEMPLATES;
+}
+
+function templateFields(n: Node, registry: Map<string, Json>): Json {
+    const templateId = (n.behavior as { templateId?: string } | undefined)?.templateId;
+    const template = templateId ? registry.get(templateId) : undefined;
+    if (!template) return {};
+    const props = Object.entries(template.props as Record<string, Json>).map(([name, raw]) => {
+        const d = raw as { source?: string; collection?: string; modes?: unknown[]; options?: unknown[]; type?: string; default?: unknown; defaultMode?: string };
+        if (d.source === 'variable')
+            return { name, source: 'variable', collection: d.collection, allowed: (d.modes ?? []).map(m => (typeof m === 'string' ? m : String((m as { name?: string }).name ?? m))), default: d.defaultMode ?? null };
+        return { name, source: 'literal', type: d.type, allowed: d.options ?? (d.type === 'boolean' ? [true, false] : undefined), default: d.default ?? null };
+    });
+    const slots = slotListOf(template, { ...(template.sampleProps as Json | undefined) }).map(e => ({ id: e.id, name: e.name, kind: e.kind, accepts: e.accepts ?? null, addable: e.addable === true, addTemplate: e.addTemplate ?? null }));
+    return { templateId, props, slots };
+}
+
 const idProp = { file_id: { type: 'string', description: 'File id from list_files' } };
 
 const TOOLS: Tool[] = [
@@ -184,7 +211,7 @@ const TOOLS: Tool[] = [
         description: 'Components defined in the file: component sets (with their variant properties) and single components.',
         inputSchema: { type: 'object', properties: idProp, required: ['file_id'] },
         async run(user, a) {
-            const f = await openFile(user, a.file_id), out: Json[] = [];
+            const f = await openFile(user, a.file_id), out: Json[] = [], registry = registryOf(f.meta as Json);
             for (const p of await pagesOf(f.id)) {
                 const nodes = (p.data as { nodes?: Node[] }).nodes ?? [];
                 for (const n of nodes) {
@@ -194,10 +221,10 @@ const TOOLS: Tool[] = [
                         for (const v of variants)
                             for (const [k, val] of Object.entries((v.variant ?? {}) as Record<string, string>))
                                 (props[k] ??= new Set()).add(val);
-                        out.push({ id: n.id, name: n.name, kind: 'set', page: p.name, variants: variants.length, variantProperties: Object.fromEntries(Object.entries(props).map(([k, v]) => [k, [...v]])), properties: ((n.cprops as { name: string; type: string }[] | undefined) ?? []).map(c => `${c.name} (${c.type})`) });
+                        out.push({ id: n.id, name: n.name, kind: 'set', page: p.name, ...templateFields(n, registry), variants: variants.length, variantProperties: Object.fromEntries(Object.entries(props).map(([k, v]) => [k, [...v]])), properties: ((n.cprops as { name: string; type: string }[] | undefined) ?? []).map(c => `${c.name} (${c.type})`) });
                     }
                     else if (n.component && !nodes.find(s => s.id === n.parentId)?.componentSet)
-                        out.push({ id: n.id, name: n.name, kind: 'component', page: p.name, properties: ((n.cprops as { name: string; type: string }[] | undefined) ?? []).map(c => `${c.name} (${c.type})`) });
+                        out.push({ id: n.id, name: n.name, kind: 'component', page: p.name, ...templateFields(n, registry), properties: ((n.cprops as { name: string; type: string }[] | undefined) ?? []).map(c => `${c.name} (${c.type})`) });
                 }
             }
             return { count: out.length, components: out };
@@ -273,12 +300,22 @@ const TOOLS: Tool[] = [
             await openFile(user, op.fileId);
             await expireOps(op.fileId);
             const [fresh] = await db.select().from(fileOps).where(eq(fileOps.id, op.id)).limit(1);
-            return { operation: opView(fresh) };
+            // The Studio's picture of the frame the batch touched, when it sent one (an image content item, see tools/call).
+            const image = fresh.screenshotKey ? await getObject(fresh.screenshotKey).catch(() => null) : null;
+            return { operation: opView(fresh), ...(image ? { image: image.toString('base64') } : {}) };
+        },
+    },
+    {
+        name: 'get_design_guide',
+        description: 'How to change a Midas design well: the rules (instances over raw shapes, variables over literal values), how to find template ids, props and slots, and the five apply_changes ops with examples. Read it before the first apply_changes.',
+        inputSchema: { type: 'object', properties: {} },
+        async run() {
+            return readFile(GUIDE_PATH, 'utf8').catch(() => { throw new ToolError('The design guide is not available on this server'); });
         },
     },
 ];
 
-const INSTRUCTIONS = 'Midas design files. Reads show each file as last saved (version and savedAt). Start with list_files, then get_file for the pages, get_page for the layer tree, get_layer for one layer\'s details, find_layers to search, list_components and get_variables for the design system. apply_changes (write token only) queues edits for an open Studio tab; check them with get_operation. Sizes are in pixels; colors are hex.';
+const INSTRUCTIONS = 'Midas design files. Reads show each file as last saved (version and savedAt). Start with list_files, then get_file for the pages, get_page for the layer tree, get_layer for one layer\'s details, find_layers to search, list_components and get_variables for the design system. apply_changes (write token only) queues edits for an open Studio tab, after get_design_guide; check them with get_operation, which returns the ids of what was created and a picture of the frame. Sizes are in pixels; colors are hex.';
 
 async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
     const id = msg.id as string | number | undefined, method = String(msg.method ?? '');
@@ -306,13 +343,18 @@ async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
             return ok({ content: [{ type: 'text', text: user.role === 'viewer' ? 'This account can view files but not change them.' : 'This token is read-only. Create a token with write access to queue changes.' }], isError: true });
         try {
             const args = p.arguments ?? {};
-            const result = (await tool.run(user, args)) as Json;
-            // After the run: it has checked that the account can open the file. A read says which version it shows (open tabs may hold unsaved edits).
+            const result = await tool.run(user, args);
+            // A text answer (the design guide) goes as it is. A JSON answer carries the version it shows: after the run, which has
+            // checked that the account can open the file (open tabs may hold unsaved edits). A picture (`image`, base64 PNG) goes as image content.
+            const { image, ...json } = typeof result === 'string' ? {} : (result as Json);
             const asOf = typeof args.file_id === 'string' && !tool.write ? await savedAt(args.file_id) : {};
-            let text = JSON.stringify({ ...asOf, ...result }, null, 1);
+            let text = typeof result === 'string' ? result : JSON.stringify({ ...asOf, ...json }, null, 1);
             if (text.length > MAX_TEXT)
                 text = `${text.slice(0, MAX_TEXT)}\n… (cut: the answer was too long; narrow it down with layer_id, depth, limit or query)`;
-            return ok({ content: [{ type: 'text', text }] });
+            const content: Json[] = [{ type: 'text', text }];
+            if (typeof image === 'string')
+                content.push({ type: 'image', data: image, mimeType: 'image/png' });
+            return ok({ content });
         }
         catch (e) {
             if (e instanceof ToolError)

@@ -63,16 +63,25 @@ Principle: one executor, the one that already has undo, the backstop, and the fi
 
 ## Status (2026-12-04): option A, first slice built
 
-Built, not committed.
+Committed as ab961d2.
 
 - **Server.** Migration `0009_file_ops` (table `file_ops`; `api_tokens.scope`, default `read`). `POST /api/files/:id/ops` (editor or admin, file access), `GET /api/files/:id/ops/stream` (SSE; a batch goes to one open tab at a time, and goes back to the pool when that tab closes), `POST /api/file-ops/:opId/ack` (only a pending batch takes an ack). MCP `apply_changes` (write token only, `readOnlyHint` false) and `get_operation`. Reads carry `version` and `savedAt`. Logic in `apps/server/src/lib/file-ops.ts`.
 - **Studio.** `applyAgentOps` in midas.js runs the five ops through the existing commands (`instantiate`, `setInstanceValueTo`, `addSlotInstance` = Plus, `bindVariableOn`, a new layer). One `transaction('Agent: …')`. A failed op or a backstop rollback rejects the whole batch and leaves no history entry. A batch waits while a drag, a save, a conflict dialog or a lazy page load is in progress.
 - **Tests.** Server: `apps/server/test/ops.test.ts` (auth, scope, expiry, ack, live stream). Browser: `agent-ops.browser.test.mjs` (all five ops through MCP, live update, one undo, a rejected batch changes nothing). Studio unit failures stay at the 8 that were already failing.
 
-Open, for the next slice:
+## Status (2026-12-04): slice 2, committed
 
-- The token screen has no write-scope choice; a write token is made through `POST /api/tokens` only.
-- An `insertInstance` id is the Studio's, not the agent's, so a later batch cannot name that layer until `find_layers` returns it. Returning created ids in the ack needs a result column.
-- A batch applied while the save fails is acked `applied` with the last saved version.
+Committed after ab961d2 (a commit cannot name its own hash; `git log` has it). Slice 1 is ab961d2.
+
+- **Result fields.** Ack and `get_operation` carry `created` (op index → the real id: addLayer's own id, insertInstance's root, fillSlot's new row), `saved` (false when the save failed after the batch applied; the version is then the last saved one), and `image`. Migration `0010_file_ops_result`.
+- **Picture.** After an applied batch the tab renders the top-level frame the batch touched (`touchedFrameShot`, at most 1200px on the long side, PNG). It goes up with the ack, is stored under `file-ops/<id>.png` (2 MB cap; a non-PNG or oversized picture is dropped and the ack still succeeds). `get_operation` returns it as MCP image content.
+- **Guide.** `get_design_guide` serves `docs/ai-design-guide.md`, read at each call.
+- **list_components.** Each master gives `templateId`, `props` (variable props with their modes, literal props with their options and default) and `slots` (`addable`, `addTemplate`), from `TEMPLATES` and `slotListOf` at the sample props.
+- **Token screen.** Create has an Access choice (Read only by default, Read and write with a warning); the list shows each token's access.
+- **Closed before the commit.** `setProp` on a variable prop (Size, Variant) sets the instance's Appearance mode by name (`setBehaviorMode`); an unknown name is refused with the names it has. `insertInstance` x and y are the top-left in the parent. `list_components` includes the file's Custom templates. The agent's own picture is checked for structure (at least 10% of its pixels differ from its main colour) and kept in the test artifacts.
+
+Open:
+
+- A batch applied in the tab whose save failed is acked `applied` with `saved: false`; the tab retries the save on its own, and no later ack is sent.
 - Routing is in memory: one server process only.
-- No screenshots (the open tab's `makeThumb` path is the plan), no chat panel, no design-rules guide.
+- No chat panel, no eval prompts, no delete or move ops.

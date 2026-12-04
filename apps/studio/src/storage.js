@@ -568,7 +568,7 @@ export const userApi = {
 /** Personal API tokens for MCP. */
 export const tokenApi = {
     list: () => api('GET', '/api/tokens').then(r => r.tokens),
-    create: name => api('POST', '/api/tokens', { name }),
+    create: (name, scope = 'read') => api('POST', '/api/tokens', { name, scope }),
     revoke: id => api('DELETE', `/api/tokens/${enc(id)}`),
 };
 export const getSignedInUser = () => signedInUser;

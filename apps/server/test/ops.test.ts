@@ -22,6 +22,11 @@ const rpc = async (token: string, params: unknown) => {
     const result = res.json().result;
     return { isError: !!result.isError, text: result.content[0].text as string };
 };
+// The content items of an MCP tool answer (text, and an image when there is one).
+const mcpContent = async (token: string, name: string, args: unknown): Promise<{ type: string; text?: string; data?: string; mimeType?: string }[]> => {
+    const res = await app.inject({ method: 'POST', url: '/mcp', payload: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } } as never, headers: { authorization: `Bearer ${token}` } });
+    return res.json().result.content;
+};
 const insertOp = (opId: string, ageMs: number) => sql`update file_ops set created_at = now() - ${ageMs} * interval '1 millisecond' where id = ${opId}`;
 
 const page = { id: 'p1', name: 'Login', nodes: [
@@ -170,4 +175,84 @@ test('stream: an open editor tab gets each queued batch once, and the batch goes
     second.destroy();
     server.closeAllConnections();
     await new Promise(r => server.close(r));
+});
+
+const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+test('ack: created, saved and a screenshot come back with the operation; a bad screenshot is dropped, not an error', async () => {
+    const id = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Result fields'))).body.operation.id;
+    const acked = await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: 20, saved: false, created: { '0': 'layer-a', '1': 'layer-b' }, screenshot: PNG_1X1 });
+    assert.equal(acked.status, 200);
+    assert.equal(acked.body.operation.saved, false);
+    assert.deepEqual(acked.body.operation.created, { '0': 'layer-a', '1': 'layer-b' });
+    assert.equal(acked.body.operation.image, true);
+    const content = await mcpContent(writeToken, 'get_operation', { operation_id: id });
+    assert.equal(content[0].type, 'text');
+    assert.equal(JSON.parse(content[0].text).operation.created['1'], 'layer-b');
+    const image = content.find(c => c.type === 'image');
+    assert.equal(image.mimeType, 'image/png');
+    assert.equal(Buffer.from(image.data, 'base64').subarray(0, 4).toString('latin1'), '\x89PNG');
+
+    const notPng = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Bad picture'))).body.operation.id;
+    const dropped = await api(editorCookie)('POST', `/api/file-ops/${notPng}/ack`, { status: 'applied', version: 21, saved: true, screenshot: Buffer.from('not a picture').toString('base64') });
+    assert.equal(dropped.status, 200, 'the ack succeeds without the image');
+    assert.equal(dropped.body.operation.image, false);
+    assert.equal((await mcpContent(writeToken, 'get_operation', { operation_id: notPng })).length, 1);
+});
+
+test('get_design_guide: the guide as text, for a signed-in agent token', async () => {
+    const r = await mcpContent(readToken, 'get_design_guide', {});
+    assert.equal(r[0].type, 'text');
+    assert.match(r[0].text, /Midas design guide for agents/);
+    assert.match(r[0].text, /"op": "fillSlot"/);
+});
+
+test('list_components: a master gives its template id, props with allowed values, slots and which are Plus-addable', async () => {
+    const id = `ops-components-${stamp}`;
+    await api(adminCookie)('POST', '/api/files/import', { id, data: { name: 'Components', pageId: 'p1', pages: [{ id: 'p1', name: 'Design System', nodes: [
+        { id: 'list-master', name: 'List', parentId: null, type: 'frame', x: 0, y: 0, w: 343, h: 200, fill: '#ffffff', visible: true, component: true, behavior: { version: 2, templateId: 'list', variables: {}, props: {} } },
+        { id: 'tag-master', name: 'Tag', parentId: null, type: 'frame', x: 0, y: 0, w: 60, h: 24, fill: '#ffffff', visible: true, component: true, behavior: { version: 2, templateId: 'antd-tag', variables: {}, props: {} } },
+    ] }], variables: { collections: [], items: [] }, assets: {}, tokens: {} } });
+    const out = JSON.parse((await mcpContent(readToken, 'list_components', { file_id: id }))[0].text);
+    const list = out.components.find((c: { id: string }) => c.id === 'list-master');
+    assert.equal(list.templateId, 'list');
+    const items = list.slots.find((s: { id: string }) => s.id === 'items');
+    assert.equal(items.addable, true, 'the List rows take Plus');
+    assert.equal(items.addTemplate, 'antd-list-item');
+    const tag = out.components.find((c: { id: string }) => c.id === 'tag-master');
+    const label = tag.props.find((p: { name: string }) => p.name === 'label');
+    assert.equal(label.source, 'literal');
+    assert.equal(label.type, 'string');
+    const size = tag.props.find((p: { name: string }) => p.name === 'size');
+    assert.equal(size.source, 'variable');
+    assert.ok(size.allowed.includes('md'), 'a variable prop lists its modes');
+});
+
+test('list_components: every built-in template gives its fields without error', async () => {
+    const { TEMPLATES } = await import('@midas/builder-core');
+    const id = `ops-all-templates-${stamp}`;
+    const nodes = [...TEMPLATES.keys()].map((templateId, i) => ({ id: `m-${i}`, name: templateId, parentId: null, type: 'frame', x: 0, y: 0, w: 10, h: 10, fill: '#ffffff', visible: true, component: true, behavior: { version: 2, templateId, variables: {}, props: {} } }));
+    assert.equal((await api(adminCookie)('POST', '/api/files/import', { id, data: { name: 'All templates', pageId: 'p1', pages: [{ id: 'p1', name: 'Design System', nodes }], variables: { collections: [], items: [] }, assets: {}, tokens: {} } })).status, 200);
+    const r = await mcpContent(readToken, 'list_components', { file_id: id });
+    const out = JSON.parse(r[0].text);
+    assert.equal(out.count, TEMPLATES.size);
+    for (const c of out.components) {
+        assert.ok(Array.isArray(c.props), `${c.templateId} has props`);
+        assert.ok(Array.isArray(c.slots), `${c.templateId} has slots`);
+    }
+});
+
+test('list_components: a Custom template of the file gives its template id, props and slots', async () => {
+    const { BUILT_IN_TEMPLATES } = await import('@midas/builder-core');
+    const schema = JSON.parse(JSON.stringify(BUILT_IN_TEMPLATES.get('antd-tag')));
+    schema.id = 'custom-tag-copy';
+    schema.name = 'Tag copy';
+    const id = `ops-custom-${stamp}`;
+    const master = { id: 'custom-master', name: 'Tag copy', parentId: null, type: 'frame', x: 0, y: 0, w: 60, h: 24, fill: '#ffffff', visible: true, component: true, behavior: { version: 2, templateId: 'custom-tag-copy', variables: {}, props: {} } };
+    assert.equal((await api(adminCookie)('POST', '/api/files/import', { id, data: { name: 'Custom', pageId: 'p1', pages: [{ id: 'p1', name: 'Design System', nodes: [master] }], variables: { collections: [], items: [] }, assets: {}, tokens: {}, behavior: { version: 2, templates: { 'custom-tag-copy': schema } } } })).status, 200);
+    const out = JSON.parse((await mcpContent(readToken, 'list_components', { file_id: id }))[0].text);
+    const c = out.components.find((x: { id: string }) => x.id === 'custom-master');
+    assert.equal(c.templateId, 'custom-tag-copy');
+    assert.ok(c.props.some((p: { name: string }) => p.name === 'label'), 'the Custom template has its props');
+    assert.ok(Array.isArray(c.slots));
 });

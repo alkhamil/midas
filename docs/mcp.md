@@ -6,7 +6,7 @@ Midas punya server **MCP** (Model Context Protocol) di `POST /mcp` (Streamable H
 
 - Setiap user membuat **token API pribadi**: avatar/workspace → **API access (MCP)** → **Create**. Token (`mdt_…`) tampil **sekali**; yang disimpan server hanya hash-nya.
 - Asisten bertindak **sebagai pemilik token**: ia hanya melihat file yang boleh dibuka user itu (role dan cakupan akses berlaku). Token berhenti bekerja saat dicabut (**Revoke**) atau user dimatikan.
-- Token baru bersifat **read** (hanya membaca). Token **write** dibuat lewat API (`POST /api/tokens` dengan `"scope": "write"`); pilihannya belum ada di layar API access. Token read yang memanggil `apply_changes` ditolak.
+- Token baru bersifat **read** (hanya membaca). Di API access, pilih **Read and write** untuk token yang boleh mengubah file (peringatan muncul). Token read yang memanggil `apply_changes` ditolak.
 - Tanpa token yang sah, `/mcp` menjawab 401.
 
 ## Menyambungkan
@@ -38,10 +38,13 @@ Di pengembangan lokal alamatnya `http://127.0.0.1:4000/mcp` (atau lewat Studio d
 | `list_components` | Component set (dengan properti variant) dan komponen tunggal |
 | `get_variables` | Koleksi variabel, mode, dan nilainya per mode |
 | `apply_changes` | **Tulis** (token write): antre satu batch perubahan (`label`, `ops`) untuk tab Studio yang membuka file. Batch diterapkan sebagai satu langkah undo, atau ditolak utuh bila ada pemeriksaan yang gagal. Kedaluwarsa setelah 10 menit bila tidak diterapkan |
-| `get_operation` | Status satu batch: `pending`, `applied`, `rejected` (dengan alasan), atau `expired` |
+| `get_operation` | Status satu batch: `pending`, `applied`, `rejected` (dengan alasan), atau `expired`. Bila `applied`: `created` (indeks op → id layer yang dibuat), `saved` (false bila belum tersimpan), dan gambar PNG frame yang disentuh batch |
+| `get_design_guide` | Panduan membuat desain: aturan, cara mencari id template/prop/slot, dan lima op dengan contoh. Baca sebelum `apply_changes` pertama (isi di `docs/ai-design-guide.md`) |
 
 Op yang dikenal: `addLayer` (`id`, `kind` frame|text, `parent_id`, posisi, ukuran, teks), `setProp` (`layer_id`, `prop`, `value`), `insertInstance` (`id`, `component_id`, `parent_id`), `fillSlot` (`layer_id`, `slot`: Plus), `bindVariable` (`layer_id`, `prop`, `variable_id`). Id `insertInstance` dibuat Studio; cari lewat `find_layers` untuk memakainya di batch berikutnya.
 
 Hasil baca menyebut `version` dan `savedAt`: keadaan terakhir yang tersimpan. Perubahan yang belum tersimpan di tab yang terbuka belum terlihat.
+
+`list_components` menyebut, per master, `templateId`, `props` (dengan nilai yang boleh: `allowed`, dan `default`), dan `slots` (dengan `addable` untuk slot yang menerima Plus).
 
 Jawaban dibatasi ±90 ribu karakter; bila terpotong, persempit dengan `layer_id`, `depth`, `limit`, atau `query`.

@@ -45,6 +45,12 @@ export const fileOps = pgTable('file_ops', {
     status: text('status').notNull().default('pending'),
     reason: text('reason'),
     version: integer('version'),
+    /** What the batch created: op index -> the layer id the Studio made (set on ack). */
+    created: jsonb('created'),
+    /** Whether the batch was saved when the Studio acked it (false: applied in the tab, not yet saved). */
+    saved: boolean('saved'),
+    /** Object key of the PNG the Studio rendered of the frame the batch touched (set on ack). */
+    screenshotKey: text('screenshot_key'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 }, t => [index('file_ops_file_idx').on(t.fileId, t.createdAt)]);

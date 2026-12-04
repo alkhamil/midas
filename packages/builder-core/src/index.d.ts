@@ -78,3 +78,9 @@ export * from './geometry/boolean.js';
 export * from './behavior-engine/remap-cprops.js';
 export * from './behavior-engine/custom-templates.js';
 export * from './library/index.js';
+
+// Read by the server's MCP tools (list_components): the built-in template registry and a template's slot list, typed loosely (the modules are plain JavaScript).
+export declare const TEMPLATES: Map<string, any>;
+export declare const BUILT_IN_TEMPLATES: Map<string, any>;
+export declare function createTemplateRegistry(schemas: any[]): Map<string, any>;
+export declare function slotListOf(template: any, values: Record<string, unknown>): { id: string; name: string; kind: string; accepts?: string[]; addable?: boolean; addTemplate?: string }[];

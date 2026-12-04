@@ -71,6 +71,13 @@
       "when": 1792700000000,
       "tag": "0009_file_ops",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792800000000,
+      "tag": "0010_file_ops_result",
+      "breakpoints": true
     }
   ]
 }
