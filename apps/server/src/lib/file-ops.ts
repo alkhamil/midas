@@ -31,16 +31,16 @@ const SCREENSHOT_MAX = 2 * 1024 * 1024;
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Stores a PNG the Studio rendered for a batch. Returns its key, or null when it is not a PNG of a usable size or the upload fails. */
-export async function keepScreenshot(opId: string, base64: string): Promise<string | null> {
+export async function keepScreenshot(name: string, base64: string): Promise<string | null> {
     const buf = Buffer.from(base64, 'base64');
     if (!buf.length || buf.length > SCREENSHOT_MAX || !buf.subarray(0, 8).equals(PNG_SIGNATURE)) return null;
-    const key = `file-ops/${opId}.png`;
+    const key = `file-ops/${name}.png`;
     try {
         await putObject(key, buf, 'image/png');
         return key;
     }
     catch (e) {
-        console.warn(`Screenshot of batch ${opId} was not stored: ${(e as Error).message}`);
+        console.warn(`Screenshot ${name} was not stored: ${(e as Error).message}`);
         return null;
     }
 }
@@ -48,7 +48,7 @@ export async function keepScreenshot(opId: string, base64: string): Promise<stri
 /** What a client sees of a batch. `created` maps op index -> layer id; `saved` is null until the Studio acks. */
 export const opView = (row: OpRow) => ({
     id: row.id, label: row.label, status: row.status, reason: row.reason, version: row.version,
-    created: row.created ?? null, saved: row.saved ?? null, image: !!row.screenshotKey,
+    created: row.created ?? null, saved: row.saved ?? null, images: row.screenshotKeys?.length ?? 0,
     created_at: row.createdAt.toISOString(), expires_at: new Date(row.createdAt.getTime() + OP_TTL_MS).toISOString(),
 });
 

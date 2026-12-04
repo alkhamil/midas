@@ -122,7 +122,7 @@ test('agent batch: applies live as one undo step, and a rejected batch leaves th
     assert.equal(await page.evaluate(([id, master]) => window.midas.doc.get(id)?.sourceId === master, [created['3'], listMaster]), true, 'the List is the List master\'s instance');
     assert.equal(await page.evaluate(([id, master]) => window.midas.doc.get(id)?.sourceId === master, [created['4'], itemMaster]), true, 'fillSlot gives back the new row');
     assert.equal(applied.saved, true, 'the batch is saved');
-    assert.equal(applied.image, true, 'the operation has a picture');
+    assert.equal(applied.images, 1, 'the batch touched one frame: one picture');
 
     // insertInstance x and y are the top-left in the parent: the List and the Tag are where the ops put them.
     const at = await page.evaluate(([f, l, t]) => { const d = window.midas.doc; return { list: { x: d.get(l).x, y: d.get(l).y }, tag: { x: d.get(t).x, y: d.get(t).y } }; }, ['agent-stage', created['3'], created['1']]);
@@ -503,4 +503,50 @@ test('agent save race: a save that lands before the saved call is answered with 
     const serverVersion = await page.evaluate(async id => (await (await fetch(`/api/files/${id}`)).json()).file.version, fileId);
     assert.equal(op.version, serverVersion, 'the batch is marked at the version the server has');
     assert.deepEqual(errors.filter(e => !/500|409/.test(e)), [], 'no page errors beyond the expected failed save and the 409');
+});
+
+test('agent pictures: a batch that touches four frames gets a picture of the first three', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'agent-pictures.midas' }));
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await page.evaluate(async () => (await (await fetch('/api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Agent pictures browser test', scope: 'write' }) })).json()).token);
+    const frame = (i) => ({ op: 'addLayer', id: `pic-frame-${i}`, kind: 'frame', name: `Picture frame ${i}`, x: i * 260, y: 0, w: 200, h: 150 });
+    const label = i => ({ op: 'addLayer', id: `pic-text-${i}`, kind: 'text', name: `Picture text ${i}`, parent_id: `pic-frame-${i}`, x: 20, y: 60, w: 160, h: 30, text: `Frame ${i}` });
+    const queued = await tool(token, 'apply_changes', { file_id: fileId, label: 'Four frames', ops: [0, 1, 2, 3].flatMap(i => [frame(i), label(i)]) });
+    const opId = JSON.parse(queued.text).operation.id;
+    const status = async () => JSON.parse((await tool(token, 'get_operation', { operation_id: opId })).text).operation;
+    let op = await status();
+    for (let i = 0; i < 60 && op.status !== 'applied'; i++) {
+        await new Promise(r => setTimeout(r, 250));
+        op = await status();
+    }
+    assert.equal(op.status, 'applied', op.reason ?? '');
+    assert.equal(op.images, 3, 'four frames, three pictures');
+    const { content } = await tool(token, 'get_operation', { operation_id: opId });
+    const images = content.filter(c => c.type === 'image');
+    assert.equal(images.length, 3);
+    for (const image of images) {
+        const share = await page.evaluate(async b64 => {
+            const img = new Image();
+            img.src = `data:image/png;base64,${b64}`;
+            await img.decode();
+            const c = document.createElement('canvas');
+            c.width = img.width;
+            c.height = img.height;
+            const x = c.getContext('2d');
+            x.drawImage(img, 0, 0);
+            const px = x.getImageData(0, 0, c.width, c.height).data, counts = new Map();
+            for (let i = 0; i < px.length; i += 4) {
+                const key = (px[i] << 24 | px[i + 1] << 16 | px[i + 2] << 8 | px[i + 3]) >>> 0;
+                counts.set(key, (counts.get(key) ?? 0) + 1);
+            }
+            return { width: c.width, height: c.height, otherShare: (c.width * c.height - Math.max(...counts.values())) / (c.width * c.height) };
+        }, image.data);
+        assert.ok(share.width <= 1200 && share.height <= 1200, `a picture is at most 1200px (${share.width}x${share.height})`);
+        assert.ok(share.otherShare > 0, 'a picture is not a single colour: its text is drawn');
+    }
+    assert.deepEqual(errors, [], 'no page errors');
 });

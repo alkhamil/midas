@@ -300,9 +300,9 @@ const TOOLS: Tool[] = [
             await openFile(user, op.fileId);
             await expireOps(op.fileId);
             const [fresh] = await db.select().from(fileOps).where(eq(fileOps.id, op.id)).limit(1);
-            // The Studio's picture of the frame the batch touched, when it sent one (an image content item, see tools/call).
-            const image = fresh.screenshotKey ? await getObject(fresh.screenshotKey).catch(() => null) : null;
-            return { operation: opView(fresh), ...(image ? { image: image.toString('base64') } : {}) };
+            // The Studio's pictures of the top-level frames the batch touched (image content items, see tools/call).
+            const images = await Promise.all((fresh.screenshotKeys ?? []).map(key => getObject(key).catch(() => null)));
+            return { operation: opView(fresh), images: images.filter((b): b is Buffer => b !== null).map(b => b.toString('base64')) };
         },
     },
     {
@@ -346,14 +346,14 @@ async function handle(user: AuthUser, msg: Json): Promise<Json | null> {
             const result = await tool.run(user, args);
             // A text answer (the design guide) goes as it is. A JSON answer carries the version it shows: after the run, which has
             // checked that the account can open the file (open tabs may hold unsaved edits). A picture (`image`, base64 PNG) goes as image content.
-            const { image, ...json } = typeof result === 'string' ? {} : (result as Json);
+            const { images, ...json } = typeof result === 'string' ? {} : (result as Json);
             const asOf = typeof args.file_id === 'string' && !tool.write ? await savedAt(args.file_id) : {};
             let text = typeof result === 'string' ? result : JSON.stringify({ ...asOf, ...json }, null, 1);
             if (text.length > MAX_TEXT)
                 text = `${text.slice(0, MAX_TEXT)}\n… (cut: the answer was too long; narrow it down with layer_id, depth, limit or query)`;
             const content: Json[] = [{ type: 'text', text }];
-            if (typeof image === 'string')
-                content.push({ type: 'image', data: image, mimeType: 'image/png' });
+            for (const data of Array.isArray(images) ? images : [])
+                content.push({ type: 'image', data, mimeType: 'image/png' });
             return ok({ content });
         }
         catch (e) {

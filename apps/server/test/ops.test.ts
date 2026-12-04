@@ -179,25 +179,31 @@ test('stream: an open editor tab gets each queued batch once, and the batch goes
 
 const PNG_1X1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
-test('ack: created, saved and a screenshot come back with the operation; a bad screenshot is dropped, not an error', async () => {
+test('ack: created, saved and pictures come back with the operation; a bad picture is dropped, not an error; more than three are refused', async () => {
     const id = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Result fields'))).body.operation.id;
-    const acked = await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: 20, saved: false, created: { '0': 'layer-a', '1': 'layer-b' }, screenshot: PNG_1X1 });
+    const acked = await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: 20, saved: false, created: { '0': 'layer-a', '1': 'layer-b' }, screenshots: [PNG_1X1, PNG_1X1] });
     assert.equal(acked.status, 200);
     assert.equal(acked.body.operation.saved, false);
     assert.deepEqual(acked.body.operation.created, { '0': 'layer-a', '1': 'layer-b' });
-    assert.equal(acked.body.operation.image, true);
+    assert.equal(acked.body.operation.images, 2);
     const content = await mcpContent(writeToken, 'get_operation', { operation_id: id });
     assert.equal(content[0].type, 'text');
     assert.equal(JSON.parse(content[0].text).operation.created['1'], 'layer-b');
-    const image = content.find(c => c.type === 'image');
-    assert.equal(image.mimeType, 'image/png');
-    assert.equal(Buffer.from(image.data, 'base64').subarray(0, 4).toString('latin1'), '\x89PNG');
+    const images = content.filter(c => c.type === 'image');
+    assert.equal(images.length, 2, 'each picture is its own image content');
+    for (const image of images) {
+        assert.equal(image.mimeType, 'image/png');
+        assert.equal(Buffer.from(image.data, 'base64').subarray(0, 4).toString('latin1'), 'PNG');
+    }
 
     const notPng = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Bad picture'))).body.operation.id;
-    const dropped = await api(editorCookie)('POST', `/api/file-ops/${notPng}/ack`, { status: 'applied', version: 21, saved: true, screenshot: Buffer.from('not a picture').toString('base64') });
-    assert.equal(dropped.status, 200, 'the ack succeeds without the image');
-    assert.equal(dropped.body.operation.image, false);
-    assert.equal((await mcpContent(writeToken, 'get_operation', { operation_id: notPng })).length, 1);
+    const dropped = await api(editorCookie)('POST', `/api/file-ops/${notPng}/ack`, { status: 'applied', version: 21, saved: true, screenshots: [Buffer.from('not a picture').toString('base64'), PNG_1X1] });
+    assert.equal(dropped.status, 200, 'the ack succeeds without the bad picture');
+    assert.equal(dropped.body.operation.images, 1);
+
+    const tooMany = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Four pictures'))).body.operation.id;
+    const refused = await api(editorCookie)('POST', `/api/file-ops/${tooMany}/ack`, { status: 'applied', version: 22, saved: true, screenshots: [PNG_1X1, PNG_1X1, PNG_1X1, PNG_1X1] });
+    assert.equal(refused.status, 400, 'at most three pictures');
 });
 
 test('get_design_guide: the guide as text, for a signed-in agent token', async () => {

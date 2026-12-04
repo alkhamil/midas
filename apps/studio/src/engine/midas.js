@@ -9859,8 +9859,12 @@ async function runAgentBatch(batch) {
     if (!saved) unsavedAgentOps.push({ fileId, opId: batch.id, acked });
     // The frame the batch touched, drawn for the agent: its created layers first, then the layers its ops name.
     const touched = [...Object.values(created), ...batch.ops.flatMap(op => [op.layer_id, op.parent_id]).filter(Boolean)];
-    const screenshot = await touchedFrameShot(touched);
-    const reply = ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshot ? { screenshot } : {}) });
+    const screenshots = [];
+    for (const root of touchedRoots(touched)) {
+        const shot = await frameShot(root);
+        if (shot) screenshots.push(shot);
+    }
+    const reply = ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshots.length ? { screenshots } : {}) });
     release(reply);
     return reply;
 }
@@ -9880,16 +9884,21 @@ async function markSaved(fileId, opId) {
         await markFileOpSaved(opId, e.body.version);
     }
 }
-/** The top-level frame of the first layer in `ids` on the open page, drawn at most 1200px on its long side, as base64 PNG; null when there is none. */
-async function touchedFrameShot(ids) {
+/** The top-level frames the layers in `ids` belong to, in order, at most `max`. */
+function touchedRoots(ids, max = 3) {
+    const roots = [];
+    for (const id of ids) {
+        let n = doc.get(id);
+        while (n?.parentId) n = doc.get(n.parentId);
+        if (n && !roots.includes(n.id)) roots.push(n.id);
+        if (roots.length === max) break;
+    }
+    return roots;
+}
+/** A top-level frame drawn at most 1200px on its long side, as base64 PNG; null when it cannot be drawn. */
+async function frameShot(rootId) {
     try {
-        let root = null;
-        for (const id of ids) {
-            let n = doc.get(id);
-            while (n?.parentId) n = doc.get(n.parentId);
-            if (n) { root = n; break; }
-        }
-        if (!root) return null;
+        const root = doc.get(rootId);
         const src = await renderNodeAnyPage([root.id], Math.min(2, 1200 / Math.max(root.w, root.h, 1)));
         if (!src.width) return null;
         const out = document.createElement('canvas');
