@@ -237,3 +237,182 @@ test('API access: a token is read only by default; write shows a warning, and th
     }, name);
     assert.deepEqual(errors, [], 'no page errors');
 });
+
+test('agent edits: move, resize and delete a layer the agent made; undo brings it back; a managed layer is refused', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'agent-edits.midas' }));
+    await createFromPanel(page, 'antd-tag');
+    await page.evaluate(() => window.midas.select([]));
+    await settle(page, 4);
+    const tagMaster = await page.evaluate(() => window.midas.doc.data.pages.flatMap(p => p.nodes).find(n => n.component && n.behavior?.templateId === 'antd-tag')?.id);
+    assert.ok(tagMaster, 'the Tag master is on the Design System page');
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await page.evaluate(async () => (await (await fetch('/api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Agent edits browser test', scope: 'write' }) })).json()).token);
+    const operation = async opId => JSON.parse((await tool(token, 'get_operation', { operation_id: opId })).text).operation;
+    const waitFor = async (opId, want) => {
+        let op = await operation(opId);
+        for (let i = 0; i < 60 && op.status !== want; i++) {
+            await new Promise(r => setTimeout(r, 250));
+            op = await operation(opId);
+        }
+        return op;
+    };
+    const state = () => page.evaluate(() => ({
+        pages: window.midas.doc.data.pages.map(p => ({ ...p, nodes: [...p.nodes].sort((x, y) => x.id.localeCompare(y.id)) })),
+        undo: window.midas.history.undoStack.length,
+    }));
+    const rect = id => page.evaluate(id => { const n = window.midas.doc.get(id); return n ? { x: n.x, y: n.y, w: n.w, h: n.h } : null; }, id);
+
+    // A: a frame, a box in it, and a Tag instance in it. The ids come back by op index.
+    const a = await tool(token, 'apply_changes', {
+        file_id: fileId, label: 'Make an edit target',
+        ops: [
+            { op: 'addLayer', id: 'edit-stage', kind: 'frame', name: 'Edit stage', x: 0, y: 0, w: 360, h: 200 },
+            { op: 'addLayer', id: 'edit-box', kind: 'frame', name: 'Box', parent_id: 'edit-stage', x: 20, y: 20, w: 100, h: 50 },
+            { op: 'insertInstance', id: 'edit-tag', component_id: tagMaster, parent_id: 'edit-stage', x: 200, y: 20 },
+        ],
+    });
+    assert.equal(a.isError, false, a.text);
+    const madeA = await waitFor(JSON.parse(a.text).operation.id, 'applied');
+    assert.equal(madeA.status, 'applied', madeA.reason ?? '');
+    const tagId = madeA.created['2'];
+    assert.ok(tagId, 'the Tag has an id from created');
+    await settle(page, 4);
+    const beforeB = await state();
+
+    // B: move the box, resize it, and delete the Tag instance: three ops, one undo step.
+    const b = await tool(token, 'apply_changes', {
+        file_id: fileId, label: 'Move, resize and delete',
+        ops: [
+            { op: 'moveLayer', layer_id: 'edit-box', x: 50, y: 60 },
+            { op: 'resizeLayer', layer_id: 'edit-box', w: 120, h: 80 },
+            { op: 'deleteLayer', layer_id: tagId },
+        ],
+    });
+    const doneB = await waitFor(JSON.parse(b.text).operation.id, 'applied');
+    assert.equal(doneB.status, 'applied', doneB.reason ?? '');
+    assert.deepEqual(await rect('edit-box'), { x: 50, y: 60, w: 120, h: 80 }, 'the box is moved and resized');
+    assert.equal(await rect(tagId), null, 'the Tag instance is deleted');
+    await settle(page, 4);
+
+    // Undo takes back batch B: the box is where it was, and the Tag is back.
+    await page.evaluate(() => window.midas.actions.undo());
+    await settle(page, 4);
+    assert.deepEqual(await rect('edit-box'), { x: 20, y: 20, w: 100, h: 50 }, 'undo puts the box back');
+    assert.ok(await rect(tagId), 'undo brings the Tag back');
+    assert.equal(canon((await state()).pages), canon(beforeB.pages), 'the file is as it was before batch B');
+
+    // C: the label inside the Tag is managed by it: an agent cannot resize it on its own. The batch is refused and nothing changes.
+    const label = await page.evaluate(id => window.midas.doc.descendants(id).find(n => n.behavior?.slot === 'label')?.id, tagId);
+    assert.ok(label, 'the Tag has its managed label');
+    const beforeC = await state();
+    const c = await tool(token, 'apply_changes', { file_id: fileId, label: 'Resize the label', ops: [{ op: 'resizeLayer', layer_id: label, w: 10, h: 10 }] });
+    const refused = await waitFor(JSON.parse(c.text).operation.id, 'rejected');
+    assert.equal(refused.status, 'rejected');
+    assert.match(refused.reason, /managed by its instance/);
+    assert.equal(canon((await state()).pages), canon(beforeC.pages), 'a refused resize changes nothing');
+    assert.deepEqual(errors, [], 'no page errors');
+});
+
+test('agent edits: a bound size and a box row are refused; a resized text keeps its width after layout and a reload', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    mkdirSync(ARTIFACTS, { recursive: true });
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'agent-gaps.midas' }));
+    await createFromPanel(page, 'antd-tag');
+    await page.evaluate(() => window.midas.select([]));
+    await settle(page, 4);
+    const masters = await page.evaluate(() => {
+        const nodes = window.midas.doc.data.pages.flatMap(p => p.nodes);
+        const masterOf = templateId => nodes.find(n => n.component && n.behavior?.templateId === templateId)?.id;
+        return { tag: masterOf('antd-tag'), list: masterOf('list') };
+    });
+    assert.ok(masters.tag && masters.list, 'the Tag and List masters are on the Design System page');
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await page.evaluate(async () => (await (await fetch('/api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Agent gaps browser test', scope: 'write' }) })).json()).token);
+    const operation = async opId => JSON.parse((await tool(token, 'get_operation', { operation_id: opId })).text).operation;
+    const waitFor = async (opId, want) => {
+        let op = await operation(opId);
+        for (let i = 0; i < 60 && op.status !== want; i++) {
+            await new Promise(r => setTimeout(r, 250));
+            op = await operation(opId);
+        }
+        return op;
+    };
+    const state = () => page.evaluate(() => ({
+        pages: window.midas.doc.data.pages.map(p => ({ ...p, nodes: [...p.nodes].sort((x, y) => x.id.localeCompare(y.id)) })),
+        undo: window.midas.history.undoStack.length,
+    }));
+    const node = id => page.evaluate(id => { const n = window.midas.doc.get(id); return n ? { x: n.x, y: n.y, w: n.w, h: n.h, autoW: n.autoW ?? null, vars: n.vars ?? {} } : null; }, id);
+
+    // A: a frame with a Tag, a List (with a Plus row) and a text layer. The ids come back by op index.
+    const a = await tool(token, 'apply_changes', {
+        file_id: fileId, label: 'Make the gap targets',
+        ops: [
+            { op: 'addLayer', id: 'gap-stage', kind: 'frame', name: 'Gap stage', x: 0, y: 0, w: 360, h: 320 },
+            { op: 'insertInstance', id: 'gap-tag', component_id: masters.tag, parent_id: 'gap-stage', x: 20, y: 20 },
+            { op: 'insertInstance', id: 'gap-list', component_id: masters.list, parent_id: 'gap-stage', x: 0, y: 80 },
+            { op: 'fillSlot', layer_id: 'gap-list', slot: 'items' },
+            { op: 'addLayer', id: 'gap-text', kind: 'text', name: 'Caption', parent_id: 'gap-stage', x: 20, y: 280, w: 200, h: 30, text: 'Hello' },
+        ],
+    });
+    assert.equal(a.isError, false, a.text);
+    const madeA = await waitFor(JSON.parse(a.text).operation.id, 'applied');
+    assert.equal(madeA.status, 'applied', madeA.reason ?? '');
+    // created: op 0 frame, 1 Tag, 2 List, 3 its Plus row; the text keeps its own id (op 4).
+    const tagId = madeA.created['1'], listId = madeA.created['2'], rowOf = madeA.created['3'], textOf = 'gap-text';
+    assert.ok(tagId && listId && rowOf, 'the batch gave back the Tag, the List and its row');
+    await settle(page, 4);
+    const tag = await node(tagId);
+    assert.ok(tag.vars.h !== undefined, 'the Tag height is bound to a variable (the case the refusal is for)');
+
+    // 1. Bound size: resizing the Tag's bound height is refused, and the file stays as it was.
+    const beforeBound = await state();
+    const bound = await tool(token, 'apply_changes', { file_id: fileId, label: 'Resize the tag', ops: [{ op: 'resizeLayer', layer_id: tagId, w: tag.w, h: tag.h + 10 }] });
+    const refusedBound = await waitFor(JSON.parse(bound.text).operation.id, 'rejected');
+    assert.equal(refusedBound.status, 'rejected');
+    assert.match(refusedBound.reason, /bound to a variable/);
+    assert.deepEqual(await node(tagId), tag, 'the Tag size is as it was');
+    assert.equal(canon((await state()).pages), canon(beforeBound.pages), 'a refused bound resize changes nothing');
+
+    // 2. Box row: deleting a row of the List's box is refused, and the row stays.
+    const row = await node(rowOf);
+    assert.ok(row, 'the row exists');
+    const beforeRow = await state();
+    const rowDel = await tool(token, 'apply_changes', { file_id: fileId, label: 'Delete a list row', ops: [{ op: 'deleteLayer', layer_id: rowOf }] });
+    const refusedRow = await waitFor(JSON.parse(rowDel.text).operation.id, 'rejected');
+    assert.equal(refusedRow.status, 'rejected');
+    assert.match(refusedRow.reason, /box slot/);
+    assert.ok(await node(rowOf), 'the row is still there');
+    assert.equal(canon((await state()).pages), canon(beforeRow.pages), 'a refused row delete changes nothing');
+
+    // 3. Text: resizing an auto-width text fixes its width; a layout pass and a reload keep it.
+    const textBefore = await node(textOf);
+    assert.equal(textBefore.autoW, true, 'an agent-made text is auto-width, as a text the Text tool makes');
+    const resized = await tool(token, 'apply_changes', { file_id: fileId, label: 'Resize the caption', ops: [{ op: 'resizeLayer', layer_id: textOf, w: 150, h: 30 }] });
+    const doneResize = await waitFor(JSON.parse(resized.text).operation.id, 'applied');
+    assert.equal(doneResize.status, 'applied', doneResize.reason ?? '');
+    assert.equal(doneResize.saved, true, 'the resize is saved');
+    await settle(page, 4);
+    assert.deepEqual(pick(await node(textOf)), { w: 150, h: 30, autoW: false }, 'the width is fixed after the resize');
+    // A layout pass: move the frame's contents by another batch, so the text is laid out again.
+    const moved = await tool(token, 'apply_changes', { file_id: fileId, label: 'Move the caption', ops: [{ op: 'moveLayer', layer_id: textOf, x: 24, y: 280 }] });
+    assert.equal((await waitFor(JSON.parse(moved.text).operation.id, 'applied')).status, 'applied');
+    await settle(page, 6);
+    assert.deepEqual(pick(await node(textOf)), { w: 150, h: 30, autoW: false }, 'the width is still fixed after a layout pass');
+    // A reload: the saved file opens with the same width.
+    await page.reload();
+    await page.waitForFunction(id => window.midas?.ready && !!window.midas.doc.get(id), textOf, { timeout: 60000 });
+    await settle(page, 6);
+    assert.deepEqual(pick(await node(textOf)), { w: 150, h: 30, autoW: false }, 'after a reload the width is still fixed');
+    assert.deepEqual(errors, [], 'no page errors');
+});
+
+// The fields of a node the gap test compares.
+const pick = n => ({ w: n.w, h: n.h, autoW: n.autoW });

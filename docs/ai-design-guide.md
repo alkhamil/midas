@@ -52,6 +52,21 @@ Add one row to a list or box slot (Plus). The slot id comes from `list_component
 { "op": "fillSlot", "layer_id": "<list instance id>", "slot": "items" }
 ```
 
+Move a layer (top-left inside its parent). Refused for a layer in an auto layout frame, and for a layer its instance manages:
+```json
+{ "op": "moveLayer", "layer_id": "<layer id>", "x": 50, "y": 60 }
+```
+
+Resize a layer. Refused for an axis bound to a variable, and for a layer its instance manages. A hugging axis becomes fixed:
+```json
+{ "op": "resizeLayer", "layer_id": "<layer id>", "w": 120, "h": 80 }
+```
+
+Delete a layer, and what is inside it. Refused for a layer its instance manages, and for a row of a box slot (remove that row with the Plus slot's minus in the Behavior tab):
+```json
+{ "op": "deleteLayer", "layer_id": "<layer id>" }
+```
+
 Bind a variable to a layer property. The `prop` is a layer property such as `fills.0` (the first fill), `stroke`, `radius`, `padH` or `padV`:
 ```json
 { "op": "bindVariable", "layer_id": "pricing-section", "prop": "fills.0", "variable_id": "<colour variable id>" }
@@ -88,6 +103,5 @@ Then `get_operation` with the returned `operation.id`. Its `created.0` is the re
 
 ## What the tools do not do yet
 
-- No delete, move or resize op: change a layer in the Studio.
 - No content slots filled by arbitrary components beyond what `list_components` lists as `addable` or `accepts`.
 - No eval of your result against a brief: check it yourself against the picture.

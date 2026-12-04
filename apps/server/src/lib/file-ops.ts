@@ -18,6 +18,9 @@ export const opSchema = z.discriminatedUnion('op', [
     z.object({ op: z.literal('insertInstance'), id, component_id: id, parent_id: id.optional(), x: z.number().optional(), y: z.number().optional() }),
     z.object({ op: z.literal('fillSlot'), layer_id: id, slot: prop }),
     z.object({ op: z.literal('bindVariable'), layer_id: id, prop, variable_id: id }),
+    z.object({ op: z.literal('moveLayer'), layer_id: id, x: z.number().finite(), y: z.number().finite() }),
+    z.object({ op: z.literal('resizeLayer'), layer_id: id, w: z.number().positive().max(100_000), h: z.number().positive().max(100_000) }),
+    z.object({ op: z.literal('deleteLayer'), layer_id: id }),
 ]);
 export const batchSchema = z.object({ label: z.string().trim().min(1).max(120), ops: z.array(opSchema).min(1).max(MAX_OPS) });
 export type Op = z.infer<typeof opSchema>;

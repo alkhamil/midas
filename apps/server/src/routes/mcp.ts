@@ -249,7 +249,7 @@ const TOOLS: Tool[] = [
     {
         name: 'apply_changes',
         write: true,
-        description: 'Queue a batch of changes to a design file (write token only). An open Midas Studio tab with the file applies the batch as one undo step, after the same checks as a click: if any op fails or a check fails, the whole batch is rejected and nothing changes. Ops: addLayer, setProp, insertInstance, fillSlot, bindVariable. The batch expires after 10 minutes if no tab applies it. Check the result with get_operation.',
+        description: 'Queue a batch of changes to a design file (write token only). An open Midas Studio tab with the file applies the batch as one undo step, after the same checks as a click: if any op fails or a check fails, the whole batch is rejected and nothing changes. Ops: addLayer, setProp, insertInstance, fillSlot, bindVariable, moveLayer, resizeLayer, deleteLayer. The batch expires after 10 minutes if no tab applies it. Check the result with get_operation.',
         inputSchema: {
             type: 'object',
             properties: {
@@ -260,7 +260,7 @@ const TOOLS: Tool[] = [
                     items: {
                         type: 'object', required: ['op'],
                         properties: {
-                            op: { enum: ['addLayer', 'setProp', 'insertInstance', 'fillSlot', 'bindVariable'] },
+                            op: { enum: ['addLayer', 'setProp', 'insertInstance', 'fillSlot', 'bindVariable', 'moveLayer', 'resizeLayer', 'deleteLayer'] },
                             id: { type: 'string', description: 'addLayer, insertInstance: the new layer\'s id (yours, unique in the file)' },
                             parent_id: { type: 'string', description: 'Layer to put it in (a frame, or a slot of an instance)' },
                             kind: { enum: ['frame', 'text'], description: 'addLayer' },

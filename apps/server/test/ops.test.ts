@@ -256,3 +256,14 @@ test('list_components: a Custom template of the file gives its template id, prop
     assert.ok(c.props.some((p: { name: string }) => p.name === 'label'), 'the Custom template has its props');
     assert.ok(Array.isArray(c.slots));
 });
+
+test('apply_changes takes moveLayer, resizeLayer and deleteLayer; bad values are refused', async () => {
+    const good = await rpc(writeToken, { name: 'apply_changes', arguments: { file_id: FILE, label: 'Move, resize, delete', ops: [{ op: 'moveLayer', layer_id: 'x1', x: 10, y: 20 }, { op: 'resizeLayer', layer_id: 'x1', w: 100, h: 50 }, { op: 'deleteLayer', layer_id: 'x1' }] } });
+    assert.equal(good.isError, false, good.text);
+    assert.equal(JSON.parse(good.text).operation.status, 'pending');
+    for (const bad of [{ op: 'resizeLayer', layer_id: 'x1', w: -5, h: 50 }, { op: 'moveLayer', layer_id: 'x1', x: 1 }, { op: 'deleteLayer' }, { op: 'moveLayer', layer_id: 'x1', x: Number.NaN, y: 1 }]) {
+        const r = await rpc(writeToken, { name: 'apply_changes', arguments: { file_id: FILE, label: 'Bad', ops: [bad] } });
+        assert.equal(r.isError, true, JSON.stringify(bad));
+        assert.match(r.text, /Invalid batch/);
+    }
+});

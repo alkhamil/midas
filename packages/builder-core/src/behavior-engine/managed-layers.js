@@ -9,6 +9,7 @@ const WHAT = {
     duplicate: 'duplicating it',
     reorder: 'reordering it',
     move: 'moving it',
+    resize: 'resizing it',
     group: 'grouping it',
     align: 'aligning it',
     boolean: 'using it in a boolean operation',

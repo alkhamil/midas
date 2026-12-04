@@ -9883,7 +9883,7 @@ function applyAgentOps(ops) {
             const parent = op.parent_id ? layer(op.parent_id, 'Parent') : null;
             const text = op.kind === 'text';
             const props = { id: op.id, name: op.name ?? (text ? 'Text' : 'Frame'), parentId: parent?.id ?? null, x: op.x ?? 0, y: op.y ?? 0, w: op.w ?? (text ? 240 : 400), h: op.h ?? (text ? 44 : 300) };
-            if (text) props.text = op.text ?? 'Text';
+            if (text) Object.assign(props, { text: op.text ?? 'Text', autoW: true }); // as the Text tool makes it: the width follows the text
             doc.add(node(op.kind, props));
             created[i] = op.id;
         }
@@ -9923,6 +9923,40 @@ function applyAgentOps(ops) {
             const made = addSlotInstance(owner, def)?.map(id => doc.get(id)).find(n => n?.isInstance && n.sourceId === seedMaster);
             if (!made) throw new AgentRejected(`slot "${op.slot}" has no layer to fill`);
             created[i] = made.id;
+        }
+        else if (op.op === 'moveLayer') {
+            const n = layer(op.layer_id);
+            const why = managedRefusal('move', [managedOwnerOf(n) ?? n]);
+            if (why) throw new AgentRejected(why);
+            if (isAutoLayout(doc.get(n.parentId))) throw new AgentRejected(`"${n.name}" is placed by its auto layout frame`);
+            n.x = op.x;
+            n.y = op.y;
+            doc.touch(n);
+        }
+        else if (op.op === 'resizeLayer') {
+            const n = layer(op.layer_id);
+            const why = managedRefusal('resize', [managedOwnerOf(n) ?? n]);
+            if (why) throw new AgentRejected(why);
+            // A width or height bound to a variable takes the variable's value: it cannot be set by hand (the Design tab refuses it too).
+            if ((n.vars?.w !== undefined && op.w !== n.w) || (n.vars?.h !== undefined && op.h !== n.h)) throw new AgentRejected(`"${n.name}" has a size bound to a variable`);
+            n.w = op.w;
+            n.h = op.h;
+            // A text layer that sizes its own width keeps the width given here (as dragging its edge does).
+            if (n.type === 'text') n.autoW = false;
+            // An explicit size replaces a hugging axis: the layout no longer sizes it from its content.
+            if (sizingOf(n, 'h') === 'hug') n.layoutSizingH = 'fixed';
+            if (sizingOf(n, 'v') === 'hug') n.layoutSizingV = 'fixed';
+            doc.touch(n);
+        }
+        else if (op.op === 'deleteLayer') {
+            const n = layer(op.layer_id);
+            const why = managedRefusal('delete', [managedOwnerOf(n) ?? n]);
+            if (why) throw new AgentRejected(why);
+            if (refusedBoxItem([n.id])) throw new AgentRejected(`"${n.name}" is a row of a box slot: remove it from the Slots section of the Behavior tab`);
+            // The same removal as the Delete key: the layer and its layers, and the prototype links that name them.
+            const gone = new Set([n.id, ...doc.descendants(n.id).map(d => d.id)]);
+            applyPrototypeRemoval(planNodeRemoval(doc.data.pages, gone));
+            doc.remove([n.id]);
         }
         else if (op.op === 'bindVariable') {
             const n = layer(op.layer_id);

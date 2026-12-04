@@ -85,3 +85,21 @@ Open:
 - A batch applied in the tab whose save failed is acked `applied` with `saved: false`; the tab retries the save on its own, and no later ack is sent.
 - Routing is in memory: one server process only.
 - No chat panel, no eval prompts, no delete or move ops.
+
+## Slice 3: move, resize and delete ops (built)
+
+Scope: three ops for `apply_changes`, nothing else. They let an agent correct a batch it made without undoing the whole thing.
+
+- `moveLayer` `{ layer_id, x, y }`: top-left in the parent, as `insertInstance`. Refused for a child of an auto-layout frame (the layout owns its position) and for a managed layer.
+- `resizeLayer` `{ layer_id, w, h }`: refused for an axis bound to a variable (`fixBoundAxes`) and for a managed layer.
+- `deleteLayer` `{ layer_id }`: refused for a managed layer, a layer a box slot holds as an instance (`refusedBoxItem`), and a layer that is a template part.
+
+Each maps to the command a click runs (the existing move, resize and delete commands), in the same batch transaction, with the same backstop. Ids come from `created` or `find_layers`.
+
+Guide: add the three ops with one example each, and the refusals.
+
+Tests: server unit tests for the schema (bad values, missing ids). Browser test in `agent-ops.browser.test.mjs`: move and resize a layer the agent made, delete one, undo each batch, and a refused op (a managed layer) rejects the batch with nothing changed.
+
+Decided: an instance the agent placed can be deleted, and an unbound axis of an instance can be resized (the user, 2026-12-04). A child of a plain frame can be moved, as on the canvas (the one open question, decided the same way). Built: the three ops, the refusals above, and the guide entries.
+
+Committed after 7525444 (slice 2). Tests: `ops.test.ts` (the schema takes the ops and refuses bad values); `agent-ops.browser.test.mjs`: a move, resize and delete test (one undo, a refused resize on a managed label), and a gap test: a bound Tag height is refused, a List row delete is refused, and a resized auto-width text keeps its width after a layout pass and a reload. The gap test found that agent-made text was not auto-width; `addLayer` text now is, as the Text tool makes it.
