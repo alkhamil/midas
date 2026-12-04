@@ -7789,7 +7789,15 @@ function displayText(n) {
     return t;
 }
 const measureCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+// Canvas measures with the faces loaded so far: a web face not yet loaded gives the fallback's widths, and nothing loads it for a measure.
+// Request the face, and measure the family again once it is there (the check stops a face that never loads from repeating).
+function requestTextFace(n) {
+    const spec = fontSpec(n);
+    if (document.fonts.check(spec)) return;
+    document.fonts.load(spec, n.text || 'Aa').then(() => { if (document.fonts.check(spec)) gfRefresh(n.fontFamily); }).catch(() => { });
+}
 function layoutText(n, ctx = measureCanvas.getContext('2d')) {
+    requestTextFace(n);
     ctx.font = fontSpec(n);
     ctx.letterSpacing = `${n.letterSpacing || 0}px`;
     const max = n.autoW ? 1e9 : Math.max(1, n.w), lines = [];
