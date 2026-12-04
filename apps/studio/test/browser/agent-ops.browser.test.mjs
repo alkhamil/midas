@@ -455,3 +455,52 @@ test('agent save retry: a batch applied while its save failed is marked saved by
     assert.equal(op.version, serverVersion, 'the saved version is the version the server has');
     assert.deepEqual(errors.filter(e => !/500/.test(e)), [], 'no page errors beyond the one failed save');
 });
+
+test('agent save race: a save that lands before the saved call is answered with the file version and retried once', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'agent-race.midas' }));
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await page.evaluate(async () => (await (await fetch('/api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Agent race browser test', scope: 'write' }) })).json()).token);
+    // The first save of the file fails once, so the batch is applied unsaved.
+    let failed = 0;
+    await page.route(url => new URL(url).pathname === `/api/files/${fileId}`, route => {
+        if (route.request().method() === 'PUT' && failed === 0) {
+            failed++;
+            return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal","message":"down"}' });
+        }
+        return route.continue();
+    });
+    // The first saved call finds the file one version further on, as if another save landed at the same moment.
+    let savedCalls = 0;
+    await page.route(url => /^\/api\/file-ops\/[^/]+\/saved$/.test(new URL(url).pathname), async route => {
+        savedCalls++;
+        if (savedCalls === 1)
+            await page.evaluate(async id => {
+                const { file } = await (await fetch(`/api/files/${id}`)).json();
+                await fetch(`/api/files/${id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: file.name, meta: file.meta, baseVersion: file.version }) });
+            }, fileId);
+        return route.continue();
+    });
+    const queued = await tool(token, 'apply_changes', { file_id: fileId, label: 'Add a frame during a race', ops: [{ op: 'addLayer', id: 'race-frame', kind: 'frame', name: 'Race frame', x: 0, y: 0, w: 100, h: 100 }] });
+    const opId = JSON.parse(queued.text).operation.id;
+    const status = async () => JSON.parse((await tool(token, 'get_operation', { operation_id: opId })).text).operation;
+    let op = await status();
+    for (let i = 0; i < 60 && op.status !== 'applied'; i++) {
+        await new Promise(r => setTimeout(r, 250));
+        op = await status();
+    }
+    assert.equal(op.status, 'applied', op.reason ?? '');
+    assert.equal(op.saved, false, 'the batch is applied, but its save failed');
+    for (let i = 0; i < 80 && op.saved !== true; i++) {
+        await new Promise(r => setTimeout(r, 500));
+        op = await status();
+    }
+    assert.equal(op.saved, true, 'the batch is marked saved after the race');
+    assert.equal(savedCalls, 2, 'the saved call was retried once, after the 409');
+    const serverVersion = await page.evaluate(async id => (await (await fetch(`/api/files/${id}`)).json()).file.version, fileId);
+    assert.equal(op.version, serverVersion, 'the batch is marked at the version the server has');
+    assert.deepEqual(errors.filter(e => !/500|409/.test(e)), [], 'no page errors beyond the expected failed save and the 409');
+});

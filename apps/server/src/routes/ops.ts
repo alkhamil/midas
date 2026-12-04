@@ -104,7 +104,7 @@ export async function opsRoutes(app: FastifyInstance) {
             ))
             .returning();
         if (!row)
-            return reply.code(409).send({ error: 'not_unsaved', message: 'Only an applied batch that is not saved yet can be marked saved' });
+            return reply.code(409).send({ error: 'not_unsaved', message: 'Only an applied batch that is not saved yet can be marked saved', version: file.version });
         return { operation: opView(row) };
     });
 }

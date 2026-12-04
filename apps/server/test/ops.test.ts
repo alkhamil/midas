@@ -271,7 +271,9 @@ test('apply_changes takes moveLayer, resizeLayer and deleteLayer; bad values are
 test('saved: an applied, unsaved batch is marked saved at the version the file is at; a wrong version or a pending or foreign batch is refused', async () => {
     const id = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Saved later'))).body.operation.id;
     const current = (await api(editorCookie)('GET', `/api/files/${FILE}`)).body.file.version;
-    assert.equal((await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current })).status, 409, 'a pending batch is not saved yet');
+    const pendingSaved = await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current });
+    assert.equal(pendingSaved.status, 409, 'a pending batch is not saved yet');
+    assert.equal(pendingSaved.body.version, current, 'the 409 names the file version, so the tab can retry with it');
     assert.equal((await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: current - 1, saved: false })).status, 200);
     const wrong = await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current + 7 });
     assert.equal(wrong.status, 409, 'a version the file is not at is refused');

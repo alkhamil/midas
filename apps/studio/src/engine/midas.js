@@ -9853,18 +9853,32 @@ async function runAgentBatch(batch) {
     }
     await save();
     const saved = !state.dirty;
-    if (!saved) unsavedAgentOps.push({ fileId, opId: batch.id });
+    // Released once the ack is sent: a later save of this file marks the batch only after the server has it applied.
+    let release;
+    const acked = new Promise(r => { release = r; });
+    if (!saved) unsavedAgentOps.push({ fileId, opId: batch.id, acked });
     // The frame the batch touched, drawn for the agent: its created layers first, then the layers its ops name.
     const touched = [...Object.values(created), ...batch.ops.flatMap(op => [op.layer_id, op.parent_id]).filter(Boolean)];
     const screenshot = await touchedFrameShot(touched);
-    return ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshot ? { screenshot } : {}) });
+    const reply = ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshot ? { screenshot } : {}) });
+    release(reply);
+    return reply;
 }
 /** A save of the open file went through: the batches of that file acked unsaved are saved now, at its version. */
 function flushUnsavedAgentOps() {
-    const version = fileVersionOf(lib.fileId);
     const due = unsavedAgentOps.filter(u => u.fileId === lib.fileId);
     unsavedAgentOps = unsavedAgentOps.filter(u => u.fileId !== lib.fileId);
-    for (const u of due) markFileOpSaved(u.opId, version).catch(e => toast(`Agent change could not be marked saved: ${e.message}`));
+    for (const u of due) u.acked.then(() => markSaved(u.fileId, u.opId)).catch(e => toast(`Agent change could not be marked saved: ${e.message}`));
+}
+// The saved call takes the file's version. A save that landed meanwhile makes the server answer 409 with the file's version: retry once with that.
+async function markSaved(fileId, opId) {
+    try {
+        await markFileOpSaved(opId, fileVersionOf(fileId));
+    }
+    catch (e) {
+        if (e.status !== 409 || e.body?.version === undefined) throw e;
+        await markFileOpSaved(opId, e.body.version);
+    }
 }
 /** The top-level frame of the first layer in `ids` on the open page, drawn at most 1200px on its long side, as base64 PNG; null when there is none. */
 async function touchedFrameShot(ids) {
