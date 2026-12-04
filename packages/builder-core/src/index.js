@@ -62,6 +62,7 @@ export * from './prototype/toggle.js';
 export * from './prototype/overlay-place.js';
 export * from './prototype/press.js';
 export * from './prototype/window.js';
+export * from './prototype/mirror.js';
 export * from './prototype/viewport.js';
 export * from './geometry/shapes.js';
 export * from './geometry/vector-bounds.js';

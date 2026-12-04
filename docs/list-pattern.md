@@ -105,3 +105,10 @@ Tidak ada kode yang ditulis di langkah ini.
 - Export tetap ditunda (lihat bagian 8).
 - Tes: `box-window.test.js`, `window-pick.test.js`, `pagination.browser.test.mjs` (N=100 pada halaman 1, 50, 100; klik angka 97 dari halaman 100; klik elipsis tidak berpengaruh).
 
+
+## 10. Select (2026-12-04, Part 2)
+
+- Dibangun: `antd-select` (pemicu dan daftar) dan `antd-select-option` (satu opsi: toggle `active` yang eksklusif). Daftar opsi = box slot dengan Plus, dua opsi di awal, opsi pertama terpilih.
+- Teks pemicu = label opsi terpilih. Satu field skema generik, `mirror: 'triggerText'` (`validate-schema.js`, perlu `selected`): sync studio menulisnya dari layer label opsi terpilih (`syncMirror`), dan Play menulis ulang saat klik (`prototype/mirror.js`, `data-mirror-label` pada box, `data-mirror-to` pada teks). Teks pemicu bukan prop; `ownedFieldsOf` membuatnya milik instance, karena salinan master akan menimpanya.
+- Tidak dibuat: dropdown (daftar selalu digambar di canvas, tanpa keadaan buka dan tutup, menunggu overlay Fase 2), export (pemicu ditulis literal "Option" di JSX), MultiSelect.
+- Tes: `select.test.js` (skema, validasi `mirror`, `applyMirror`), `select.browser.test.mjs` (pilih di canvas, klik di Play, pemicu ikut).

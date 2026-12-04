@@ -6,7 +6,7 @@ Dicatat 2026-11-23, setelah batch A di-commit (`b194e93`). Acuan: `docs/specs/we
 
 | Component | Alasan belum | Langkah berikutnya |
 |---|---|---|
-| Select, MultiSelect | Butuh dropdown (overlay), yang menunggu Fase 2 | Setelah overlay Prototype ada |
+| MultiSelect | Butuh dropdown (overlay) dan pilihan banyak; Select sudah dibuat tanpa dropdown (list-pattern.md bagian 10) | Setelah overlay Prototype ada |
 | Table | Komponen terbesar: kolom, baris, selection, sort, density. Perlu daftar data | Setelah Radio Group data-driven, karena pola daftar sama |
 | Tabs | Butuh daftar item dengan `activeKey` (pola daftar yang sama) | Setelah Table |
 | Dialog, Toast | Overlay, menunggu Fase 2 | Template statis dulu, perilaku open/close di Fase 2 |

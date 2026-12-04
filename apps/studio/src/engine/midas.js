@@ -11046,6 +11046,29 @@ function syncSelected(inst, template) {
         const first = items.find(i => i.id === selectedAtStart(items, def.selected));
         if (first) { first.behavior = setInstanceValue(first, componentById(first.sourceId), def.selected, true); doc.touch(first); syncInstance(first); }
     }
+    syncMirror(inst, template);
+}
+/**
+ * A box's selection written into its owner (a Select's trigger, the slot's `mirror`): the owner's text takes the label of the selected item, read from the
+ * canvas. Runs inside the edit; writes text only, so a child's sync can call it without re-syncing the children.
+ */
+function syncMirror(inst, template) {
+    for (const def of (template.slots ?? []).filter(s => s.mirror !== undefined)) {
+        const layer = slotLayerOf(inst, def.id), text = doc.descendants(inst.id).find(c => c.type === 'text' && c.name === def.mirror);
+        if (!layer || !text) continue;
+        const items = doc.children(layer.id);
+        const picked = items.find(i => i.behavior?.props?.[def.selected] === true) ?? items[0];
+        const label = picked && doc.descendants(picked.id).find(c => c.type === 'text' && c.behavior?.slot === 'label');
+        const next = label ? label.text ?? '' : text.text;
+        if (text.text !== next) { text.text = next; doc.touch(text); doc.refresh(); }
+    }
+}
+/** A child of a mirrored box changed (its label or its selection): the owner's text follows. */
+function syncMirrorOwner(inst) {
+    for (let cur = doc.get(inst.parentId); cur; cur = doc.get(cur.parentId)) {
+        const template = templateOfInstance(cur);
+        if (template) { syncMirror(cur, template); return; }
+    }
 }
 /**
  * A count-driven box (`count`): its items are the count prop's number, added from the seed or removed from the end. A windowed box (`window`) holds
@@ -11291,6 +11314,7 @@ function syncInstance(inst) {
         if (missingIconVars.length) toast(`The icon needs ${missingIconVars.join(' and ')}.`);
         // The state plan runs after the icon pass: a managed icon rests on its base size, and a state swaps it from there.
         applyStateBindings(inst, stateBindingsOf(inst));
+        syncMirrorOwner(inst);
         recordNaturalSizes([inst, ...doc.descendants(inst.id)]);
     });
     return reason ?? null;
@@ -11327,7 +11351,9 @@ function ownedFieldsOf(n, getNode, components, labels) {
     // shownWhen follows its condition.
     const shownByValue = !n.isInstance && template.control?.hideWhenEmpty ? ['visible'] : [];
     const shownByCondition = !n.isInstance && template.anatomy.some(s => s.id === key && s.shownWhen) ? ['visible'] : [];
-    return [...literalFieldNames(template).filter(f => f.key === key).map(f => f.field), ...shownByValue, ...shownByCondition];
+    // A mirror text (a Select's trigger) is written by the sync from the selection: the master's copy never overwrites it.
+    const mirrored = !n.isInstance && template.slots?.some(sl => sl.mirror === key) ? ['text'] : [];
+    return [...literalFieldNames(template).filter(f => f.key === key).map(f => f.field), ...shownByValue, ...shownByCondition, ...mirrored];
 }
 /** The template of the bound instance a node belongs to (the instance root, or its label layer); null otherwise. */
 function ownedTemplateOf(n, getNode, components, labels) {
@@ -21911,6 +21937,7 @@ function buildDesignSystemPage(counts) {
     for (const master of doc.descendants(root.id).filter(n => n.component && n.behavior?.templateId)) {
         const template = BEHAVIOR_TEMPLATES.get(master.behavior.templateId);
         if (template?.slots?.some(s => s.count !== undefined)) syncCount(master, template);
+        if (template?.slots?.some(s => s.mirror !== undefined)) syncMirror(master, template);
     }
     const ids = new Set(doc.nodes.map(n => n.id));
     counts.problems += diagnoseDocument(doc.data).filter(f => ids.has(f.nodeId) && (f.severity === 'error' || f.severity === 'warning')).length;

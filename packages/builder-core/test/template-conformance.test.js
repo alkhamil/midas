@@ -36,6 +36,8 @@ const MODELS = {
     'antd-radio-group': generated('antd-radio-group'),
     'antd-pagination': generated('antd-pagination'),
     'antd-pagination-item': generated('antd-pagination-item'),
+    'antd-select-option': generated('antd-select-option'),
+    'antd-select': generated('antd-select'),
     'antd-breadcrumb-item': generated('antd-breadcrumb-item'),
     'antd-breadcrumb': generated('antd-breadcrumb'),
     'antd-tab': generated('antd-tab'),

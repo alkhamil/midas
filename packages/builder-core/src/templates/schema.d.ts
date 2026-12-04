@@ -69,6 +69,8 @@ export interface SlotDef {
     count?: string;
     /** With count and current: a window of those pages (at most 7, with ellipses, see box-window.js); `page` is the number prop of the current page. */
     window?: { page: string };
+    /** The anatomy text of the owner that shows the selected item's label (a Select's trigger): the sync writes it, and Play writes it on a click. Needs `selected`. */
+    mirror?: string;
     /** Display the slot while it is empty; off, an empty slot takes no space. */
     showEmpty?: boolean;
     /** Layers put into the slot fill its counter axis. */

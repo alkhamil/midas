@@ -123,7 +123,10 @@ function renderNode(n, parent, scope, icon = false) {
         if (owner && ((owner.press ?? []).some(p => p.glyph === n.behavior.slot && p.hoverFill !== undefined) || Object.values(owner.previewStates ?? {}).some(over => owner.display[n.behavior.slot]?.fill in over))) delete style.color;
         if (owner && n.behavior?.slot !== undefined && (owner.slots ?? []).some(s => s.overflow?.layer === n.behavior.slot)) return overflowElement(n, scope, owner, style);
         const element = textElement(n, style);
-        return slotClass ? { ...element, attrs: { ...element.attrs, class: slotClass } } : element;
+        // The text a box's selection writes (a Select's trigger): Play finds it by this attribute (mirror.js).
+        const mirrored = owningTemplateOf(n, scope)?.slots?.some(s => s.mirror === n.name);
+        const attrs = { ...(mirrored ? { 'data-mirror-to': '' } : {}), ...(slotClass ? { class: slotClass } : {}) };
+        return Object.keys(attrs).length ? { ...element, attrs: { ...element.attrs, ...attrs } } : element;
     }
     if (VECTOR.includes(n.type) || arcActive(n)) {
         // The outline is an SVG placed at the box's corner: the box must be positioned, or the SVG lands on an ancestor's corner.
@@ -179,6 +182,11 @@ function renderNode(n, parent, scope, icon = false) {
 function windowAttrsOf(slot, props) {
     const item = TEMPLATES.get(slot.seed?.[0]?.template);
     return { 'data-window-max': WINDOW_MAX, 'data-window-total': countOf(props[slot.count]), 'data-window-page': clampPage(props[slot.count], props[slot.window.page]), 'data-window-label': `${item.id}-${item.primarySlot}` };
+}
+/** A mirrored box (a Select's options): the class of the label each item shows, which mirror.js reads on a click. */
+function mirrorAttrsOf(slot) {
+    const item = TEMPLATES.get(slot.seed?.[0]?.template);
+    return { 'data-mirror-label': `${item.id}-${item.primarySlot}` };
 }
 /** The items of a windowed box, each with its index in the box. */
 const indexed = kids => kids.map((k, i) => (k?.attrs ? { ...k, attrs: { ...k.attrs, 'data-window-index': i } } : k));
@@ -538,7 +546,9 @@ function renderTemplate(n, template, parent, scope) {
         }
         // A windowed box (a Pagination's page list): the box says the window's inputs, and each item its index, so Play can re-label the items on a click.
         const windowed = (template.slots ?? []).find(s => s.window !== undefined && s.box === slot.id);
-        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...pressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}) }, style: pic, children: windowed ? indexed(inner) : inner };
+        // A mirrored box (a Select's options): Play copies the label of the item clicked into the owner's mirror text (mirror.js).
+        const mirrored = (template.slots ?? []).find(s => s.mirror !== undefined && s.box === slot.id);
+        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...pressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}), ...(mirrored ? mirrorAttrsOf(mirrored) : {}) }, style: pic, children: windowed ? indexed(inner) : inner };
         // A container that turns (the Spin's dot holder) turns as a whole in Play: its own spin, so its dots keep their place.
         if (slot.spin) el.style.animation = spinAnimation(slot.spin);
         if (slot.loop && (slot.loop.when === undefined || conditionHolds(slot.loop.when, props))) el.style.animation = loopAnimation(template.id, slot.id, slot.loop);
