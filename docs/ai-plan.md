@@ -131,3 +131,16 @@ Open:
 - The picture covers only the first top-level frame a batch touched.
 - Flaky browser test: in `agent-ops.browser.test.mjs`, the first test failed once on undo (a Tag master's width differed by about 2px) and passed on rerun. Not investigated; likely the undo re-measures text before the font is ready.
 - Not built, by decision: an in-app chat panel and eval prompts.
+
+## Status (2026-12-04): committed through 03719d8
+
+Commits since 865fa3c: text measured once its web face has loaded (`c13b51c`), a saved mark retried once with the file version it is answered with (`0cfdd8d`), a picture for every top-level frame a batch touches, up to three (`03719d8`).
+
+Open:
+
+- Routing is in memory: one server process only. The first open tab takes every batch; there is no sharing across tabs.
+- An unsaved batch is lost on reload. Its edits were never saved, so reloading drops them; the operation stays `saved: false`. The same holds when "Reload the latest version" is picked in the conflict dialog. A batch kept as a copy stays `saved: false` on the original.
+- A save that lands between a batch's own ack and its saved call is retried once. A second such change in the same moment is not retried.
+- Browser harness flake: in `agent-ops.browser.test.mjs`, the first test's sign-in wait (`signedInPage`, the Studio's home screen after `goto`) timed out in 2 of 20 runs, before the test body. The width fix is in (`c13b51c`); 10 of 10 in a row was not reached, and the harness was not changed.
+- Pictures are rendered in the open tab only; a batch whose tab is closed before the ack gets no pictures.
+- Not built, by decision: an in-app chat panel and eval prompts.
