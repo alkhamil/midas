@@ -118,3 +118,16 @@ Studio: after a successful save, each unsaved batch of that file gets the call. 
 Limits: a batch dropped by "Reload the latest version" in the conflict dialog stays `saved: false` for good, because its edits are gone. A batch kept in a copy stays `saved: false` on the original file. The list is in tab memory: a reload before a retry succeeds loses the batch's edits (as any unsaved edit), and the batch stays `saved: false`. A retry that lands in the same moment as the batch's own ack is not marked (the server answers 409 for it); the next save does not retry it.
 
 Tests: server (the route: applied and unsaved accepted, a second call 409, pending 409, a foreign file 404). Browser: the first meta save of the file fails (Playwright route, 500); a batch is applied; `get_operation` shows `saved: false`; after the retry it shows `saved: true` with a newer version.
+
+## Status (2026-12-04): committed through a2e429c
+
+Committed: slice 1 `ab961d2` (queued batches, the tab applies them), slice 2 `7525444` (created ids, the saved flag, the frame picture, the guide, list_components fields and Custom templates), slice 3 `8c0f73a` (moveLayer, resizeLayer, deleteLayer), save retry `a2e429c` (a batch acked unsaved is marked saved by the next save, at the file's own version).
+
+Open:
+
+- Routing is in memory: one server process only. The first open tab takes every batch; there is no sharing across tabs.
+- An unsaved batch is lost on reload. Its edits were never saved, so reloading drops them; the operation stays `saved: false`. The same holds when "Reload the latest version" is picked in the conflict dialog. A batch kept as a copy stays `saved: false` on the original.
+- A save that lands in the same moment as a batch's own ack is not marked (the server answers 409), and nothing retries it.
+- The picture covers only the first top-level frame a batch touched.
+- Flaky browser test: in `agent-ops.browser.test.mjs`, the first test failed once on undo (a Tag master's width differed by about 2px) and passed on rerun. Not investigated; likely the undo re-measures text before the font is ready.
+- Not built, by decision: an in-app chat panel and eval prompts.
