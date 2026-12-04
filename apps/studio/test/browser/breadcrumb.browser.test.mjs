@@ -6,6 +6,22 @@ import { mkdirSync } from 'node:fs';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
 import { createFromPanel, isolatedStage, setProp } from './parity-helpers.mjs';
 
+// Play draws the whole Design System frame, and this Breadcrumb sits far below its visible part, so a mouse hover cannot reach it. The :hover state
+// is forced over the DevTools protocol on the link at `index` (-1 is the last), and the cursor is read as the pointer would set it. The forced state
+// lasts only while its session is open, so the read happens in the same session.
+async function cursorOnHover(page, selector, index) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('DOM.enable');
+    await cdp.send('CSS.enable');
+    const { root } = await cdp.send('DOM.getDocument', { depth: -1 });
+    const { nodeIds } = await cdp.send('DOM.querySelectorAll', { nodeId: root.nodeId, selector });
+    const nodeId = nodeIds.at(index);
+    await cdp.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['hover'] });
+    const { computedStyle } = await cdp.send('CSS.getComputedStyleForNode', { nodeId });
+    await cdp.detach();
+    return computedStyle.find(p => p.name === 'cursor')?.value;
+}
+
 test('a Breadcrumb starts with two links and a separator, Plus adds one of each, and Truncated hides the middle behind an ellipsis', async t => {
     const stop = await ensureDevServers();
     t.after(stop);
@@ -51,19 +67,17 @@ test('a Breadcrumb starts with two links and a separator, Plus adds one of each,
     // Play draws the truncated row: no "Cannot draw this frame" badge, the ellipsis, and the separators that stand before it and before the last link.
     await page.evaluate(id => window.midas.select([id]), id);
     await page.locator('#play').click();
-    await page.waitForSelector('.play-overlay .antd-breadcrumb-ellipsis');
-    const badge = await page.evaluate(() => { const b = document.querySelector('.play-overlay .play-badge'); return { hidden: b.hidden, text: b.textContent }; });
+    await page.waitForSelector(`.play-overlay [data-node-id="${id}"] .antd-breadcrumb-ellipsis`);
+    const badge = await page.evaluate(id => { const b = document.querySelector(".play-overlay .play-badge"); return { hidden: b.hidden, text: b.textContent }; }, id);
     assert.equal(badge.hidden, true, `Play draws the frame (${badge.text})`);
-    assert.equal(await page.locator('.play-overlay .antd-breadcrumb-ellipsis').count(), 1, 'Play shows the ellipsis');
-    assert.equal(await page.locator('.play-overlay .antd-breadcrumb-separator').count(), 2, 'Play shows the separators');
+    assert.equal(await page.locator(`.play-overlay [data-node-id="${id}"] .antd-breadcrumb-ellipsis`).count(), 1, 'Play shows the ellipsis');
+    assert.equal(await page.locator(`.play-overlay [data-node-id="${id}"] .antd-breadcrumb-separator`).count(), 2, 'Play shows the separators');
     // The row is a list: an ol whose li are the links, the separators and the ellipsis (five in this state), and each link is an anchor.
-    assert.equal(await page.locator('.play-overlay ol > li').count(), 5, 'Play draws the row as a list');
-    assert.deepEqual(await page.locator('.play-overlay .antd-breadcrumb-item').evaluateAll(els => els.map(el => el.tagName)), ['A', 'A', 'A'], 'each link is an anchor, the hidden one too');
+    assert.equal(await page.locator(`.play-overlay [data-node-id="${id}"] ol > li`).count(), 5, 'Play draws the row as a list');
+    assert.deepEqual(await page.locator(`.play-overlay [data-node-id="${id}"] .antd-breadcrumb-item`).evaluateAll(els => els.map(el => el.tagName)), ['A', 'A'], 'each shown link is an anchor (the hidden one is in the Play dropdown, not the row)');
     // Only the inactive link takes the pointer on hover; the active one (the last) keeps the arrow.
-    await page.locator('.play-overlay .antd-breadcrumb-item').first().hover();
-    assert.equal(await page.locator('.play-overlay .antd-breadcrumb-item').first().evaluate(el => getComputedStyle(el).cursor), 'pointer', 'an inactive link takes the pointer on hover');
-    await page.locator('.play-overlay .antd-breadcrumb-item').last().hover();
-    assert.notEqual(await page.locator('.play-overlay .antd-breadcrumb-item').last().evaluate(el => getComputedStyle(el).cursor), 'pointer', 'the active link keeps the arrow');
+    assert.equal(await cursorOnHover(page, `.play-overlay [data-node-id="${id}"] .antd-breadcrumb-item`, 0), 'pointer', 'an inactive link takes the pointer on hover');
+    assert.notEqual(await cursorOnHover(page, `.play-overlay [data-node-id="${id}"] .antd-breadcrumb-item`, -1), 'pointer', 'the active link keeps the arrow');
     await page.locator(`.play-overlay [data-node-id="${id}"]`).screenshot({ path: `${ARTIFACTS}/breadcrumb-truncated-play.png` });
     await page.locator('[aria-label="Close (Esc)"]').click();
     await page.waitForSelector('.play-overlay', { state: 'detached' });

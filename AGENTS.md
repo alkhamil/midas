@@ -180,6 +180,7 @@
 - The Docker builds (`Dockerfile`, `Dockerfile.coolify`) have no Rust toolchain, so their `npm run build` stops at the core's pre-hook until one is added or `pkg` is supplied.
 - `icon-button-wave` pins full-output hashes of the Button and Input exports: after any export change, verify the delta is only the intended channel and repin (last repin: Gradient/Pattern per-instance channel plus typed serializers).
 ## Antrean
+- Table (2026-12-03, user decisions: per-column width or Auto (= fill), Plus adds a cell to every row, Size xs..xl, scope: header and rows, sorting, row checkbox, striped, sticky header). Slice 1a: `antd-table-cell` (text cell, Size, Header marker swaps fill and strong text). Slice 1b: `antd-table-row` (cells box of three, fill share, Header propagates to cells). Slice 1c: `antd-table` (head box with one header row, rows box with two; 720 wide; Size reaches rows only at creation, a Size change on the Table is not copied yet). builder-core 3081 pass; browser not run. Column width is each cell's own width; Col (slot `columns: 'cells'`, `addColumn` in midas.js) adds a cell to every row. Next: studio check of Col, then sorting. Detail and next steps: `docs/table.md`.
 - Box separators (Breadcrumb, List): `syncBetween` reuses a separator or ellipsis layer by its slot/`between` key, so its id and selection survive a prop change; its icon takes the template's `between.size` token (a missing variable throws). The export writes them into the items box (`betweenJsx` in codegen, the rule of `betweenPlan`); its truncation dropdown is not exported yet. A separator `follow` map is validated against both schemas (`separatorFollowProblems`).
 - List (2026-11-25, the user's decision): the Items box holds List Items only and starts with two (`seedBoxes`); the Plus row adds one and each item has its minus in the Slots section (`slot-add`, `slot-remove`, entry `addable`). Removing an item takes its Divider too (`syncSeparators`, run after plus, minus, a prop change and a new instance). A box slot holding instances refuses canvas delete (`refusedBoxItem`). The List is 343 wide and its box fills it; items fill the box (an override). The List has no gap token, so the Divider is the only space between two items, Separator on or off (`list.js`). `list.browser.test.mjs` passes (2026-12-01).
 - Server access: `libraryOf` includes the source-file check (`sourceFile`/`canSeeFile`), so every library route is visibility-checked. `visibleFolders(user, all)` in `lib/auth.ts` is the one folder-visibility rule, used by `GET /api/folders`, mcp `list_folders` and `folderOf` in files.ts.
@@ -213,6 +214,10 @@
 - Motion is schema data (`motion`: transitions, appearances, slide, press): the engine emits Play/export CSS from it (canvas static, no literals in engine); disabled and reduced-motion kill the motion, never the state.
 - An instance's managed layers include its containers' children (a glyph lives in its box): the binding pass reads descendants, not root children.
 
+
+- Count-driven box (2026-12-04, list pattern): a box slot may name `count` (a number prop; the box holds that many items, added from its seed or removed from the end, `syncCount` in midas.js, `box-count.js`). With `window: { page }` (a number prop) the box holds at most 7 items, labelled from the page window (`box-window.js`: page numbers and ellipses, the ellipsis disabled); Play re-labels a windowed box on a click (`prototype/window.js`, the box's `data-window-*` attributes). A count box has no Plus row. Pagination uses it; List and Breadcrumb do not.
+
+- AI write path (investigation 2026-12-04, not built): `docs/ai-plan.md`. Writes would be batches applied by the open Studio tab, one undo step each.
 
 ## Maintenance
 

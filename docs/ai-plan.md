@@ -1,0 +1,62 @@
+# AI design generation: investigation (2026-12-04)
+
+Investigation only. No code changed. Every claim below is from the code at the paths given.
+
+## 1. Where a document lives, and how a link resolves
+
+- **Server only (Postgres + object storage).** The file row is `designFiles` (meta: name, variables, page list, behavior data); each page is `designFilePages` with its own `version`; assets go to object storage (`apps/server/src/lib/s3.ts`). Routes: `apps/server/src/routes/files.ts` (`PUT /api/files/:id` l.110, `PUT /api/files/:id/pages/:pageId` l.279, assets l.328).
+- **Tauri desktop** only hosts the Studio window and tabs (`apps/studio/src/desktop/bridge.js`); it stores no document.
+- **Link:** `/file/<id>?page=<pageId>&node-id=<id>` (`apps/studio/src/engine/midas.js` l.3811). `<id>` is the server file id (UUID). The MCP `list_files` tool returns the same id.
+- Access: `findFile` (`files.ts` l.33) applies workspace, folder and grant checks. Viewers can change only `opened`, `starred`, `hiddenRecent` (`files.ts` l.161).
+
+## 2. Live sync
+
+- **No push channel.** Grep finds no WebSocket, SSE, or polling in `apps/server` or `apps/studio` (the only `setInterval` is in the desktop bridge, unrelated).
+- **Save is optimistic.** Studio saves with `baseVersion` (`apps/studio/src/storage.js` l.198–221). The server returns 409 when the version moved (`files.ts` l.139).
+- **What happens today when the server copy changes while Studio has it open:** nothing shows until Studio's next save. Then `save()` (`midas.js` l.9305) hits 409 and `resolveConflict()` (l.9378) asks "Reload the latest version?". Reload loads the server copy and drops the open tab's unsaved edits. Until then, the tab keeps showing its own copy.
+
+## 3. The mutation layer
+
+- **The document model is browser code.** `class DocumentModel` (`midas.js` l.7342, `add`/`touch`/`remove`, indexes) and `class History` (l.7711) are inside the 22k-line `midas.js`. They are not in `packages/builder-core`. Server code cannot import them.
+- **Commands are browser functions.** Create layer, set props, insert instance, fill slot, bind variable: `instantiate` (l.12609), `setInstanceValueTo` (l.11613), `seedSlot` (l.11194, Plus), `bindVariable` (l.1281), `createFromPanel`/Generate Design System (`generateDesignSystem`, l.21923). Their sync steps (`syncInstance`, `syncSeparators`, `syncCount`, `syncBetween`) are also in `midas.js`.
+- **What is pure in builder-core and reusable on the server:** the plans and checks: `planInstanceEdit` (`behavior-engine/instance-edit.js`), `instanceOf` and `applyTemplateToFrame` (`template-master.js`), `diagnoseDocument`, `assertBehaviorData` and `behaviorProblem` (`document-check.js`), `validateTemplateSchema`, `codegen` (`generateComponent`).
+- **Undo granularity:** `transaction(label, fn)` (`midas.js` l.9801) takes one undo snapshot per outermost call (`history.begin`, `history.commit`). Nested calls join it. A failing backstop rolls back the whole transaction (`history.cancel`, `rolledBackForBehavior` l.9760), and the result is one undo step, or none.
+- **Commit path:** `changed({ commit: true })` (l.9676) runs the backstop, then `saveSoon()` marks the file dirty and PUTs it. So one transaction = one saved version.
+
+## 4. The eight MCP tools (`apps/server/src/routes/mcp.ts`)
+
+Tools: `list_files`, `list_folders`, `get_file`, `get_page`, `get_layer`, `find_layers`, `list_components`, `get_variables` (defined from l.74; `tools/list` l.229 marks every tool `readOnlyHint: true`).
+
+- **Reads stay as they are.** They read the server copy, which lags until Studio saves. Results must say "as last saved" (a `savedAt` or `version` field).
+- **Auth:** `/mcp` is exempt from session cookies (`app.ts` l.42) and uses the bearer token (`routes/tokens.ts`, hashed `mdt_…`). The token acts as its owner, so role and file access apply (`auth.ts`: roles `admin | editor | viewer`, l.10).
+- **Writes need:** `editor` or `admin` role (viewers are refused as `files.ts` l.161 does), `findFile` access, and a token that allows writes. Tokens have no scope field today, so a write scope is a new column.
+- **Change needed:** `docs/mcp.md` says "semua read-only" and the annotations say `readOnlyHint`. Both change only when a write tool exists. No existing tool changes its behaviour.
+
+## 5. Screenshots
+
+- **Only in a browser.** No server-side renderer or screenshot code exists in `apps/server` or `packages/builder-core`. `playwright` is a devDependency of the studio (`apps/studio/package.json` l.26) and is used only by the browser tests (`apps/studio/test/browser/harness.mjs`).
+- **Cheapest route for an agent to see its result:** the open Studio tab renders the frame itself. `makeThumb()` (`midas.js` l.3968) already draws the first frame of a page to an image. A PNG of a frame, or a Play screenshot, is the same canvas path. The tab uploads it to the server with the ack (see option A).
+- **Headless fallback:** `react-dom/server` on the generated JSX gives HTML (no pixels). Pixels need headless Chromium (Playwright), which runs only where the browser test harness runs.
+
+## 6. Proposal: the smallest write path
+
+Principle: one executor, the one that already has undo, the backstop, and the file open. That is the Studio tab, not the server.
+
+**Option A (recommended): queued batches, applied by the open Studio tab.**
+1. `POST /api/files/:id/ops` (editor or admin only, `findFile` check). Body: `{ label, ops: [...] }`, where each op is a declarative command (`addLayer`, `setProp`, `insertInstance`, `fillSlot`, `bindVariable`). Stores a row in a new table `file_ops` (id, fileId, batch JSON, status, reason, createdBy, createdAt). Returns `{ opId }`.
+2. A push channel, `GET /api/files/:id/ops/stream` (SSE, one per open file). The server sends new batches. A small in-process emitter is enough for a single server instance. Reconnect with `Last-Event-ID`.
+3. Studio (`midas.js`): on a batch, if `!conflictOpen` and no save in flight, run one `transaction('Agent: ' + label, () => applyOps(batch))`. `applyOps` maps each op to the existing command (`instantiate`, `setInstanceValueTo`, `seedSlot`, `bindVariable`) and then calls the existing sync. If the backstop rolls the transaction back, the reason is returned. Otherwise `saveSoon()` saves the new version.
+4. Ack: `POST /api/file-ops/:opId/ack` with `{ status: 'applied' | 'rejected', reason, version, screenshot? }`. The MCP tool `get_operation` reads it.
+5. MCP: one write tool `apply_changes` (editor, file access, label, ops). A rejected batch is undone whole (one step in history, none in the file).
+- Gains: one undo step per agent call; validation and backstop unchanged; the in-app chat panel uses the same batch endpoint later.
+- Costs: needs an open Studio tab for that file (batches wait otherwise, and expire after a time limit); the SSE route and the `file_ops` table are new; `applyOps` is new browser code, which must be tested in the browser harness, because `midas.js` has no unit test.
+
+**Option B: server executor.** Move `DocumentModel`, `History`, and every sync and command out of `midas.js` into builder-core, run them on the server, and write versions through `PUT /api/files/:id`. Gains: works with no tab open. Costs: a large move (about 400 lines of model plus the sync functions, all of which read `doc` and UI state); two writers (server and tab) need the same conflict rule (409 and reload); undo lives on the server, not in the tab. Not recommended for the first step.
+
+**Recommendation:** Option A, with the ops limited to the five commands above. Screenshots come from the open tab (`makeThumb` path) and are attached to the ack.
+
+## 7. Open questions for the user
+
+1. Is a Studio tab open for the file an acceptable requirement for an agent write (Option A), or must it work with no tab open (Option B)?
+2. Should batches expire (suggest 10 minutes) or wait?
+3. Which file-level rule applies when the user edits a layer the agent is also changing (last write wins, or the batch is rejected)?
