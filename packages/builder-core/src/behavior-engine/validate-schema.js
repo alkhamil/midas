@@ -460,7 +460,7 @@ const RESERVED_WORDS = new Set(['await', 'break', 'case', 'catch', 'class', 'con
 /** The props every generated component has besides its own: `children` is the single slot's, the rest pass through to the root. */
 const GENERATED_PROPS = ['children', 'className', 'style', 'ref', 'key'];
 /** The fields of a content slot definition. They are the names and settings of Figma's slot property, so the generator can write them into it. */
-const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate'];
+const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window'];
 
 /**
  * Problems in the content slots a template declares (`slots`): a frame of the component that instances fill with their own layers. A slot's id
@@ -599,8 +599,10 @@ function slotProblems(schema, templateIds, schemas) {
         }
         // Truncation over the box: a boolean prop hides the items between the first and the last, behind an ellipsis layer (an anatomy text).
         if (slot.current !== undefined && !isName(slot.current)) out.push(`${tag} current must name a boolean prop of its items`);
-        // Selection: one of the items is selected (its exclusive toggle prop), the first when none is. Not with `current`, which keeps the last item.
-        if (slot.selected !== undefined && (!isName(slot.selected) || slot.current !== undefined)) out.push(`${tag} selected must name a boolean prop of its items, and is not used with current`);
+        // Count: the box holds as many items as a number prop says (a box only, no Plus). window: the box shows a window of those pages (see box-window.js):
+        // its items take the page's labels, and the page is the number prop named.
+        if (slot.count !== undefined && (slot.box === undefined || schema.props?.[slot.count]?.type !== 'number' || schema.props?.[slot.count]?.source !== 'literal')) out.push(`${tag} count must name a number prop, and needs a box`);
+        if (slot.window !== undefined && (slot.count === undefined || slot.current === undefined || !isPlainObject(slot.window) || schema.props?.[slot.window.page]?.type !== 'number')) out.push(`${tag} window must name a number prop as its page, with count and current`);
         if (slot.overflow !== undefined) {
             const o = slot.overflow;
             if (!isPlainObject(o) || !isName(o.prop) || !isName(o.layer) || typeof o.text !== 'string') out.push(`${tag} overflow must name a prop, a layer and a text`);

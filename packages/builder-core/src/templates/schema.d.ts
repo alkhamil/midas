@@ -63,6 +63,12 @@ export interface SlotDef {
     /** Template ids the slot takes: an instance of a master bound to one of them. With `onlyAccepts` it takes only those. */
     accepts?: string[];
     onlyAccepts?: boolean;
+    /** On a box of rows: the id of the row's slot that takes the cells. Add column puts one cell in every row of the box. */
+    columns?: string;
+    /** A count-driven box: the number prop that says how many items it holds (no Plus row). */
+    count?: string;
+    /** With count and current: a window of those pages (at most 7, with ellipses, see box-window.js); `page` is the number prop of the current page. */
+    window?: { page: string };
     /** Display the slot while it is empty; off, an empty slot takes no space. */
     showEmpty?: boolean;
     /** Layers put into the slot fill its counter axis. */
@@ -98,7 +104,7 @@ export interface RequiresCols { requires?: string[] }
 /** A prop whose value is a literal stored on the instance. */
 export type LiteralProp =
     | ({ source: 'literal'; type: 'boolean'; default: boolean; node?: NodeField; visibleIf?: VisibleIf; exclusiveWith?: string; clearsPreview?: boolean; /** True while `value` has reached `limit` (gte: at or above, lte: at or below); read from the other props, never stored. */ derived?: { value: string; limit: string | number; cmp: 'gte' | 'lte' } | { when: import('./schema.js').Condition }; /** Backfills an empty text prop with `text` when this toggle turns on (never overwrites, never removed on turn-off). */ fillEmpty?: { prop: string; text: string } } & RequiresCols)
-    | ({ source: 'literal'; type: 'string'; default: string; node?: NodeField; visibleIf?: VisibleIf } & RequiresCols)
+    | ({ source: 'literal'; type: 'string'; default: string; node?: NodeField; visibleIf?: VisibleIf; } & RequiresCols)
     | ({ source: 'literal'; type: 'number'; default: number | null; atMost?: string; /** Takes any finite number (negatives, fractions), not only whole numbers of 0 or more. */ decimal?: boolean; visibleIf?: VisibleIf } & RequiresCols)
     | ({ source: 'literal'; type: 'enum'; options: string[]; default: string; slots?: Record<string, string | string[]>; control?: 'segmented'; visibleIf?: VisibleIf } & RequiresCols)
     | ({ source: 'literal'; type: 'iconComponent'; default: null; visibleIf?: VisibleIf } & RequiresCols);

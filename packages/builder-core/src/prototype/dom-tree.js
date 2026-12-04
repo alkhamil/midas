@@ -16,6 +16,8 @@ import { glyphFillRuleAttr, glyphPathD } from '../behavior-engine/glyphs.js';
 import { resolveMode } from '../behavior-engine/modes.js';
 import { isBoxSlot } from '../behavior-engine/selection.js';
 import { resolveProps } from '../behavior-engine/instance-props.js';
+import { countOf } from '../behavior-engine/box-count.js';
+import { WINDOW_MAX, clampPage } from '../behavior-engine/box-window.js';
 import { previewOf } from '../behavior-engine/preview.js';
 import { overrideStyleOf } from './node-overrides.js';
 import { componentNameOf, generateComponent, loopAnimation, pulseAnimation, scaleAnimation, SPIN_ANIMATION, spinAnimation } from '../behavior-engine/codegen.js';
@@ -173,6 +175,13 @@ function renderNode(n, parent, scope, icon = false) {
  * @returns {any[]}
  * @param {boolean} [icon] true inside a managed icon slot (see renderNode)
  */
+/** A windowed box's attributes (a Pagination's page list): the window's inputs, for Play's re-labelling on a click, and the class of the items' labels (window.js). */
+function windowAttrsOf(slot, props) {
+    const item = TEMPLATES.get(slot.seed?.[0]?.template);
+    return { 'data-window-max': WINDOW_MAX, 'data-window-total': countOf(props[slot.count]), 'data-window-page': clampPage(props[slot.count], props[slot.window.page]), 'data-window-label': `${item.id}-${item.primarySlot}` };
+}
+/** The items of a windowed box, each with its index in the box. */
+const indexed = kids => kids.map((k, i) => (k?.attrs ? { ...k, attrs: { ...k.attrs, 'data-window-index': i } } : k));
 function renderChildren(n, scope, icon = false) {
     const out = [];
     const auto = n.type === 'frame' && isAutoLayout(n);
@@ -527,7 +536,9 @@ function renderTemplate(n, template, parent, scope) {
             const { background } = cssBackgroundOf(displayFills(group), scope.assets, id => scope.byId.get(id), picBox);
             if (background) pic.background = background;
         }
-        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...pressAttrsOf(template, slot.id) }, style: pic, children: inner };
+        // A windowed box (a Pagination's page list): the box says the window's inputs, and each item its index, so Play can re-label the items on a click.
+        const windowed = (template.slots ?? []).find(s => s.window !== undefined && s.box === slot.id);
+        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...pressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}) }, style: pic, children: windowed ? indexed(inner) : inner };
         // A container that turns (the Spin's dot holder) turns as a whole in Play: its own spin, so its dots keep their place.
         if (slot.spin) el.style.animation = spinAnimation(slot.spin);
         if (slot.loop && (slot.loop.when === undefined || conditionHolds(slot.loop.when, props))) el.style.animation = loopAnimation(template.id, slot.id, slot.loop);

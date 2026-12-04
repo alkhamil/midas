@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, dismissByKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, dismissByKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -623,6 +623,8 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         if (toggle && !e.target.closest?.('[data-press]')) flipToggle(toggle);
         // A pressable glyph (a password's eye, a number input's arrows) acts on its control (see applyPress).
         applyPress(e.target);
+        // A number of a windowed page list sets the page and re-labels the list (see window.js).
+        applyWindowPick(e.target);
         // A click on the padding of a text box focuses its field, so the whole box acts as the field (see forwardFocus).
         forwardFocus(e.target);
         const clear = e.target.closest?.('[data-role="clear"]');

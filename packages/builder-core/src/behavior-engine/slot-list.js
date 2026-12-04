@@ -83,9 +83,10 @@ export function slotListOf(template, values) {
         const rank = box !== undefined ? anatomyRank(box) + 0.5 : slot.parent !== undefined ? lastIn(slot.parent) + 0.5 : template.anatomy.length + 1;
         // A box of instances that starts with its seed (a List of List Items, a Radio Group of Radios): the Plus row adds the seed's template, and the
         // minus stops at the slot's min. The box may take more kinds than the seed (a List takes its Divider), which the rows do not list.
-        const addable = holds === 'instance' && slot.onlyAccepts === true && !!slot.seed?.length && box !== undefined;
+        // A count-driven box takes its items from the count prop, so it has no Plus row.
+        const addable = holds === 'instance' && slot.onlyAccepts === true && !!slot.seed?.length && box !== undefined && slot.count === undefined;
         const addTemplate = addable ? slot.seed[0].template : undefined;
-        found.push({ rank, entry: { id: slot.id, name: slot.name, kind: holds, ...(imageProp ? { prop: imageProp } : {}), ...(slot.accepts ? { accepts: slot.accepts } : {}), ...(addable ? { addable: true, addTemplate, min: slot.min ?? 0 } : {}) } });
+        found.push({ rank, entry: { id: slot.id, name: slot.name, kind: holds, ...(imageProp ? { prop: imageProp } : {}), ...(slot.accepts ? { accepts: slot.accepts } : {}), ...(addable ? { addable: true, addTemplate, min: slot.min ?? 0, ...(slot.columns ? { columns: slot.columns } : {}) } : {}) } });
     }
     // A stable sort keeps the declared order within a rank.
     return found.map((f, i) => ({ ...f, i })).sort((a, b) => a.rank - b.rank || a.i - b.i).map(f => f.entry);

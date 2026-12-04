@@ -489,7 +489,10 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
                     ...canvasPartsOf(template).filter(part => part.replaces === slot.id).map(part => `${part.shownWhen.prop} !== true`),
                     ...canvasPartsOf(template).filter(part => part.side).flatMap(part => Object.entries(template.props[part.side].slots ?? {}).filter(([, mapped]) => [mapped].flat().includes(slot.id)).map(([value]) => `!(${part.shownWhen.prop} === true && ${part.side} === "${value}")`)),
                 ];
-                out.push(`{${[...(typeof def.show === 'string' ? [def.show] : def.show === undefined ? [] : [shownJsx(def.show)]), ...(def.hideWhenEmpty !== undefined ? [`${def.hideWhenEmpty} !== ''`] : []), ...(cond ? [cond] : []), ...replacedBy, ...(def.swap ? [swapCondJsx(def.swap)] : [])].join(' && ')} && <span className="${template.id}-${slot.id}">{${def.component}}</span>}`);
+                // An always-visible icon has no condition: its span is drawn bare (`{ && <span>}` is not JSX).
+                const conds = [...(typeof def.show === 'string' ? [def.show] : def.show === undefined ? [] : [shownJsx(def.show)]), ...(def.hideWhenEmpty !== undefined ? [`${def.hideWhenEmpty} !== ''`] : []), ...(cond ? [cond] : []), ...replacedBy, ...(def.swap ? [swapCondJsx(def.swap)] : [])];
+                const span = `<span className="${template.id}-${slot.id}">{${def.component}}</span>`;
+                out.push(conds.length ? `{${conds.join(' && ')} && ${span}}` : span);
             }
         }
         else problems.push({ slot: slot.id, reason: 'unsupported-slot' });
@@ -746,8 +749,8 @@ function displayRules(template, master, childrenOf, geometry) {
             } else decls.push('  position: absolute;\n', `  left: calc((${box} - ${self}) / 2);\n`, `  top: calc(${box} * ${(1 - lifted.lift.ring / 100) / 4} - ${self} / 2);\n`);
         }
         if (template.parts?.some(p => p.parent === key && p.lift !== undefined)) decls.push('  position: relative;\n');
-        // A root that paints its first child on top (rootReverseZ, as the canvas does) stacks its children by their place: a line under the tabs stays under the active tab.
-        const stackKids = template.rootReverseZ ? template.anatomy.filter(s => !s.parent) : [];
+        // A root that paints its first child on top (the master's Canvas stacking, as the canvas does) stacks its children by their place: a line under the tabs stays under the active tab.
+        const stackKids = master.layoutReverseZ ? template.anatomy.filter(s => !s.parent) : [];
         if (stackKids.some(s => s.id === key)) decls.push('  position: relative;\n', `  z-index: ${stackKids.length - stackKids.findIndex(s => s.id === key)};\n`);
         // A template that clips its content (a Card's cover follows the rounded top) clips the root's children to its corners, as the canvas does.
         if (key === 'root' && template.clipsContent) decls.push('  overflow: hidden;\n');
