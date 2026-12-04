@@ -29,6 +29,16 @@ async function waitUp(url, ms = 90_000) {
     throw new Error(`${url} did not start within ${ms} ms`);
 }
 
+/** Waits until the studio's own /api reaches the API (its proxy answers 200 or 401): the app's boot asks /api/auth/me first. */
+async function waitProxied(ms = 30_000) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+        try { const r = await fetch(STUDIO_URL + '/api/auth/me'); if (r.status === 200 || r.status === 401) return; } catch { /* not up yet */ }
+        await new Promise(r => setTimeout(r, 500));
+    }
+    throw new Error(`${STUDIO_URL}/api/auth/me did not answer through the studio proxy within ${ms} ms`);
+}
+
 /**
  * How the studio is served: `preview` (the production build, `vite preview`, the default of the suite) or `dev` (the Vite dev server, the fallback). The suite
  * runner sets MIDAS_STUDIO; a file run on its own without it uses the dev server, as before.
@@ -75,6 +85,7 @@ export async function ensureDevServers() {
         else spawnServer(['run', 'dev', '--workspace', '@midas/studio', '--', '--port', STUDIO_PORT, '--strictPort']);
         await waitUp(STUDIO_URL);
     }
+    await waitProxied();
     if (started.length && !exitHook) {
         exitHook = true;
         process.on('exit', () => { for (const p of started) spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F'], { stdio: 'ignore' }); });
@@ -115,13 +126,48 @@ export async function launchBrowser() {
  */
 const SESSION_FILE = resolve(ARTIFACTS, 'session.json');
 const SEED_ADMIN_LOGIN = { email: 'admin@midas.local', password: 'admin12345' };
+/** What the page did, kept for a boot that shows neither the home screen nor the sign-in form: console errors, failed and error responses. */
+function watch(page) {
+    const seen = { console: [], failed: [] };
+    page.on('console', m => { if (m.type() === 'error') seen.console.push(m.text()); });
+    page.on('pageerror', e => seen.console.push(`pageerror: ${e.message}`));
+    page.on('requestfailed', r => seen.failed.push(`${r.method()} ${r.url()} ${r.failure()?.errorText}`));
+    page.on('response', r => { if (r.status() >= 400) seen.failed.push(`${r.status()} ${r.url()}`); });
+    return seen;
+}
+
+/**
+ * Waits for the boot to show the home screen or the sign-in form. The boot asks /api/auth/me once: a failed answer shows the "Midas is offline" gate
+ * with a Retry button, which is clicked (three times at most). A boot still showing neither after 30 s fails with what the page showed.
+ */
+async function untilBooted(page, seen) {
+    for (let retry = 0; ; retry++) {
+        try {
+            await page.waitForFunction(() => document.querySelector('#home-import') || document.querySelector('input[type="password"]') || [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Retry'), null, { timeout: 30_000 });
+        }
+        catch (e) {
+            const body = await page.evaluate(() => document.body?.innerText?.slice(0, 300)).catch(() => '?');
+            mkdirSync(ARTIFACTS, { recursive: true });
+            const shot = resolve(ARTIFACTS, 'boot-timeout.png');
+            await page.screenshot({ path: shot }).catch(() => {});
+            throw new Error(`the studio did not show home or sign-in: ${e.message}\n  url ${page.url()}\n  page ${JSON.stringify(body)}\n  console errors ${JSON.stringify(seen.console.slice(0, 5))}\n  failed requests ${JSON.stringify(seen.failed.slice(0, 5))}\n  screenshot ${shot}`);
+        }
+        const offline = await page.evaluate(() => [...document.querySelectorAll('button')].some(b => b.textContent.trim() === 'Retry'));
+        if (!offline) return;
+        if (retry === 3) throw new Error(`the studio stayed offline after ${retry} retries (page ${page.url()}; failed requests ${JSON.stringify(seen.failed.slice(0, 5))})`);
+        await page.getByRole('button', { name: 'Retry' }).click();
+        await settle(page, 2);
+    }
+}
+
 async function signedInPage(browser, { dpr, viewport }) {
     const readState = () => (existsSync(SESSION_FILE) ? JSON.parse(readFileSync(SESSION_FILE, 'utf8')) : undefined);
     for (const state of [readState(), undefined]) {
         const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, storageState: state });
         const page = await context.newPage();
+        const seen = watch(page);
         await page.goto(STUDIO_URL + '/');
-        await page.waitForFunction(() => document.querySelector('#home-import') || document.querySelector('input[type="password"]'));
+        await untilBooted(page, seen);
         if (await page.locator('#home-import').count()) return page;
         await page.getByLabel('Email').fill(SEED_ADMIN_LOGIN.email);
         await page.getByLabel('Password').fill(SEED_ADMIN_LOGIN.password);
@@ -148,7 +194,13 @@ export async function openImportedFile(browser, filePath, { dpr = 2 } = {}) {
     const probeId = data.pages.find(p => p.id === data.pageId).nodes.find(n => n.parentId == null).id;
     // The import replaces the document asynchronously: wait until it has landed (the busy overlay is gone and the file's name is open),
     // so a click or a selection made next is not wiped by the load.
-    await page.waitForFunction(([id, name]) => window.midas?.ready && !!window.midas.doc.get(id) && window.midas.doc.data.name === name && !document.getElementById('busy-overlay'), [probeId, data.name]);
+    await page.waitForFunction(([id, name]) => window.midas?.ready && !!window.midas.doc.get(id) && window.midas.doc.data.name === name && !document.getElementById('busy-overlay'), [probeId, data.name]).catch(async e => {
+        const state = await page.evaluate(([id, name]) => ({ url: location.href, ready: window.midas?.ready ?? null, docName: window.midas?.doc?.data?.name ?? null, probe: !!window.midas?.doc?.get(id), busy: !!document.getElementById('busy-overlay'), text: document.body.innerText.slice(0, 300) }), [probeId, data.name]).catch(() => ({}));
+        mkdirSync(ARTIFACTS, { recursive: true });
+        const shot = resolve(ARTIFACTS, 'import-timeout.png');
+        await page.screenshot({ path: shot }).catch(() => {});
+        throw new Error(`the import did not land (want ${data.name}): ${e.message}\n  state ${JSON.stringify(state)}\n  errors ${JSON.stringify(errors.slice(0, 5))}\n  screenshot ${shot}`);
+    });
     await documentQuiet(page);
     await settleFonts(page);
     return { page, errors };

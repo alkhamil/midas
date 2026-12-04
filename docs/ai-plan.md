@@ -141,6 +141,6 @@ Open:
 - Routing is in memory: one server process only. The first open tab takes every batch; there is no sharing across tabs.
 - An unsaved batch is lost on reload. Its edits were never saved, so reloading drops them; the operation stays `saved: false`. The same holds when "Reload the latest version" is picked in the conflict dialog. A batch kept as a copy stays `saved: false` on the original.
 - A save that lands between a batch's own ack and its saved call is retried once. A second such change in the same moment is not retried.
-- Browser harness flake: in `agent-ops.browser.test.mjs`, the first test's sign-in wait (`signedInPage`, the Studio's home screen after `goto`) timed out in 2 of 20 runs, before the test body. The width fix is in (`c13b51c`); 10 of 10 in a row was not reached, and the harness was not changed.
+- Browser harness flake (open): `agent-ops.browser.test.mjs` still fails in about 1 run of 7 to 9. The boot guard (`untilBooted`: Retry on the "Midas is offline" gate, `waitProxied` before a run) and the timeout diagnostics are in `harness.mjs`; no run has hit the boot gate yet. Remaining failures: the import never clears `#busy-overlay` (`openImportedFile`, its timeout now dumps state), and the Size batch stays `pending` in the first test's `waitFor` (line ~174). Not fixed: 17 of 20 in the last loop.
 - Pictures are rendered in the open tab only; a batch whose tab is closed before the ack gets no pictures.
 - Not built, by decision: an in-app chat panel and eval prompts.
