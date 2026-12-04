@@ -66,6 +66,9 @@ export function subscribeFileOps(fileId, onBatch) {
 
 /** Reports what this tab did with a batch: { status: 'applied', version } or { status: 'rejected', reason }. */
 export const ackFileOp = (opId, body) => api('POST', `/api/file-ops/${enc(opId)}/ack`, body);
+
+/** Marks a batch that was acked unsaved as saved, at the version a later save made. */
+export const markFileOpSaved = (opId, version) => api('POST', `/api/file-ops/${enc(opId)}/saved`, { version });
 const fileUrl = id => `/api/files/${enc(id)}`;
 const assetUrl = (fileId, assetId) => `${fileUrl(fileId)}/assets/${enc(assetId)}`;
 const isServerAsset = (fileId, url) => typeof url === 'string' && url.startsWith(`${fileUrl(fileId)}/assets/`);

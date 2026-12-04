@@ -416,3 +416,42 @@ test('agent edits: a bound size and a box row are refused; a resized text keeps 
 
 // The fields of a node the gap test compares.
 const pick = n => ({ w: n.w, h: n.h, autoW: n.autoW });
+
+test('agent save retry: a batch applied while its save failed is marked saved by the next save', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'agent-retry.midas' }));
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await page.evaluate(async () => (await (await fetch('/api/tokens', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Agent retry browser test', scope: 'write' }) })).json()).token);
+    // The first save of the file (its metadata) fails once; the tab retries it on its own.
+    let failed = 0;
+    await page.route(url => new URL(url).pathname === `/api/files/${fileId}`, route => {
+        if (route.request().method() === 'PUT' && failed === 0) {
+            failed++;
+            return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"internal","message":"down"}' });
+        }
+        return route.continue();
+    });
+    const queued = await tool(token, 'apply_changes', { file_id: fileId, label: 'Add a frame while the save fails', ops: [{ op: 'addLayer', id: 'retry-frame', kind: 'frame', name: 'Retry frame', x: 0, y: 0, w: 100, h: 100 }] });
+    const opId = JSON.parse(queued.text).operation.id;
+    const status = async () => JSON.parse((await tool(token, 'get_operation', { operation_id: opId })).text).operation;
+    let op = await status();
+    for (let i = 0; i < 60 && op.status !== 'applied'; i++) {
+        await new Promise(r => setTimeout(r, 250));
+        op = await status();
+    }
+    assert.equal(op.status, 'applied', op.reason ?? '');
+    assert.equal(op.saved, false, 'the batch is applied, but its save failed');
+    assert.equal(failed, 1, 'the first save failed once');
+    // The retry (5 seconds later) saves the file; the batch is then marked saved at the version it was saved as.
+    for (let i = 0; i < 80 && op.saved !== true; i++) {
+        await new Promise(r => setTimeout(r, 500));
+        op = await status();
+    }
+    assert.equal(op.saved, true, 'the next save marks the batch saved');
+    const serverVersion = await page.evaluate(async id => (await (await fetch(`/api/files/${id}`)).json()).file.version, fileId);
+    assert.equal(op.version, serverVersion, 'the saved version is the version the server has');
+    assert.deepEqual(errors.filter(e => !/500/.test(e)), [], 'no page errors beyond the one failed save');
+});

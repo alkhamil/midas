@@ -82,9 +82,8 @@ Committed after ab961d2 (a commit cannot name its own hash; `git log` has it). S
 
 Open:
 
-- A batch applied in the tab whose save failed is acked `applied` with `saved: false`; the tab retries the save on its own, and no later ack is sent.
 - Routing is in memory: one server process only.
-- No chat panel, no eval prompts, no delete or move ops.
+- No chat panel, no eval prompts.
 
 ## Slice 3: move, resize and delete ops (built)
 
@@ -103,3 +102,19 @@ Tests: server unit tests for the schema (bad values, missing ids). Browser test 
 Decided: an instance the agent placed can be deleted, and an unbound axis of an instance can be resized (the user, 2026-12-04). A child of a plain frame can be moved, as on the canvas (the one open question, decided the same way). Built: the three ops, the refusals above, and the guide entries.
 
 Committed after 7525444 (slice 2). Tests: `ops.test.ts` (the schema takes the ops and refuses bad values); `agent-ops.browser.test.mjs`: a move, resize and delete test (one undo, a refused resize on a managed label), and a gap test: a bound Tag height is refused, a List row delete is refused, and a resized auto-width text keeps its width after a layout pass and a reload. The gap test found that agent-made text was not auto-width; `addLayer` text now is, as the Text tool makes it.
+
+## Save retry: a batch saved later (built, 2026-12-04)
+
+Current: the tab applies a batch, saves, and acks `applied` with `saved` set from the tab's dirty flag. If the save fails (server down, a 5xx), the tab retries on its own (`retryTimer`, 5 s), and the operation keeps `saved: false` with nothing ever changing it. An agent that reads `get_operation` later still sees `saved: false`. A conflict opens the conflict dialog, outside this spec.
+
+Desired: when a later save of the file succeeds, the tab tells the server each batch it had acked unsaved, with the saved version, and `get_operation` then shows `saved: true` and that version.
+
+`saved: false` triggers nothing by itself: the agent reads it in `get_operation` and waits (or reads again). It is not a failure.
+
+Server: `POST /api/file-ops/:opId/saved` with `{ version }`, editor or admin with file access. It sets `saved` true and the version on an applied batch whose `saved` is not true; otherwise 409. A pending or rejected batch is refused.
+
+Studio: after a successful save, each unsaved batch of that file gets the call. The list lives in memory and is per file: a file switch keeps the other file's entries.
+
+Limits: a batch dropped by "Reload the latest version" in the conflict dialog stays `saved: false` for good, because its edits are gone. A batch kept in a copy stays `saved: false` on the original file. The list is in tab memory: a reload before a retry succeeds loses the batch's edits (as any unsaved edit), and the batch stays `saved: false`. A retry that lands in the same moment as the batch's own ack is not marked (the server answers 409 for it); the next save does not retry it.
+
+Tests: server (the route: applied and unsaved accepted, a second call 409, pending 409, a foreign file 404). Browser: the first meta save of the file fails (Playwright route, 500); a batch is applied; `get_operation` shows `saved: false`; after the retry it shows `saved: true` with a newer version.

@@ -38,7 +38,7 @@ Di pengembangan lokal alamatnya `http://127.0.0.1:4000/mcp` (atau lewat Studio d
 | `list_components` | Component set (dengan properti variant) dan komponen tunggal |
 | `get_variables` | Koleksi variabel, mode, dan nilainya per mode |
 | `apply_changes` | **Tulis** (token write): antre satu batch perubahan (`label`, `ops`) untuk tab Studio yang membuka file. Batch diterapkan sebagai satu langkah undo, atau ditolak utuh bila ada pemeriksaan yang gagal. Kedaluwarsa setelah 10 menit bila tidak diterapkan |
-| `get_operation` | Status satu batch: `pending`, `applied`, `rejected` (dengan alasan), atau `expired`. Bila `applied`: `created` (indeks op → id layer yang dibuat), `saved` (false bila belum tersimpan), dan gambar PNG frame yang disentuh batch |
+| `get_operation` | Status satu batch: `pending`, `applied`, `rejected` (dengan alasan), atau `expired`. Bila `applied`: `created` (indeks op → id layer yang dibuat), `saved` (false bila belum tersimpan; menjadi true saat simpan berikutnya berhasil), dan gambar PNG frame yang disentuh batch |
 | `get_design_guide` | Panduan membuat desain: aturan, cara mencari id template/prop/slot, dan semua op dengan contoh. Baca sebelum `apply_changes` pertama (isi di `docs/ai-design-guide.md`) |
 
 Op yang dikenal: `addLayer` (`id`, `kind` frame|text, `parent_id`, posisi, ukuran, teks), `setProp` (`layer_id`, `prop`, `value`), `insertInstance` (`id`, `component_id`, `parent_id`), `fillSlot` (`layer_id`, `slot`: Plus), `bindVariable` (`layer_id`, `prop`, `variable_id`). Id `insertInstance` dibuat Studio; cari lewat `find_layers` untuk memakainya di batch berikutnya.

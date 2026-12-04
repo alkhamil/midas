@@ -267,3 +267,21 @@ test('apply_changes takes moveLayer, resizeLayer and deleteLayer; bad values are
         assert.match(r.text, /Invalid batch/);
     }
 });
+
+test('saved: an applied, unsaved batch is marked saved at the version the file is at; a wrong version or a pending or foreign batch is refused', async () => {
+    const id = (await api(editorCookie)('POST', `/api/files/${FILE}/ops`, batch('Saved later'))).body.operation.id;
+    const current = (await api(editorCookie)('GET', `/api/files/${FILE}`)).body.file.version;
+    assert.equal((await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current })).status, 409, 'a pending batch is not saved yet');
+    assert.equal((await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: current - 1, saved: false })).status, 200);
+    const wrong = await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current + 7 });
+    assert.equal(wrong.status, 409, 'a version the file is not at is refused');
+    assert.equal(wrong.body.error, 'version_mismatch');
+    assert.equal(wrong.body.version, current);
+    const later = await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current });
+    assert.equal(later.status, 200);
+    assert.equal(later.body.operation.saved, true);
+    assert.equal(later.body.operation.version, current, 'the server writes its own version');
+    assert.equal((await api(editorCookie)('POST', `/api/file-ops/${id}/saved`, { version: current })).status, 409, 'a second call changes nothing');
+    const foreign = (await api(adminCookie)('POST', `/api/files/${OTHER}/ops`, batch('Not yours'))).body.operation.id;
+    assert.equal((await api(await login(app, scopedEmail))('POST', `/api/file-ops/${foreign}/saved`, { version: 1 })).status, 404);
+});

@@ -1,9 +1,9 @@
 // Queued changes for a design file (see lib/file-ops.ts): the browser side of the agent write path.
-import { and, eq } from 'drizzle-orm';
+import { and, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { db } from '../db/index.js';
-import { fileOps } from '../db/schema.js';
+import { designFiles, fileOps } from '../db/schema.js';
 import { requireUser } from '../lib/auth.js';
 import { batchSchema, createOperation, dispatch, expireOps, keepScreenshot, opView, released, subscribe, unsubscribe, type OpRow } from '../lib/file-ops.js';
 import { findFile } from './files.js';
@@ -80,6 +80,31 @@ export async function opsRoutes(app: FastifyInstance) {
         const screenshotKey = body.data.screenshot ? await keepScreenshot(op.id, body.data.screenshot) : null;
         const row = screenshotKey ? (await db.update(fileOps).set({ screenshotKey }).where(eq(fileOps.id, op.id)).returning())[0] : settled;
         released(op.id);
+        return { operation: opView(row) };
+    });
+
+    // The Studio saved a batch it had acked before the save went through: the batch is saved now, at this version.
+    app.post<{ Params: { opId: string } }>('/api/file-ops/:opId/saved', async (req, reply) => {
+        const body = z.object({ version: z.number().int() }).safeParse(req.body);
+        if (!body.success)
+            return reply.code(400).send({ error: 'invalid', message: body.error.issues[0].message });
+        const [op] = await db.select().from(fileOps).where(eq(fileOps.id, req.params.opId)).limit(1);
+        const file = op && (await findFile(req, op.fileId));
+        if (!op || !file)
+            return reply.code(404).send({ error: 'not_found', message: 'Operation not found' });
+        // The version is the file's own, never the client's: the client only says which one it believes is saved.
+        if (body.data.version !== file.version)
+            return reply.code(409).send({ error: 'version_mismatch', message: `The file is at version ${file.version}`, version: file.version });
+        // The file's version is read in the same statement that checks it, so a save between the two cannot slip in.
+        const [row] = await db.update(fileOps)
+            .set({ saved: true, version: sql`(select ${designFiles.version} from ${designFiles} where ${designFiles.id} = ${fileOps.fileId})` })
+            .where(and(
+                eq(fileOps.id, op.id), eq(fileOps.status, 'applied'), or(isNull(fileOps.saved), eq(fileOps.saved, false)),
+                exists(db.select({ one: sql`1` }).from(designFiles).where(and(eq(designFiles.id, fileOps.fileId), eq(designFiles.version, body.data.version)))),
+            ))
+            .returning();
+        if (!row)
+            return reply.code(409).send({ error: 'not_unsaved', message: 'Only an applied batch that is not saved yet can be marked saved' });
         return { operation: opView(row) };
     });
 }

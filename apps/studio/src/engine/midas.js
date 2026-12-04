@@ -15,7 +15,7 @@ import { desktopMenuGroups, openAppMenu } from '../desktop/appMenu.js';
 let documentNameOf = () => undefined;
 const desktop = startDesktop(window, { onError: e => toast(`Desktop file error: ${e?.message || e}`), commands: { 'save-as': () => saveFile(true), play: () => startPlay(), 'rename-file': () => renameFile() }, documentName: () => documentNameOf() });
 import { choiceDialog, confirmDialog } from '../confirm.js';
-import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libraryApi, folderApi, userApi, tokenApi, assetsAsDataUrls, subscribeFileOps, ackFileOp, fileVersionOf } from '../storage.js';
+import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libraryApi, folderApi, userApi, tokenApi, assetsAsDataUrls, subscribeFileOps, ackFileOp, markFileOpSaved, fileVersionOf } from '../storage.js';
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
@@ -9347,6 +9347,7 @@ async function save() {
         await libSaveIndex();
         await kvPut('last', lib.fileId);
         state.dirty = false;
+        flushUnsavedAgentOps();
         desktop?.setDocument(doc.data.name, false);
         if (indicator) indicator.innerHTML = '<i></i> Saved';
     }
@@ -9789,6 +9790,8 @@ function addSlotInstance(owner, def) {
 // an op that fails, or a backstop rollback, rejects the whole batch and leaves no history entry. A batch waits while this tab is busy.
 class AgentRejected extends Error { }
 const agentQueue = [], agentSeen = new Set();
+// Batches acked while their save had failed: each is marked saved by the next save of its file that goes through.
+let unsavedAgentOps = [];
 let agentFileId = null, agentClose = null, agentBusy = false, agentRetry = 0;
 
 function connectAgentOps(fileId) {
@@ -9841,10 +9844,19 @@ async function runAgentBatch(batch) {
         return ack({ status: 'rejected', reason });
     }
     await save();
+    const saved = !state.dirty;
+    if (!saved) unsavedAgentOps.push({ fileId, opId: batch.id });
     // The frame the batch touched, drawn for the agent: its created layers first, then the layers its ops name.
     const touched = [...Object.values(created), ...batch.ops.flatMap(op => [op.layer_id, op.parent_id]).filter(Boolean)];
     const screenshot = await touchedFrameShot(touched);
-    return ack({ status: 'applied', version: fileVersionOf(fileId), saved: !state.dirty, created, ...(screenshot ? { screenshot } : {}) });
+    return ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshot ? { screenshot } : {}) });
+}
+/** A save of the open file went through: the batches of that file acked unsaved are saved now, at its version. */
+function flushUnsavedAgentOps() {
+    const version = fileVersionOf(lib.fileId);
+    const due = unsavedAgentOps.filter(u => u.fileId === lib.fileId);
+    unsavedAgentOps = unsavedAgentOps.filter(u => u.fileId !== lib.fileId);
+    for (const u of due) markFileOpSaved(u.opId, version).catch(e => toast(`Agent change could not be marked saved: ${e.message}`));
 }
 /** The top-level frame of the first layer in `ids` on the open page, drawn at most 1200px on its long side, as base64 PNG; null when there is none. */
 async function touchedFrameShot(ids) {
