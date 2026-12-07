@@ -64,3 +64,30 @@ test('save timeout: a batch whose save write hangs is acked unsaved, then saved 
     assert.equal(saved.saved, true, 'the save retry marks the batch saved');
     assert.equal(await page.evaluate(() => !!window.midas.doc.get('hang-save-frame')), true, 'the batch is on the canvas');
 });
+
+test('save timeout: a render that never returns gives its batch no picture, and the next batch applies', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page } = await openImportedFile(browser, isolatedStage({ name: 'picture-hang.midas' }));
+    const fileId = new URL(page.url()).pathname.split('/').pop();
+    const token = await writeToken(page);
+    // The first render of the picture frame never returns; any other render goes through.
+    await page.evaluate(() => {
+        const r = window.midas.renderer, real = r.exportCanvas.bind(r);
+        let held = false;
+        r.exportCanvas = (ids, scale) => { if (!held && ids.includes('hang-picture-frame')) { held = true; return new Promise(() => {}); } return real(ids, scale); };
+    });
+    const first = await tool(token, 'apply_changes', { file_id: fileId, label: 'Picture with a hung render', ops: [{ op: 'addLayer', id: 'hang-picture-frame', kind: 'frame', name: 'Hang picture frame', x: 0, y: 0, w: 120, h: 80 }] });
+    const firstOp = JSON.parse(first.text).operation.id;
+    const acked = await poll(page, token, firstOp, op => op.status !== 'pending');
+    assert.equal(acked.status, 'applied', acked.reason ?? 'the batch is acked despite the hung render');
+    assert.equal(acked.images, 0, 'no picture: the render was given up');
+    const second = await tool(token, 'apply_changes', { file_id: fileId, label: 'Next batch', ops: [{ op: 'addLayer', id: 'next-picture-frame', kind: 'frame', name: 'Next picture frame', x: 200, y: 0, w: 120, h: 80 }] });
+    const secondOp = JSON.parse(second.text).operation.id;
+    const next = await poll(page, token, secondOp, op => op.status !== 'pending');
+    assert.equal(next.status, 'applied', next.reason ?? 'the next batch applies');
+    assert.equal(next.images, 1, 'the next batch gets its picture');
+    assert.equal(await page.evaluate(() => !!window.midas.doc.get('next-picture-frame')), true, 'the next batch is on the canvas');
+});

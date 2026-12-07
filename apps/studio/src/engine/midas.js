@@ -19388,6 +19388,8 @@ function renderNodeAnyPage(ids, scale) {
             thumbJobs = thumbJobs.then(() => new Promise(r => setTimeout(r, 0))).then(runThumbQueue).catch(() => { });
     });
 }
+// A render that hangs is given up after this long, so the queue moves on: the picture is skipped, the next job still runs.
+const THUMB_TIMEOUT_MS = 10_000;
 async function runThumbQueue() {
     const byPage = new Map();
     for (const j of thumbQueue.splice(0)) {
@@ -19401,7 +19403,7 @@ async function runThumbQueue() {
     const run = async list => {
         for (const j of list) {
             try {
-                j.resolve(await renderer.exportCanvas(j.ids, j.scale));
+                j.resolve(await withTimeout(renderer.exportCanvas(j.ids, j.scale), THUMB_TIMEOUT_MS, 'The render timed out.'));
             }
             catch (e) {
                 j.reject(e);
