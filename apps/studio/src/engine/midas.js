@@ -9828,8 +9828,24 @@ function drainAgentQueue() {
     agentBusy = true;
     runAgentBatch(agentQueue.shift()).finally(() => { agentBusy = false; drainAgentQueue(); });
 }
+// Acks that never got through (ackFileOp gave up): sent again every ten seconds, until one goes through or the server refuses it.
+let unackedAgentOps = [], ackRetryTimer = 0;
+function sendUnackedAgentOps() {
+    clearTimeout(ackRetryTimer);
+    ackRetryTimer = 0;
+    for (const u of unackedAgentOps.splice(0))
+        ackFileOp(u.opId, u.body).catch(e => {
+            if (e.status && e.status < 500) return toast(`Agent change "${u.label}" was refused: ${e.message}`);
+            unackedAgentOps.push(u);
+            if (!ackRetryTimer) ackRetryTimer = setTimeout(sendUnackedAgentOps, 10000);
+        });
+}
 async function runAgentBatch(batch) {
-    const ack = body => ackFileOp(batch.id, body).catch(e => toast(`Agent change "${batch.label}" could not be reported: ${e.message}`));
+    const ack = body => ackFileOp(batch.id, body).catch(e => {
+        toast(`Agent change "${batch.label}" could not be reported: ${e.message}`);
+        unackedAgentOps.push({ opId: batch.id, body, label: batch.label });
+        if (!ackRetryTimer) ackRetryTimer = setTimeout(sendUnackedAgentOps, 10000);
+    });
     if (Date.parse(batch.expires_at) - 5000 < Date.now())
         return ack({ status: 'rejected', reason: 'It expired before this tab could apply it' });
     const fileId = lib.fileId;

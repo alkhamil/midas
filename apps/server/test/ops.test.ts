@@ -122,6 +122,9 @@ test('ack: the first ack settles a batch; a second is refused; a batch of anothe
     assert.equal(applied.body.operation.version, 12);
     const again = await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'rejected', reason: 'late' });
     assert.equal(again.status, 409);
+    const repeat = await api(editorCookie)('POST', `/api/file-ops/${id}/ack`, { status: 'applied', version: 12 });
+    assert.equal(repeat.status, 200, 'the same ack again answers with the stored result');
+    assert.equal(repeat.body.operation.version, 12);
     const foreign = (await api(adminCookie)('POST', `/api/files/${OTHER}/ops`, batch('Not yours'))).body.operation.id;
     const stranger = await api(await login(app, scopedEmail))('POST', `/api/file-ops/${foreign}/ack`, { status: 'applied' });
     assert.equal(stranger.status, 404, 'an editor without access to the file cannot ack its batch');

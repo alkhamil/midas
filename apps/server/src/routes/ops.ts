@@ -75,8 +75,13 @@ export async function opsRoutes(app: FastifyInstance) {
             .set({ status: body.data.status, reason: body.data.reason ?? null, version: body.data.version ?? null, saved: body.data.saved ?? null, created: body.data.created ?? null })
             .where(and(eq(fileOps.id, op.id), eq(fileOps.status, 'pending')))
             .returning();
-        if (!settled)
-            return reply.code(409).send({ error: 'not_pending', message: `The operation is ${(await db.select({ s: fileOps.status }).from(fileOps).where(eq(fileOps.id, op.id)))[0].s}, not pending` });
+        if (!settled) {
+            // The Studio sent the same ack again (its first answer was lost): the stored operation answers, nothing is applied twice.
+            const [current] = await db.select().from(fileOps).where(eq(fileOps.id, op.id)).limit(1);
+            if (current.status === body.data.status)
+                return { operation: opView(current) };
+            return reply.code(409).send({ error: 'not_pending', message: `The operation is ${current.status}, not pending` });
+        }
         const screenshotKeys: string[] = [];
         for (const [i, shot] of (body.data.screenshots ?? []).entries()) {
             const key = await keepScreenshot(`${op.id}-${i}`, shot);

@@ -68,8 +68,19 @@ export function subscribeFileOps(fileId, onBatch) {
     return () => source.close();
 }
 
-/** Reports what this tab did with a batch: { status: 'applied', version } or { status: 'rejected', reason }. */
-export const ackFileOp = (opId, body) => api('POST', `/api/file-ops/${enc(opId)}/ack`, body);
+const ACK_TIMEOUT_MS = 10_000, ACK_RETRIES = 3;
+/** Reports what this tab did with a batch: { status: 'applied', version } or { status: 'rejected', reason }. A lost or failed ack is sent again (the server answers a repeat with the stored result): a timeout, a network error or a 5xx retries, with backoff. */
+export async function ackFileOp(opId, body) {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            return await api('POST', `/api/file-ops/${enc(opId)}/ack`, body, { timeout: ACK_TIMEOUT_MS });
+        }
+        catch (e) {
+            if ((e.status && e.status < 500) || attempt >= ACK_RETRIES) throw e;
+            await new Promise(r => setTimeout(r, 1000 * 2 ** attempt));
+        }
+    }
+}
 
 /** Marks a batch that was acked unsaved as saved, at the version a later save made. */
 export const markFileOpSaved = (opId, version) => api('POST', `/api/file-ops/${enc(opId)}/saved`, { version });
