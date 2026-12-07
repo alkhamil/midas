@@ -9828,24 +9828,23 @@ function drainAgentQueue() {
     agentBusy = true;
     runAgentBatch(agentQueue.shift()).finally(() => { agentBusy = false; drainAgentQueue(); });
 }
-// Acks that never got through (ackFileOp gave up): sent again every ten seconds, until one goes through or the server refuses it.
+// Acks that never got through (ackFileOp gave up) are sent again every ACK_RESEND_MS; a refusal (4xx) is shown and dropped.
+// shortcut: the unsent acks live in memory, so a reload or a closed tab drops them and the batch stays pending, upgrade with a stored queue.
+const ACK_RESEND_MS = 10_000;
 let unackedAgentOps = [], ackRetryTimer = 0;
+function keepUnackedAgentOp(pendingAck, e) {
+    if (e.status && e.status < 500) return toast(`Agent change "${pendingAck.label}" was refused: ${e.message}`);
+    unackedAgentOps.push(pendingAck);
+    if (!ackRetryTimer) ackRetryTimer = setTimeout(sendUnackedAgentOps, ACK_RESEND_MS);
+}
 function sendUnackedAgentOps() {
     clearTimeout(ackRetryTimer);
     ackRetryTimer = 0;
-    for (const u of unackedAgentOps.splice(0))
-        ackFileOp(u.opId, u.body).catch(e => {
-            if (e.status && e.status < 500) return toast(`Agent change "${u.label}" was refused: ${e.message}`);
-            unackedAgentOps.push(u);
-            if (!ackRetryTimer) ackRetryTimer = setTimeout(sendUnackedAgentOps, 10000);
-        });
+    for (const pendingAck of unackedAgentOps.splice(0))
+        ackFileOp(pendingAck.opId, pendingAck.body).then(r => pendingAck.onSent?.(r), e => keepUnackedAgentOp(pendingAck, e));
 }
 async function runAgentBatch(batch) {
-    const ack = body => ackFileOp(batch.id, body).catch(e => {
-        toast(`Agent change "${batch.label}" could not be reported: ${e.message}`);
-        unackedAgentOps.push({ opId: batch.id, body, label: batch.label });
-        if (!ackRetryTimer) ackRetryTimer = setTimeout(sendUnackedAgentOps, 10000);
-    });
+    const ack = (body, onSent) => ackFileOp(batch.id, body).then(r => onSent?.(r), e => keepUnackedAgentOp({ opId: batch.id, body, label: batch.label, onSent }, e));
     if (Date.parse(batch.expires_at) - 5000 < Date.now())
         return ack({ status: 'rejected', reason: 'It expired before this tab could apply it' });
     const fileId = lib.fileId;
@@ -9880,9 +9879,8 @@ async function runAgentBatch(batch) {
         const shot = await frameShot(root);
         if (shot) screenshots.push(shot);
     }
-    const reply = ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshots.length ? { screenshots } : {}) });
-    release(reply);
-    return reply;
+    // `acked` settles only once the server has the ack: a batch whose ack is still queued is not marked saved before it is applied there.
+    return ack({ status: 'applied', version: fileVersionOf(fileId), saved, created, ...(screenshots.length ? { screenshots } : {}) }, release);
 }
 /** A save of the open file went through: the batches of that file acked unsaved are saved now, at its version. */
 function flushUnsavedAgentOps() {
