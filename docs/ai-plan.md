@@ -144,3 +144,21 @@ Open:
 - Browser harness flake (open, 2026-12-07): `agent-ops.browser.test.mjs` failed in 3 of 60 runs before the ack change. Bounded and tested: the save requests (kv write, index PATCH, metadata PUT abort after 15 s, `SAVE_TIMEOUT_MS`; `agent-save-timeout.browser.test.mjs`), the thumbnail render (gives up after 10 s, `THUMB_TIMEOUT_MS`), and the batch ack (10 s timeout, three retries with backoff in `ackFileOp`; an ack that still fails is sent again every 10 s; the server answers an exact repeat with the stored result; `agent-ack-retry.browser.test.mjs`). A traced run of 40 with all three bounds in place was clean: 40 of 40, no late ack and no failed render, which is not proof at a 5 percent rate (about a 13 percent chance of 40 clean by luck). Still open, cause not proven: a batch once stayed `pending` (two runs in the first test), and a batch once landed with no picture (1 run in the loops; again in a full agent-ops run after the ack review fixes, `images` 0). Known flake: the picture is missing (`frameShot` returns null: a render that times out, or a frame not yet laid out; not separated by trace). Not fixed: no proof of the cause. Also open: a batch whose ack is still queued in memory when its tab reloads may be applied again by the reloaded tab (the server gives unheld pending batches to the next stream). Not reproduced: undo history at 0 after a batch landed (1 run, earlier).
 - Pictures are rendered in the open tab only; a batch whose tab is closed before the ack gets no pictures.
 - Not built, by decision: an in-app chat panel and eval prompts.
+
+## Status (2026-12-07): ack and save bounds committed; next is Fase 1
+
+Commits: `4373995` (save requests bounded at 15 s, tests: a hung kv write does not stop the import, a hung save acks unsaved then saved), `e624033` (render bounded at 10 s, test: a hung render gives no picture and the next batch applies), `8e32f93` (ack sent with a 10 s timeout and three retries; an unsent ack is re-sent every 10 s from memory; the server answers an exact repeat with the stored result, a different result is still 409), `8b22568` (review fixes: a batch is marked saved only after its ack reached the server; a 4xx ack is shown once and dropped; one queue helper; `shortcut:` comment and an AGENTS.md line).
+
+Checks at `8b22568`: Studio unit tests 362 of 370 (8 failures, the baseline); server suite 54 of 54; server typecheck clean; ack, save-timeout and picture-timeout browser tests pass.
+
+Loops: 40 sequential runs of the first agent-ops test with traces (after the save and render bounds, before the review fixes) passed 40 of 40, with no pending batch, no late ack and no failed render. Before the bounds, 3 of 60 runs failed (2 stuck pending, 1 with no picture). 40 clean runs at a 5 percent rate happen by chance about 13 percent of the time, so this is not proof.
+
+Open (cause not proven):
+
+- A batch stayed `pending` in 2 earlier runs. Its ack path is now bounded and retried, but no run has shown whether that was the cause.
+- A batch landed with no picture: `frameShot` returns null when the render times out or the frame is not laid out yet. Seen in one loop run and once in a full agent-ops run after the review fixes. Not separated by trace; no fix made.
+- Reload redelivery: an ack still queued in memory when its tab reloads leaves the batch pending on the server, and the server gives unheld pending batches to the next stream. The reloaded tab may apply the batch again. Not verified in a browser.
+- Undo history at 0 after a batch landed (1 run, earlier): not reproduced; the only code that clears the history is `loadIntoEditor`.
+- Two `ui-craft-detect` hook findings on `storage.js` and `midas.js` (aria, z-index, placeholders) are on code this work did not touch; treated as false positives.
+
+Next: Fase 1 of `docs/roadmap.md` (component schema, templates and behavior), gap list in `docs/fase-1-gaps.md`. Read `docs/behavior-spec.md` Status before starting.
