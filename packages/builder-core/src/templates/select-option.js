@@ -49,8 +49,10 @@ export const SELECT_OPTION = {
     },
     previewStates: {
         hover: { bg: 'bg-hover' },
+        // Keyboard focus (:focus-visible) shows the option as hovered: the arrows move the focus through the list.
+        focus: { bg: 'bg-hover' },
     },
-    statePseudo: { active: '[data-active]', disabled: ':disabled', hover: ':hover' },
+    statePseudo: { active: '[data-active]', disabled: ':disabled', hover: ':hover', focus: ':focus-visible' },
     // Exclusive within its box: a click selects this option and clears the others (the Select's list).
     toggle: { prop: 'active', once: true, exclusive: true, aria: 'selected' },
     parts: [],

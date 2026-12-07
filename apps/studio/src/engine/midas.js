@@ -10469,7 +10469,8 @@ function canvasPreviewOf() {
     if (canvasPreviewCache.key === key && canvasPreviewCache.vars === vars) return canvasPreviewCache.value;
     const binding = componentById(n.sourceId)?.behavior;
     const template = binding && 'templateId' in binding ? BEHAVIOR_TEMPLATES.get(binding.templateId) : null;
-    const colors = template && canvasColorsOf(template, binding, instanceModesOf(n, binding), vars, resolveProps(template, n.behavior?.props ?? {}), previewStateOf(template, behaviorPreview));
+    const props = template && resolveProps(template, n.behavior?.props ?? {});
+    const colors = template && canvasColorsOf(template, binding, instanceModesOf(n, binding), vars, props, previewStateOf(template, behaviorPreview, props));
     const value = colors ? { id: n.id, colors } : null;
     canvasPreviewCache = { key, vars, value };
     return value;
@@ -10496,7 +10497,7 @@ function behaviorTabHtml(n) {
     }
     const props = template ? resolveProps(template, n.behavior?.props ?? {}) : null;
     // A state left selected on another template (Hover on a Button) is Default here: the template may not declare it.
-    const previewState = template ? previewStateOf(template, behaviorPreview) : 'default';
+    const previewState = template ? previewStateOf(template, behaviorPreview, props) : 'default';
     const shown = template ? previewOf(template, binding, modes, varStore(), props, previewState) : null;
     const preview = shown && { state: shown.state, vars: shown.vars, unresolved: shown.unresolved, stateTokens: Object.values(activeStateOf(template, props, previewState).overrides), templateId: template.id, available: Object.keys(template.previewStates) };
     return behaviorPanelHtml({ kind: 'instance', panel, esc, findings: findings && findings.filter(f => f.nodeId === n.id), preview, expanded: diagnosticsExpanded.has(n.id) });

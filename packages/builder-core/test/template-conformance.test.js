@@ -24,6 +24,7 @@ const MODELS = {
     'antd-badge': generated('antd-badge'),
     'antd-tag': generated('antd-tag'),
     'antd-alert': generated('antd-alert'),
+    'antd-toast': generated('antd-toast'),
     'antd-card': generated('antd-card'),
     'antd-dialog': generated('antd-dialog'),
     'antd-divider': generated('antd-divider'),

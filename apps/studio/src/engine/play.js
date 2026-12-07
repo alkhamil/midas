@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -581,6 +581,8 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
     function onKey(e) {
         // The editor's own shortcuts (Delete, arrows, ...) must not act on the document while Play is open.
         e.stopPropagation();
+        // A shown popup takes its keys first: Escape closes it, the arrows and Enter move and pick (see popup.js).
+        if (popupKey(overlay, e.key, e.target)) { e.preventDefault(); return; }
         if (e.key === 'Shift') overlay.classList.add('hotspots-held');
         if (e.key === 'Escape') {
             // An open dialog that takes Escape closes first; Play closes only when nothing was dismissed.
@@ -623,7 +625,9 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         if (toggle && !e.target.closest?.('[data-press]')) flipToggle(toggle);
         // A selectable item of a mirrored box (a Select option) writes its label into the owner's text (see mirror.js).
         if (toggle && !e.target.closest?.('[data-press]')) applyMirror(toggle);
+        if (toggle && !e.target.closest?.('[data-press]')) closeOnPick(toggle);
         // A pressable glyph (a password's eye, a number input's arrows) acts on its control (see applyPress).
+        closeOutsidePopups(overlay, e.target);
         applyPress(e.target);
         // A number of a windowed page list sets the page and re-labels the list (see window.js).
         applyWindowPick(e.target);

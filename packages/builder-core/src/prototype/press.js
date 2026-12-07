@@ -1,3 +1,5 @@
+import { focusOnOpen, placePopup } from './popup.js';
+
 // The press actions of a template (its `press` list): a click on a glyph of the template either turns a state of the root on or off (a password shown) or steps the
 // control's number (a number input's arrows). Pure over element-like objects, so a DOM-less test drives it; Play calls applyPress on a click, and nothing here reads a
 // template: the glyph carries what it does in data attributes (see dom-tree.js).
@@ -84,6 +86,8 @@ export function applyPress(target) {
         const attr = glyph.getAttribute('data-press-attr');
         const on = !root.hasAttribute(attr);
         write(attr, on);
+        // A popup the state shows is placed once it is laid out (see popup.js).
+        if (on) for (const box of root.querySelectorAll('[data-popup]')) if (box.getAttribute('data-popup') === attr) { placePopup(root, box); focusOnOpen(box); }
         // A masked input shows its text while the state is on.
         for (const el of root.querySelectorAll('[data-mask-unless]')) el.type = root.hasAttribute(el.getAttribute('data-mask-unless')) ? 'text' : 'password';
         return true;

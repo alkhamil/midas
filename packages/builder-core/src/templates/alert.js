@@ -10,22 +10,22 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 // a marker state takes the larger padding, gap, icon and the title style, and the root aligns its row to the top. Banner is a marker too. Ant Design structure only.
 
 /** The Type modes, in the order the variable lists them. */
-const TYPES = ['success', 'info', 'warning', 'error'];
+export const TYPES = ['success', 'info', 'warning', 'error'];
 /** The Variant modes: the outlined box has a border, the filled one has none. */
 const VARIANTS = ['outlined', 'filled'];
 /** The Color preset each type reads: antd's error colours are the danger palette. */
 const TYPE_PRESET = { success: 'success', info: 'info', warning: 'warning', error: 'danger' };
 
 /** A `tokenRoles` entry for one use of a type's preset: each Type mode maps to the preset's role of that use. */
-const typeRoles = use => Object.fromEntries(TYPES.map(type => [type, presetRole(TYPE_PRESET[type], use)]));
+export const typeRoles = use => Object.fromEntries(TYPES.map(type => [type, presetRole(TYPE_PRESET[type], use)]));
 
 /** The type glyph follows its type: a role map on the def (`alertSuccess`, ...), the glyph of the file for each. */
-const TYPE_GLYPH = { prop: 'type', map: { success: 'alertSuccess', info: 'alertInfo', warning: 'alertWarning', error: 'alertError' } };
+export const TYPE_GLYPH = { prop: 'type', map: { success: 'alertSuccess', info: 'alertInfo', warning: 'alertWarning', error: 'alertError' } };
 
 /** The type icon takes the type's solid colour and the Size icon; Alert has no disabled state. */
-const TYPE_ICON_TOKENS = { colour: 'icon', disabledColour: 'icon', size: 'iconSize' };
+export const TYPE_ICON_TOKENS = { colour: 'icon', disabledColour: 'icon', size: 'iconSize' };
 /** The close is a quiet icon that darkens on hover (Play and the export only). */
-const CLOSE_TOKENS = { colour: 'fgSecondary', disabledColour: 'fgSecondary', size: 'closeSize', hoverColour: 'fg' };
+export const CLOSE_TOKENS = { colour: 'fgSecondary', disabledColour: 'fgSecondary', size: 'closeSize', hoverColour: 'fg' };
 
 /** @type {TemplateSchema} */
 export const ALERT = {

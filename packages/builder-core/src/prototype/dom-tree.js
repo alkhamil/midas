@@ -24,7 +24,7 @@ import { componentNameOf, generateComponent, loopAnimation, pulseAnimation, scal
 import { controlOf, iconDefOn, placementsOfDef, primarySlotOf, slotDefsOf, swapDefsOf } from '../behavior-engine/anatomy.js';
 import { flexOf, flowSizing, rootLayoutOf, instanceLayoutOf, labelLayoutOf, overlapMarginOf, rootClassWidth } from '../behavior-engine/layout.js';
 import { labelEntryOf } from '../behavior-engine/layers.js';
-import { attrOfProp, dismissKeyOf, elementTagOf, maskedOn, localAttrOf, maskUnlessOf, multilineOf, pressAttrsOf, ariaCheckedOf, canvasPartsOf, conditionHolds, fieldStyleOf, fieldWritersOf, placeholderPartOf, stateAttributesOf, stateOn, toggleOf } from '../behavior-engine/display.js';
+import { attrOfProp, dismissKeyOf, elementTagOf, maskedOn, localAttrOf, maskUnlessOf, multilineOf, pressAttrsOf, groupPressAttrsOf, popupAttrsOf, ariaCheckedOf, canvasPartsOf, conditionHolds, fieldStyleOf, fieldWritersOf, placeholderPartOf, stateAttributesOf, stateOn, toggleOf } from '../behavior-engine/display.js';
 import { arcActive, cornerRadii, hasRadii, strokeDashArray, strokeIsOn, strokeMiterLimit, strokeSideWidths, strokeSidesUniform, svgShapeEl, svgStrokeAttrs } from '../geometry/shapes.js';
 import { strokeAreaSourceOf, svgStrokeExtra } from '../geometry/stroke-area.js';
 import { cssBackgroundOf, displayFills, getFills, hasVideoFill, imageFillCss, imageFillStyleOf, imageSvgLayer, isGradientFill, patternLonghands, topColorOf, topOpacityOf, videoObjectFit, videoObjectPosition, videoPosterOf } from '../geometry/fills.js';
@@ -166,7 +166,9 @@ function renderNode(n, parent, scope, icon = false) {
     }
     const html = n.type !== 'frame' ? strokeOverlay(n, false) : undefined;
     if (html !== undefined) style.position = style.position ?? 'relative';
-    return { tag: 'div', nodeId: n.id, attrs: {}, style, ...(html !== undefined ? { html } : {}), children };
+    // An anatomy frame a toggleState press names (a Select's trigger) is pressable by its group key, as a managed glyph is by its slot.
+    const owner = n.behavior?.group !== undefined ? owningTemplateOf(n, scope) : null;
+    return { tag: 'div', nodeId: n.id, attrs: owner ? groupPressAttrsOf(owner, n.behavior.group) : {}, style, ...(html !== undefined ? { html } : {}), children };
 }
 
 /**
@@ -548,7 +550,10 @@ function renderTemplate(n, template, parent, scope) {
         const windowed = (template.slots ?? []).find(s => s.window !== undefined && s.box === slot.id);
         // A mirrored box (a Select's options): Play copies the label of the item clicked into the owner's mirror text (mirror.js).
         const mirrored = (template.slots ?? []).find(s => s.mirror !== undefined && s.box === slot.id);
-        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...pressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}), ...(mirrored ? mirrorAttrsOf(mirrored) : {}) }, style: pic, children: windowed ? indexed(inner) : inner };
+        // A popup box's options take focus by script (the arrows), not in the tab order: tabindex -1 (popup.js).
+        const popupAttrs = popupAttrsOf(template, slot.id);
+        if (Object.keys(popupAttrs).length) for (const child of inner) if (child.attrs?.['data-toggle'] !== undefined) child.attrs.tabindex = '-1';
+        const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...groupPressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}), ...(mirrored ? mirrorAttrsOf(mirrored) : {}), ...popupAttrs }, style: pic, children: windowed ? indexed(inner) : inner };
         // A container that turns (the Spin's dot holder) turns as a whole in Play: its own spin, so its dots keep their place.
         if (slot.spin) el.style.animation = spinAnimation(slot.spin);
         if (slot.loop && (slot.loop.when === undefined || conditionHolds(slot.loop.when, props))) el.style.animation = loopAnimation(template.id, slot.id, slot.loop);

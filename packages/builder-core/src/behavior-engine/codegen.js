@@ -6,12 +6,13 @@ import { getFills, gradientCss, imageAdjustFilter, imageFillLayout, imageRotatio
 import { variableProps } from './registry.js';
 import { emptySlotFloor, slotHolderLayout } from './content-slots.js';
 import { resolveProps } from './instance-props.js';
-import { NODE_FIELDS, NODE_PROPERTIES, LOADING_OPACITY, dismissKeyOf, elementTagOf, textDecorationOf, alignValuesOf, enumAttrOf, canvasPartsOf, fieldWritersOf, localAttrOf, maskUnlessOf, placeholderPartOf, stateAttributesOf, targetKindOf, toggleStatesOf } from './display.js';
+import { popupBoxOf, NODE_FIELDS, NODE_PROPERTIES, LOADING_OPACITY, dismissKeyOf, elementTagOf, textDecorationOf, alignValuesOf, enumAttrOf, canvasPartsOf, fieldWritersOf, localAttrOf, maskUnlessOf, placeholderPartOf, stateAttributesOf, targetKindOf, toggleStatesOf } from './display.js';
 import { pathCommands, svgPathD } from '../geometry/shapes.js';
 import { boxesOf, controlOf, iconDefsOf, placementsOfDef, slotDefsOf, swapDefsOf } from './anatomy.js';
 import { cssVarOf, splitColor, tokenValueOf } from './tokens.js';
 import { glyphFillRuleAttr, glyphPathD } from './glyphs.js';
 import { commitNumber, resizeHeight, resizeLimits, startResizeDrag } from '../prototype/press.js';
+import { nextOption } from '../prototype/popup.js';
 import { glyphTests } from './validate-schema.js';
 import { stateSwaps } from './state-bindings.js';
 
@@ -257,8 +258,56 @@ const typeOfProp = def => def.source === 'variable' ? 'string' : def.type === 'e
 function reactHooksOf(template) {
     const hooks = [];
     if ((template.press ?? []).some(p => p.dismiss || p.toggleState) || dismissKeyOf(template)) hooks.push('useState');
-    if (dismissKeyOf(template)) hooks.push('useEffect');
+    if (dismissKeyOf(template) || (template.popups ?? []).length) hooks.push('useEffect');
+    if ((template.popups ?? []).length) hooks.push('useRef');
     return hooks;
+}
+
+/**
+ * The popups of a template in the export: a ref on the root, and per popup a listener that closes it on a pointer-down outside the root, on Escape, and on a
+ * pick (a click in the box, when closeOnPick), and moves the focus through the box's children with the arrows and picks with Enter. The same rules as popup.js in
+ * Play, read from the schema. Listeners exist only while the popup's state is on.
+ */
+function popupLinesOf(template) {
+    const popups = template.popups ?? [];
+    if (!popups.length) return [];
+    const lines = ['  const rootRef = useRef(null);'];
+    for (const popup of popups) {
+        const state = popup.state;
+        const setter = `set${state[0].toUpperCase()}${state.slice(1)}`;
+        const box = popupBoxSelector(template, popup);
+        // The trigger that opens the box: focus returns to it when the box closes by a key or a pick.
+        const trigger = `.${template.id}-${(template.press ?? []).find(p => p.toggleState === state).slot}`;
+        lines.push(
+            '  useEffect(() => {',
+            `    if (!${state}) return;`,
+            '    const root = rootRef.current;',
+            `    const boxEl = () => root?.querySelector("${box}");`,
+            // Options take focus by script, not in the tab order; opening moves the focus to the selected (else the first enabled) option.
+            '    const options = [...(boxEl()?.children ?? [])];',
+            '    for (const c of options) c.setAttribute("tabindex", "-1");',
+            '    (options.find(c => c.getAttribute("aria-selected") === "true") ?? options.find(c => !c.hasAttribute("aria-disabled")))?.focus();',
+            `    const onDown = (e) => { if (!root?.contains(e.target)) ${setter}(false); };`,
+            '    const onKey = (e) => {',
+            `      if (e.key === "Escape") { ${setter}(false); root?.querySelector("${trigger}")?.focus(); return; }`,
+            '      const list = [...(boxEl()?.children ?? [])];',
+            '      const at = list.indexOf(document.activeElement);',
+            '      if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) { e.preventDefault(); const to = nextOption(at, e.key, list.map(c => !c.hasAttribute("aria-disabled"))); if (to >= 0) list[to].focus(); return; }',
+            `      if (e.key === "Enter" && at >= 0 && !list[at].hasAttribute("aria-disabled")) { e.preventDefault(); list[at].click(); }`,
+            '    };',
+            `    const onPick = (e) => { if (${popup.closeOnPick === true}) { ${setter}(false); root?.querySelector("${trigger}")?.focus(); } };`,
+            '    document.addEventListener("pointerdown", onDown);',
+            '    document.addEventListener("keydown", onKey);',
+            '    boxEl()?.addEventListener("click", onPick);',
+            '    return () => {',
+            '      document.removeEventListener("pointerdown", onDown);',
+            '      document.removeEventListener("keydown", onKey);',
+            '      boxEl()?.removeEventListener("click", onPick);',
+            '    };',
+            `  }, [${state}]);`,
+        );
+    }
+    return lines;
 }
 
 function propsTypeOf(template, name, elementType, attrType) {
@@ -379,7 +428,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
     const keyLines = dismissKeyOf(template) ? [`  useEffect(() => {`, `    const onKey = (e) => { if (e.key === '${dismissKeyOf(template).key}' && ${dismissKeyOf(template).prop} && !dismissed) { setDismissed(true); onClose?.(); } };`, `    document.addEventListener('keydown', onKey);`, `    return () => document.removeEventListener('keydown', onKey);`, `  }, [dismissed, ${dismissKeyOf(template).prop}, onClose]);`] : [];
     // A toggleState press keeps its interaction state local too: false until the click, flipped by it, with no prop and no callback.
     const toggleStates = toggleStatesOf(template);
-    const localLines = toggleStates.map(s => `  const [${s}, set${s[0].toUpperCase()}${s.slice(1)}] = useState(false);`);
+    const localLines = [...toggleStates.map(s => `  const [${s}, set${s[0].toUpperCase()}${s.slice(1)}] = useState(false);`), ...popupLinesOf(template)];
     const bases = tileBases;
     const tileSizeVar = (prop, scale) => { const b = bases.find(x => x.prop === prop); if (!b || b.iw == null) return `${Math.round((scale || 1) * 10000) / 100}%`; return `${Math.round(b.iw * (scale || 1))}px ${Math.round(b.ih * (scale || 1))}px`; };
     const controlLines = controlOf(template)?.multiline?.when ? [`  const Control = ${shownJsx(controlOf(template).multiline.when)} ? "textarea" : "input";`] : [];
@@ -535,7 +584,9 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         const body = boxSlot?.slot.between ? betweenJsx(boxSlot) : boxSlot ? [`{${boxSlot.prop} ?? (<>`, ...inner, '</>)}'] : inner;
         const indented = body.map(line => line.split('\n').map(l => '  ' + l).join('\n')).join('\n');
         const tagName = boxSlot?.slot.between ? 'ol' : 'div';
-        const div = `<${tagName} className="${template.id}-${slot.id}"${pressHandlerJsx(template, slot)}>\n${indented}\n</${tagName}>`;
+        // A container a toggleState press names is focusable, as its Play element is (groupPressAttrsOf).
+        const focusable = !boxSlot && (template.press ?? []).some(p => p.slot === slot.id && p.toggleState !== undefined) ? ' tabIndex={0} onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && e.target === e.currentTarget) { e.preventDefault(); e.currentTarget.click(); } }}' : '';
+        const div = `<${tagName} className="${template.id}-${slot.id}"${pressHandlerJsx(template, slot)}${focusable}>\n${indented}\n</${tagName}>`;
         out.push(slot.shownWhen ? `{(${shownJsx(slot.shownWhen)}) && ${div}}` : div);
     }
     for (const slot of template.anatomy.filter(s => !s.parent)) {
@@ -565,6 +616,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         ...stateAttributesOf(template).map(({ attr, prop }) => `${attr}={${prop} || undefined}`),
         // A local interaction state is the root's own: written from the local, absent while false, so the stylesheet can follow it.
         ...toggleStatesOf(template).map(state => `${localAttrOf(state)}={${state} || undefined}`),
+        ...((template.popups ?? []).length ? ['ref={rootRef}'] : []),
         // A toggle control says its state to assistive technology: true, false, or mixed while the state it clears holds.
         ...(template.toggle ? [`aria-${template.toggle.aria ?? 'checked'}={${template.toggle.clears ? `${template.toggle.clears} ? "mixed" : ` : ''}${template.toggle.prop} ? "true" : "false"}`] : []),
         ...fieldWritersOf(template).filter(w => w.field === 'layout').map(w => `data-${w.prop}={${w.prop}}`),
@@ -613,6 +665,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
             '});',
             ...(template.interaction?.wave ? ['', 'function waveDown(el: (HTMLElement & { disabled?: boolean }) | null) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
             ...(needsFilled ? ['', 'function filled(node: ReactNode): boolean {', `  return Array.isArray(node) ? node.some(filled) : node !== undefined && node !== null && typeof node !== 'boolean' && node !== '';`, '}'] : []),
+            ...(template.popups ?? []).length ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
             '',
             ...fillHelpers(true),
         ].join('\n');
@@ -1041,6 +1094,21 @@ function overflowRules(template) {
         `.${template.id}-menu-item { display: block; padding: 4px 8px; }`,
     ]);
 }
+/** The class of a popup's box: the box slot's anatomy frame (`optionsBox`), the element the export draws, not the slot id. */
+const popupBoxSelector = (template, popup) => `.${template.id}-${popupBoxOf(template, popup)}`;
+
+/** A popup box (a Select's option list): hidden while the root does not carry its state attribute, placed under the root (or above it, see popup.js). */
+function popupRules(template) {
+    return (template.popups ?? []).flatMap(popup => {
+        const attr = localAttrOf(popup.state);
+        const box = popupBoxSelector(template, popup);
+        return [
+            `.${template.id} { position: relative; }`,
+            `.${template.id}:not([${attr}]) ${box} { display: none; }`,
+            `${box} { position: absolute; z-index: 10; left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%;'} }`,
+        ];
+    });
+}
 function expandRules(template) {
     if (!(template.press ?? []).some(p => p.expand)) return [];
     const writer = fieldWritersOf(template).find(w => w.field === 'maxLines');
@@ -1384,7 +1452,8 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
         const base = previewOf(template, binding, combo, variables, defaults, 'default');
         for (const u of base.unresolved) problems.push({ ...u, ...combo });
         if (Object.keys(base.vars).length) blocks.push(`${selector} {\n${declarations(base.vars)}}\n`);
-        for (const state of [...Object.keys(template.persistentStates).filter(name => !template.persistentStates[name].as || template.persistentStates[name].inert === true), ...Object.keys(template.previewStates)]) {
+        // A studio preview (studioPreviews) is the canvas's view only: Play and the export never draw it.
+        for (const state of [...Object.keys(template.persistentStates).filter(name => !template.persistentStates[name].as || template.persistentStates[name].inert === true), ...Object.keys(template.previewStates).filter(s => !(template.studioPreviews ?? []).includes(s))]) {
             const pseudo = pseudoOf(template, state);
             const persistent = template.persistentStates[state];
             const changed = persistent
@@ -1435,7 +1504,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
         blocks.push(`@keyframes ${loopKeyframes(template.id, part.id)} {\n${part.loop.frames.map(f => `  ${f.at}% { ${Object.entries(f.props).map(([p, v]) => `${p}: ${String(v).replaceAll('$travel', travel)};`).join(' ')} }`).join('\n')}\n}\n`);
     }
     if (template.interaction?.wave) blocks.push(waveRules(template));
-    blocks.push(...overflowRules(template), ...expandRules(template), ...pressRules(template), ...glyphHoverRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
+    blocks.push(...overflowRules(template), ...expandRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
     if (template.interaction || template.motion) blocks.push(reducedMotion(template));
     return blocks.join('\n');
 }

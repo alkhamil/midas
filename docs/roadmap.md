@@ -56,6 +56,8 @@ Referensi struktur: `D:\antd-ref\components\<nama>` (read-only).
 | 5b | Progress (Tier 0) | ⛔ Diblokir: butuh lebar dalam persen dari parent (bar), belum ada di model sizing node. Perlu keputusan. |
 | A | Pagination, Breadcrumb, Table Toolbar | 🟡 Kode, template, unit test, conformance (2026-11-23). Browser parity lulus (`navigation-toolbar.browser.test.mjs`). Pagination menampilkan halaman sebagai teks (tanpa daftar tombol halaman). Breadcrumb tiga item tetap dengan separator statis "/". Table Toolbar: Filters menunggu Select. |
 | A | Radio Group | 🟡 Satu nilai dari Radio eksklusif di kotak opsi (2026-11-26, keputusan user). Klik di Play dan pilihan di canvas mengosongkan yang lain. Browser lulus (`radio-group.browser.test.mjs`). Plus sudah ada (batch `addable`, mulai dengan dua Radio). Belum: prop `options` dan `value` berbasis data, export state pilihan. |
+| 1b | Toast (`antd-toast`, P1) | 🟡 Kode, template, unit test (2026-12-07): Type, Size, judul, deskripsi, aksi (Button), tutup, tanpa border dengan shadow. Penempatan dan durasi auto-close belum (perilaku Play, belum ada di engine). Parity browser belum dijalankan. |
+| 1c | Select dropdown (2026-12-07) | 🟡 Popup generik (`popups`, `prototype/popup.js`): trigger membuka daftar di Play, ditutup klik luar, Escape, pilihan, dan tombol panah. Belum: MultiSelect, ekspor klik luar dan tombol, kontrol Open di panel Behavior. Navigasi keyboard di daftar (panah, Home, End, Enter, Escape). Parity browser belum lulus: tes macet karena stall rAF setelah edit (lihat AGENTS.md, 2026-12-07). |
 | 5+ | Select, Table, dll. | ❌ Belum ada template. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Daftar lengkap dan urutan ada di `docs/specs/web-components.md` (P1 dulu). |
 
 Per component, selesai kalau:

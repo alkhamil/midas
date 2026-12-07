@@ -56,6 +56,8 @@ test('Select: the trigger shows the selected option, on the canvas and after a c
     assert.equal(await playTrigger(), 'Pear', 'Play starts with the canvas trigger');
 
     // A click on the first option selects it; the trigger reads its label in Play.
+    // The list is hidden in Play until the trigger opens it.
+    await page.locator('.play-overlay [role="listbox"] [data-press="toggle"]').click();
     await page.locator('.play-overlay [role="listbox"] [role="option"]').first().dispatchEvent('click');
     await settle(page, 4);
     assert.equal(await playTrigger(), 'Option', 'a click on the first option writes its label into the trigger');

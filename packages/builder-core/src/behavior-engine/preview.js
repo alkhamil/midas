@@ -119,8 +119,11 @@ export function shadowLayersOf(css) {
  * an error here).
  * @param {import('../templates/schema.js').TemplateSchema} template
  * @param {string} state
+ * @param {Record<string, unknown>} [props] the resolved props: a disabled instance shows no studio preview (studioPreviews)
  * @returns {string}
  */
-export function previewStateOf(template, state) {
+export function previewStateOf(template, state, props = {}) {
+    const disabledProp = template.persistentStates?.[template.element.disabledState]?.prop;
+    if (template.studioPreviews?.includes(state) && disabledProp !== undefined && props[disabledProp] === true) return 'default';
     return state === 'default' || Object.hasOwn(template.previewStates, state) ? state : 'default';
 }

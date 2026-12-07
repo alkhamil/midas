@@ -250,6 +250,7 @@ export function validateTemplateSchema(schema, { templateIds, schemas } = {}) {
     out.push(...motionProblems(schema, allTokens));
     out.push(...toggleProblems(schema));
     out.push(...pressProblems(schema));
+    out.push(...popupProblems(schema));
     out.push(...revealProblems(schema));
     out.push(...nodeProblems(schema));
     out.push(...outlineProblems(schema));
@@ -778,6 +779,24 @@ function controlProblems(schema) {
  * @param {any} schema
  * @returns {string[]}
  */
+/**
+ * Problems in the popups: each names a box slot of the template, and the toggleState press that flips the local state which shows the box (a root attribute).
+ * @returns {string[]}
+ */
+function popupProblems(schema) {
+    if (schema.popups === undefined) return [];
+    if (!Array.isArray(schema.popups)) return ['popups must be a list'];
+    const out = [];
+    const states = (Array.isArray(schema.press) ? schema.press : []).filter(p => isPlainObject(p) && p.toggleState !== undefined).map(p => p.toggleState);
+    for (const popup of schema.popups) {
+        if (!isPlainObject(popup) || !(Array.isArray(schema.slots) ? schema.slots : []).some(s => isPlainObject(s) && s.id === popup.slot && s.box !== undefined)) { out.push(`popup "${popup?.slot}" is not a box slot`); continue; }
+        if (!states.includes(popup.state)) out.push(`popup on "${popup.slot}" needs a toggleState press for "${popup.state}"`);
+        if (popup.closeOnPick !== undefined && typeof popup.closeOnPick !== 'boolean') out.push(`popup on "${popup.slot}" closeOnPick must be true or false`);
+        if (popup.matchTrigger !== undefined && typeof popup.matchTrigger !== 'boolean') out.push(`popup on "${popup.slot}" matchTrigger must be true or false`);
+    }
+    return out;
+}
+
 function pressProblems(schema) {
     if (schema.press === undefined) return [];
     if (!Array.isArray(schema.press)) return ['press must be a list'];
@@ -993,8 +1012,11 @@ function nodeProblems(schema) {
     const aliases = new Set(Object.entries(isPlainObject(schema.persistentStates) ? schema.persistentStates : {}).filter(([, d]) => isPlainObject(d) && d.as !== undefined).map(([name]) => name));
     // A persistent state may be an attribute of the root (`[data-checked]`): the export writes it from the prop; a preview state is a pseudo-class.
     const persistent = isPlainObject(schema.persistentStates) ? schema.persistentStates : {};
+    // A local state a toggleState press flips (Select's open) is an attribute of the root, like a persistent one.
+    const local = new Set((Array.isArray(schema.press) ? schema.press : []).map(p => p?.toggleState).filter(Boolean));
     for (const state of states) {
-        const ok = String(pseudo[state] ?? '').startsWith(':') || (Object.hasOwn(persistent, state) && STATE_ATTRIBUTE.test(String(pseudo[state] ?? '')));
+        const attribute = (Object.hasOwn(persistent, state) || local.has(state)) && STATE_ATTRIBUTE.test(String(pseudo[state] ?? ''));
+        const ok = String(pseudo[state] ?? '').startsWith(':') || attribute;
         if (!aliases.has(state) && !ok) out.push(`state "${state}" has no pseudo-class in statePseudo`);
     }
     return out;

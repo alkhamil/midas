@@ -1,9 +1,11 @@
+import { presetRole } from './color-presets.js';
 import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder } from './size-modes.js';
 
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Select (antd Select, single): a trigger that shows the selected option's text, with a chevron, and under it the list of Select Option instances.
-// The list is always drawn on the canvas (no open or close state, no overlay): a dropdown waits for the Prototype overlay (docs/list-pattern.md).
+// The list is drawn on the canvas always. In Play and the export the trigger opens it (a local `open` state): it sits under the trigger, flips above it when there is
+// no room below, and closes on an outside click, Escape or a pick (popup.js). Canvas stays the source: the list is real layers, not hidden ones.
 // The selected option is the one that is active (exclusive in the list); the trigger's text is that option's label, written by the sync (`mirror`) and,
 // in Play, on each click. Size is the one variable dimension. Ant Design structure only.
 
@@ -41,11 +43,11 @@ export const SELECT = {
         },
     ],
     tokens: {
-        fromSize: ['radius', 'paddingX', 'paddingY', 'borderWidth', 'textTypography', 'iconSize', 'gap', 'bg', 'fg', 'fg-disabled', 'border'],
+        fromSize: ['radius', 'paddingX', 'paddingY', 'borderWidth', 'textTypography', 'iconSize', 'gap', 'bg', 'fg', 'fg-disabled', 'border', 'trigger-border', 'border-open'],
     },
     tokenKinds: {
         radius: 'length', paddingX: 'length', paddingY: 'length', borderWidth: 'length', textTypography: 'typography', iconSize: 'length', gap: 'length',
-        bg: 'color', fg: 'color', 'fg-disabled': 'color', border: 'color',
+        bg: 'color', fg: 'color', 'fg-disabled': 'color', border: 'color', 'trigger-border': 'color', 'border-open': 'color',
     },
     tokenRoles: {
         radius: roleLadder(['radius-xs', 'radius-sm', 'radius', 'radius-lg', 'radius-xl']),
@@ -59,20 +61,29 @@ export const SELECT = {
         fg: 'fg',
         'fg-disabled': 'fg-disabled',
         border: 'border',
+        // The trigger's own border: the Open preview takes it to the brand colour (the options box keeps `border`).
+        'trigger-border': 'border',
+        'border-open': presetRole('primary', 'solid'),
     },
     persistentStates: {
         disabled: { prop: 'disabled', tokens: { fg: 'fg-disabled' } },
     },
-    previewStates: {},
-    statePseudo: { disabled: ':disabled' },
+    // Open (Behavior preview, studio only, never animated): the trigger's border takes the brand colour. Disabled ignores it (preview.js).
+    // Focus (keyboard only, :focus-visible): the trigger or an option has focus, so the trigger's border takes the brand colour (the root's :has form in the export).
+    previewStates: { open: { 'trigger-border': 'border-open' }, focus: { 'trigger-border': 'border-open' } },
+    studioPreviews: ['open'],
+    statePseudo: { disabled: ':disabled', open: '[data-open]', focus: ':has(:focus-visible)' },
     parts: [],
     playOnly: [],
     display: {
         root: { gap: 'gap' },
-        trigger: { fill: 'bg', stroke: 'border', strokeWidth: 'borderWidth', radius: 'radius', paddingX: 'paddingX', paddingY: 'paddingY', gap: 'gap' },
+        trigger: { fill: 'bg', stroke: 'trigger-border', strokeWidth: 'borderWidth', radius: 'radius', paddingX: 'paddingX', paddingY: 'paddingY', gap: 'gap' },
         triggerText: { fill: 'fg', typography: 'textTypography' },
         chevron: { size: 'iconSize' },
         optionsBox: { fill: 'bg', stroke: 'border', strokeWidth: 'borderWidth', radius: 'radius' },
     },
+    // The trigger's press flips the local `open` state; the options box is the popup it shows.
+    press: [{ slot: 'trigger', toggleState: 'open' }],
+    popups: [{ slot: 'options', state: 'open', closeOnPick: true, matchTrigger: true }],
     events: [],
 };

@@ -207,6 +207,35 @@ export function pressAttrsOf(template, slot) {
 }
 
 /**
+ * The press attributes of a group frame (an anatomy frame, such as a Select's trigger) that a toggleState press names. The frame is an ordinary layer: its
+ * group key (behavior.group) identifies it, so no managed slot is needed. It is focusable, so a key can act on it (popup.js).
+ * @returns {Record<string, string>}
+ */
+export function groupPressAttrsOf(template, group) {
+    const entry = (template.press ?? []).find(p => p.slot === group && p.toggleState !== undefined);
+    return { ...pressAttrsOf(template, group), ...(entry ? { tabindex: '0' } : {}) };
+}
+
+/**
+ * The anatomy box a popup shows: the box of its slot, drawn as `<template>-<box>`. Play (popupAttrsOf) and the export (codegen popupRules, popupLinesOf) both resolve through it.
+ * @returns {string}
+ */
+export function popupBoxOf(template, popup) {
+    return (template.slots ?? []).find(s => s.id === popup.slot)?.box;
+}
+
+/**
+ * The attributes of a popup box (the anatomy box of a slot a template lists in `popups`): the root attribute that shows it (the local state its press flips), and whether a pick
+ * closes it. The canvas draws the box always; Play and the export show it only while the root carries that attribute (codegen popupRules).
+ * @returns {Record<string, string>}
+ */
+export function popupAttrsOf(template, box) {
+    const popup = (template.popups ?? []).find(p => popupBoxOf(template, p) === box);
+    if (!popup) return {};
+    return { 'data-popup': localAttrOf(popup.state), ...(popup.closeOnPick ? { 'data-popup-pick': 'close' } : {}) };
+}
+
+/**
  * The min and max height of a multiline control's text, from its rows: rows x line height (the metric is the bound layer's own, in px). The box adds its padding around it.
  * Without autoSize the box is at least `rows` tall and grows with its text; with it, `minRows` (else `rows`) is the floor and `maxRows` the ceiling (none when empty).
  * Null for a template with no multiline control.

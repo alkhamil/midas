@@ -63,8 +63,10 @@ export async function setProp(page, name, value) {
     await page.locator('#inspector-tab-behavior').click();
     const field = page.locator(`[data-bp-prop="${name}"]`).first();
     if (typeof value === 'boolean') {
-        if (value) await field.check({ force: true });
-        else await field.uncheck({ force: true });
+        // A write redraws the panel, which replaces the input: check() would verify the detached handle and time out.
+        // Click when it differs, then wait for the state on the page, which re-finds the row.
+        if (await field.isChecked() !== value) await field.click({ force: true });
+        await page.waitForFunction(([sel, v]) => document.querySelector(sel)?.checked === v, [`[data-bp-prop="${name}"]`, value]);
     }
     else if (value === null) {
         // A user clears a number field by selecting its text and pressing Delete, then Enter.
