@@ -27,9 +27,13 @@ export class ConflictError extends Error {
     }
 }
 
-/** Fetch ke Midas API (same-origin, cookie sesi). Error jaringan dilempar apa adanya (TypeError). */
-async function api(method, url, body, { raw = false } = {}) {
+/** A save request that hangs is cut off after this long: the save fails and retries, instead of holding the save (and the agent queue) forever. */
+const SAVE_TIMEOUT_MS = 15_000;
+
+/** Fetch ke Midas API (same-origin, cookie sesi). Error jaringan dilempar apa adanya (TypeError). `timeout` (ms) aborts the request. */
+async function api(method, url, body, { raw = false, timeout } = {}) {
     const init = { method, credentials: 'same-origin', headers: {} };
+    if (timeout) init.signal = AbortSignal.timeout(timeout);
     if (body instanceof Blob) {
         init.body = body;
         init.headers['content-type'] = body.type || 'application/octet-stream';
@@ -106,7 +110,7 @@ async function saveIndex(json) {
         for (const k of Object.keys(next)) if (next[k] !== prev[k]) patch[k] = next[k];
         if (!Object.keys(patch).length) continue;
         indexSnapshot.set(m.id, next);
-        jobs.push(api('PATCH', fileUrl(m.id), patch).catch(e => {
+        jobs.push(api('PATCH', fileUrl(m.id), patch, { timeout: SAVE_TIMEOUT_MS }).catch(e => {
             if (e.status !== 404) throw e;
         }));
     }
@@ -149,7 +153,7 @@ export const kv = {
     async put(key, value) {
         if (key === 'index') return saveIndex(value);
         if (key.startsWith('file:')) return; // isi file hanya lewat projectStorage
-        await api('PUT', `/api/kv/${enc(key)}`, { value: String(value) });
+        await api('PUT', `/api/kv/${enc(key)}`, { value: String(value) }, { timeout: SAVE_TIMEOUT_MS });
     },
 
     async del(key) {
@@ -214,7 +218,7 @@ const pendingPagesOf = new WeakMap();
 async function saveMeta(fileId, docData) {
     const meta = metaFor(fileId, docData);
     try {
-        const { version } = await api('PUT', fileUrl(fileId), { name: meta.name, meta, baseVersion: fileVersions.get(fileId) ?? null });
+        const { version } = await api('PUT', fileUrl(fileId), { name: meta.name, meta, baseVersion: fileVersions.get(fileId) ?? null }, { timeout: SAVE_TIMEOUT_MS });
         fileVersions.set(fileId, version);
         if (!indexSnapshot.has(fileId)) indexSnapshot.set(fileId, { name: meta.name, opened: Date.now(), thumb: null, trashed: null, folder: null, starred: false, hiddenRecent: false });
         else indexSnapshot.get(fileId).name = meta.name;
