@@ -50,7 +50,7 @@ Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di build
 2. **Striped**: baris berselang-seling, butuh state berbasis indeks baris.
 3. **Kolom checkbox** untuk memilih baris.
 4. **Sticky header**: `position: sticky` di codegen dan Play.
-5. **Size diteruskan ke sel (belum diuji di browser)**: `setFollowedModes` kini memanggil `followNestedModes` untuk setiap baris, sehingga Size Table sampai ke sel. Test: `table-size.browser.test.mjs`, belum dijalankan karena server dev di port 4000 tidak menjawab (lihat Tes).
+5. **Size diteruskan ke sel**: `setFollowedModes` memanggil `followNestedModes` untuk setiap baris, sehingga Size Table sampai ke sel. Test: `table-size.browser.test.mjs` (lulus, 2026-12-08).
 6. **Export sort**: tidak ada state sort di export.
 7. **Sumber ikon sort**: pilih Lucide atau Solar, ganti bentuk placeholder.
 8. **Browser harness** kadang gagal di langkah impor (`#home-import`). Gunakan `MIDAS_STUDIO_PORT` dan pastikan tidak ada server lama di port itu.
