@@ -22,7 +22,7 @@ Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di build
 | Ikon sort | placeholder | Dua caret 12 x 6 (`caretWidth`, `caretHeight`), jarak `caretGap` 2 px. Bentuk sudah mirip antd, sumber ikon belum dipilih. |
 | Padding dan lebar kolom | selesai | `cellPaddingX`/`cellPaddingY` per Size. Lebar: `contentShare` (lihat bagian Lebar di bawah). |
 | Body putih | selesai | Sel isi memakai `bg` agar terbaca di halaman gelap. |
-| Garis pemisah baris | belum terlihat | Sel punya border bawah 1 px secara data, tapi lebarnya belum sampai ke Play dan export (lihat bagian Garis). |
+| Garis pemisah baris | selesai, diuji di browser | Setiap sel (header dan body) punya garis bawah 1 px `border-secondary` di Play, lewat `bottomBorder` (display frame). Test: `table-divider.browser.test.mjs`. Export belum diuji. |
 | Striped, checkbox, sticky header | belum | Lihat bagian Belum. |
 
 ## Lebar kolom (contentShare)
@@ -39,15 +39,14 @@ Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di build
 - Play: `applySort` (press.js) membaca `sort: { asc, desc }` dari press, menyalakan caret arah, dan mengurutkan baris badan dari teks DOM.
 - Export: tidak ada state sort. Press `sort` tidak menghasilkan handler.
 
-## Garis pemisah (belum selesai)
+## Garis pemisah
 
-- Sel memakai `strokeBottom: borderRow` dan `strokeBottomWidth: borderWidthRow` di display root.
-- Warna `border-bottom-color` sudah keluar di CSS, tapi lebar bawah tidak punya CSS (`strokeBottomWidth` di display.js tidak punya `css`), jadi garis 0 px.
-- Perbaikan: aturan generik untuk lebar sisi border di Play dan export, lalu tes browser.
+- Sel memakai `strokeBottom: borderRow` (warna) dan `bottomBorder: borderWidthRow` (lebar, CSS `border-bottom-width`) di display root.
+- `bottomBorder` adalah kunci display frame baru. Template yang memetakan keempat sisi sebagai band (Tab) tidak memakainya.
+- Export: tidak diuji di browser; CSS-nya sama dengan Play.
 
 ## Belum
 
-1. **Garis pemisah** (lihat bagian di atas).
 2. **Striped**: baris berselang-seling, butuh state berbasis indeks baris.
 3. **Kolom checkbox** untuk memilih baris.
 4. **Sticky header**: `position: sticky` di codegen dan Play.
@@ -58,6 +57,6 @@ Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di build
 
 ## Tes
 
-- builder-core: 3182 lulus (2026-12-08).
+- builder-core: 3183 lulus (2026-12-08).
 - studio: 9 gagal, sama dengan baseline sebelum perubahan Table (tidak terkait).
-- browser: `table-sort.browser.test.mjs` lulus (layer tree on, off, on; Col; Plus; Play asc, desc, kembali ke urutan kanvas).
+- browser: `table-sort.browser.test.mjs` lulus (layer tree on, off, on; Col; Plus; Play asc, desc, kembali ke urutan kanvas). `table-divider.browser.test.mjs` lulus (garis 1 px di semua sel).

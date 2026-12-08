@@ -20,6 +20,8 @@ export const NODE_PROPERTIES = {
         paddingStart: { kind: 'length', css: 'padding-inline-start' },
         paddingEnd: { kind: 'length', css: 'padding-inline-end' },
         gap: { kind: 'length', css: 'gap' },
+        // The width of the bottom border alone, as CSS (a row's split line). A template that maps all four sides as bands takes no CSS width.
+        bottomBorder: { kind: 'length', css: 'border-bottom-width' },
         height: { kind: 'length', css: 'height' },
         // The two top corners only (a card tab's top, antd's card tabs): the box's radius is the top's, the bottom corners stay square.
         radiusTop: { kind: 'length', css: ['border-top-left-radius', 'border-top-right-radius'] },

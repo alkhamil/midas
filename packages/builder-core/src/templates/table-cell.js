@@ -83,7 +83,7 @@ export const TABLE_CELL = {
     playOnly: [],
     display: {
         ...base.display,
-        root: { ...base.display.root, paddingX: 'cellPaddingX', paddingY: 'cellPaddingY', gap: 'cellGap', strokeBottom: 'borderRow', strokeBottomWidth: 'borderWidthRow' },
+        root: { ...base.display.root, paddingX: 'cellPaddingX', paddingY: 'cellPaddingY', gap: 'cellGap', strokeBottom: 'borderRow', bottomBorder: 'borderWidthRow' },
         sortBox: { gap: 'caretGap' },
         sortUp: { width: 'caretWidth', height: 'caretHeight' },
         sortDown: { width: 'caretWidth', height: 'caretHeight' },
