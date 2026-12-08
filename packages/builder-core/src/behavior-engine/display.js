@@ -54,6 +54,9 @@ export const NODE_PROPERTIES = {
     },
     icon: {
         size: { kind: 'length', css: ['width', 'height'] },
+        // A glyph whose box is not square (a sort caret): its width and height from tokens of their own.
+        width: { kind: 'length', css: 'width' },
+        height: { kind: 'length', css: 'height' },
     },
     // A glyph (the Checkbox's checkmark): a vector drawn filled in the CSS colour (currentColor), of a token's size on both axes.
     glyph: {
@@ -202,6 +205,8 @@ export function pressAttrsOf(template, slot) {
     // A copy press says which text it copies: the class of that slot's element, which Play reads the text from.
     if (entry.copy !== undefined) return { 'data-press': 'copy', 'data-press-copy': `${template.id}-${entry.copy}` };
     if (entry.dismiss) return { 'data-press': 'dismiss' };
+    // A sort press is read by press.js applySort (the glyph's click sorts the column of its root).
+    if (entry.sort) return { 'data-press': 'sort' };
     if (entry.toggleState !== undefined) return { 'data-press': 'toggle', 'data-press-attr': localAttrOf(entry.toggleState) };
     return entry.toggle !== undefined ? { 'data-press': 'toggle', 'data-press-attr': attrOfProp(template, entry.toggle) } : { 'data-press': 'step', 'data-press-step': String(entry.step) };
 }

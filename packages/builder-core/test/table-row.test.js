@@ -17,8 +17,8 @@ test('a Table Row is a valid template: a cells box of Table Cells, at least one 
     assert.equal(slot.fill, true);
 });
 
-test('the Header prop is copied to every cell of the row', () => {
+test('the Header and Sortable props are copied to every cell of the row', () => {
     const slot = row.slots.find(s => s.id === 'cells');
-    assert.deepEqual(slot.propagate, { header: 'header' });
+    assert.deepEqual(slot.propagate, { header: 'header', sortable: 'sortable' });
     assert.equal(row.props.header.type, 'boolean');
 });

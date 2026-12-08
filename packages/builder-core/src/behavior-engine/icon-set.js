@@ -41,6 +41,10 @@ export const ICON_SET = [
     ...ALERT_ICONS,
     // A close cross: one closed polygon of straight edges (no handles), the close of a dismissible element (Tag).
     { name: 'close', role: 'close', closed: true, points: [[5.293, 6.707], [6.707, 5.293], [12, 10.586], [17.293, 5.293], [18.707, 6.707], [13.414, 12], [18.707, 17.293], [17.293, 18.707], [12, 13.414], [6.707, 18.707], [5.293, 17.293], [10.586, 12]].map(([x, y]) => ({ x, y })) },
+    // The sort carets of a sortable column: a solid triangle up and one down (antd's CaretUp and CaretDown). Each fills its own 24 box, so its frame (a 12 x 6
+    // token box, see Table Cell) draws the whole triangle; Play and the export stretch it to that frame. Play lights the one of the direction and dims the other.
+    { name: 'sort-up', role: 'sortUp', closed: true, points: [{ x: 12, y: 0 }, { x: 24, y: 24 }, { x: 0, y: 24 }] },
+    { name: 'sort-down', role: 'sortDown', closed: true, points: [{ x: 0, y: 0 }, { x: 24, y: 0 }, { x: 12, y: 24 }] },
     // A copy glyph: a solid square in front of the corner of another (an outline in an L), the copy of a text (Paragraph's copyable).
     { name: 'copy', role: 'copy', closed: true, points: [{ x: 4, y: 4 }, { x: 15, y: 4 }, { x: 15, y: 6.5 }, { x: 6.5, y: 6.5 }, { x: 6.5, y: 15 }, { x: 4, y: 15 }], contours: [{ points: [{ x: 9, y: 9 }, { x: 20, y: 9 }, { x: 20, y: 20 }, { x: 9, y: 20 }], closed: true }] },
     // The settings, edit and ellipsis glyphs: simple solid shapes in the 24 x 24 space, the icons of Card's action buttons.

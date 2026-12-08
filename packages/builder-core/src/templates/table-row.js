@@ -13,7 +13,8 @@ export const TABLE_ROW = {
     name: 'Table Row',
     element: { tag: 'div', attrs: { role: 'row' }, blockClickProps: [] },
     anatomy: [
-        { id: 'cellsBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'start', fill: true },
+        // The cells share the row as antd's columns do: each takes its content, and the free width is split equally (contentShare).
+        { id: 'cellsBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'start', fill: true, contentShare: true },
     ],
     icons: [],
     rootLayout: 'horizontal',
@@ -22,6 +23,8 @@ export const TABLE_ROW = {
     props: {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         header: { source: 'literal', type: 'boolean', default: false },
+        // Set by the Table's header row (propagate): the header cells of the column show the sort indicator.
+        sortable: { source: 'literal', type: 'boolean', default: false },
     },
     slots: [
         // The cells: only Table Cells, at least one, three to start. Each cell fills the row, so the cells share it equally.
@@ -29,7 +32,7 @@ export const TABLE_ROW = {
             id: 'cells', name: 'Cell', description: 'The Table Cell cells of the row', holds: 'instance', accepts: ['antd-table-cell'], onlyAccepts: true, min: 1, start: 3, showEmpty: true,
             layout: 'horizontal', box: 'cellsBox', fill: true, seed: [{ template: 'antd-table-cell', props: { label: 'Cell' }, follow: { size: 'size' } }],
             // The header prop is the row's own: a change here is copied to every cell in the row (and to a new one).
-            propagate: { header: 'header' },
+            propagate: { header: 'header', sortable: 'sortable' },
         },
     ],
     tokens: {},

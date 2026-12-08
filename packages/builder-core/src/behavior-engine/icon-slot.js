@@ -100,7 +100,9 @@ export function iconSlotTargets(template, slot) {
         return group ? dimensionOfGroup(group, template.props) : null;
     };
     const { tokens } = def;
-    return Object.fromEntries(['colour', 'disabledColour', 'size'].map(role => [role, { name: tokens[role], dimension: dimensionOf(tokens[role]) }]));
+    // A glyph may take its height from a token of its own (a sort caret is wider than it is tall); its width is `size`.
+    const roles = ['colour', 'disabledColour', 'size', ...(tokens.height !== undefined ? ['height'] : [])];
+    return Object.fromEntries(roles.map(role => [role, { name: tokens[role], dimension: dimensionOf(tokens[role]) }]));
 }
 
 /**
@@ -175,13 +177,14 @@ export function isIconSlotVarKey(key) {
  * }} input
  * @returns {{ slot: Record<string, string>, layers: { id: string, vars: Record<string, string> }[], missing: string[] }}
  */
-export function iconSlotBindings({ fg, fgDisabled, size, disabled, names, layers }) {
+export function iconSlotBindings({ fg, fgDisabled, size, height = null, disabled, names, layers }) {
     const missing = [];
     const colour = disabled ? fgDisabled : fg;
     if (disabled && !fgDisabled) missing.push(names.disabledColour);
     else if (!disabled && !fg) missing.push(names.colour);
     if (!size) missing.push(names.size);
-    const slot = size ? { w: size, h: size } : {};
+    // The height is the size unless the glyph names its own height token.
+    const slot = size ? { w: size, h: height ?? size } : {};
     return {
         slot,
         layers: layers.map(layer => {

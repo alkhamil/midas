@@ -236,6 +236,22 @@ function runLayout(d) {
                 c.w = Math.max(.1, clampMM(c, 'w', +(v * ratio).toFixed(3)));
         }
     };
+    // The width a child takes from its content alone: a text its measured width, an auto layout frame its children's (a fill child's own content too).
+    const naturalOn = (c, axis) => {
+        if (c.type === 'text') {
+            if (axis !== 'h') return c.h;
+            const h0 = c.h;
+            c.autoW = true;
+            hugText(c);
+            const w = c.w;
+            c.h = h0;
+            return w;
+        }
+        if (c.type !== 'frame' || !isAutoLayout(c)) return sizeOn(c, axis);
+        const sizes = (kids.get(c.id) || []).filter(inFlow).map(k => naturalOn(k, axis));
+        const horiz = c.layout === 'horizontal', P = lyPads(c), gap = lyGap(c), prim = (axis === 'h') === horiz;
+        return (axis === 'h' ? P.l + P.r : P.t + P.b) + (prim ? sizes.reduce((t, v) => t + v, 0) + gap * Math.max(0, sizes.length - 1) : Math.max(0, ...sizes));
+    };
     const down = (n, axis) => {
         const ch = kids.get(n.id) || [];
         if (isAutoLayout(n) && n.layout === 'grid') {
@@ -263,9 +279,19 @@ function runLayout(d) {
                 const fills = fl.filter(c => sizingOf(c, axis) === 'fill');
                 if (fills.length) {
                     const gapUse = n.gapAuto ? 0 : gap, fixedTot = fl.reduce((s, c) => s + (sizingOf(c, axis) === 'fill' ? 0 : sizeOn(c, axis)), 0);
-                    const share = Math.max(0, (inner - fixedTot - gapUse * Math.max(0, fl.length - 1)) / fills.length);
-                    for (const c of fills)
-                        assign(c, axis, Math.max(0, share - 2 * ext(c)));
+                    // A content-share box gives each fill child its content, and the free space in equal parts (see naturalOn).
+                    if (n.contentShare === true) {
+                        const natural = new Map(fills.map(c => [c, naturalOn(c, axis)]));
+                        const natTot = [...natural.values()].reduce((t, v) => t + v, 0);
+                        const extra = Math.max(0, (inner - fixedTot - gapUse * Math.max(0, fl.length - 1) - natTot) / fills.length);
+                        for (const c of fills)
+                            assign(c, axis, Math.max(0, natural.get(c) + extra - 2 * ext(c)));
+                    }
+                    else {
+                        const share = Math.max(0, (inner - fixedTot - gapUse * Math.max(0, fl.length - 1)) / fills.length);
+                        for (const c of fills)
+                            assign(c, axis, Math.max(0, share - 2 * ext(c)));
+                    }
                 }
             }
             else if (!prim) {
@@ -11130,8 +11156,9 @@ function applyIconSlotBindings(inst) {
         const holder = managedLayersOf(inst, template).find(c => (kind === 'slot' ? c.behavior?.slot : c.behavior?.part) === key);
         if (!holder) continue;
         const targets = iconSlotTargets(template, key);
-        const names = { colour: targets.colour.name, disabledColour: targets.disabledColour.name, size: targets.size.name };
-        const described = { colour: where(targets.colour), disabledColour: where(targets.disabledColour), size: where(targets.size) };
+        // A glyph with a height token of its own (a sort caret) binds its height to it; the others take the size for both.
+        const names = { colour: targets.colour.name, disabledColour: targets.disabledColour.name, size: targets.size.name, ...(targets.height ? { height: targets.height.name } : {}) };
+        const described = { colour: where(targets.colour), disabledColour: where(targets.disabledColour), size: where(targets.size), ...(targets.height ? { height: where(targets.height) } : {}) };
         let layers;
         if (kind === 'slot') {
             const icon = doc.children(holder.id).find(c => c.isInstance && c.sourceId);
@@ -11147,6 +11174,7 @@ function applyIconSlotBindings(inst) {
             fg: iconVariableId(binding, targets.colour.dimension, iconColourTokenOf(template, resolved, names.colour)),
             fgDisabled: iconVariableId(binding, targets.disabledColour.dimension, names.disabledColour),
             size: iconVariableId(binding, targets.size.dimension, names.size),
+            ...(targets.height ? { height: iconVariableId(binding, targets.height.dimension, names.height) } : {}),
             disabled,
             names: described,
             layers,
@@ -11254,6 +11282,8 @@ function addColumn(owner, template) {
             const rowTemplate = templateOfInstance(row), cellDef = rowTemplate?.slots?.find(s => s.id === def.columns), cells = cellDef && slotLayerOf(row, cellDef.id);
             if (!cells) continue;
             seedSlot(row, cells, cellDef);
+            // The new cell takes the row's own propagated props (a header row's Header and Sortable), as Plus does.
+            syncPropagated(row, rowTemplate);
             doc.touch(cells);
             syncSeparators(row, rowTemplate);
         }
@@ -11385,6 +11415,9 @@ function syncPropagated(inst, template) {
                 item.behavior = planInstanceEdit({ instance: item, master, prop: to, value, parent: layer, siblings: doc.children(layer.id), iconDefaults: { defaultIcon: defaultIconId(), roleIcons: roleIconIds(), modes: instanceModeNamesOf(item, master?.behavior) } }).behavior;
                 doc.touch(item); syncInstance(item);
             }
+            // The item passes its own values on to its items (a Table's header row to its cells), whether or not this edit changed it.
+            const itemTemplate = templateOfInstance(item);
+            if (itemTemplate) syncPropagated(item, itemTemplate);
         }
     }
 }
@@ -11479,6 +11512,22 @@ function seedBoxes(inst, template) {
     }
     syncSeparators(inst, template);
 }
+/**
+ * A new row of a box with columns (a Table's row) gets the cells of the columns the table already has: as many as a row of the owner's other boxes that declare columns
+ * holds (the header row, for a body row). Adds to the row, then carries the row's props to the new cells. Runs inside the edit.
+ */
+function matchColumns(owner, row, def) {
+    const rowTemplate = templateOfInstance(row), cellDef = rowTemplate?.slots?.find(s => s.id === def.columns), cells = cellDef && slotLayerOf(row, cellDef.id);
+    if (!cells) return;
+    const ownerTemplate = templateOfInstance(owner);
+    const others = (ownerTemplate?.slots ?? []).filter(s => s.columns).map(s => slotLayerOf(owner, s.id)).filter(Boolean).flatMap(box => doc.children(box.id)).filter(r => r !== row);
+    const counts = others.map(r => slotLayerOf(r, cellDef.id)).filter(Boolean).map(c => doc.children(c.id).length);
+    if (!counts.length) return;
+    const target = counts[0];
+    if (doc.children(cells.id).length >= target) return;
+    while (doc.children(cells.id).length < target) seedSlot(row, cells, cellDef);
+    syncPropagated(row, rowTemplate);
+}
 function seedSlot(owner, layer, def) {
     const ownerBinding = componentById(owner.sourceId)?.behavior;
     const ownerModes = ownerBinding ? instanceModeNamesOf(owner, ownerBinding) : {};
@@ -11506,9 +11555,15 @@ function seedSlot(owner, layer, def) {
         markManagedContainers(template, doc.descendants(copies[0].id));
         doc.touch(copies[0]);
         syncInstance(copies[0]);
+        // The boxes the seed holds start with their own seeds (a Table Row's cells), then the seed's props reach them (a header row's Header to its cells).
+        seedBoxes(copies[0], template);
+        syncPropagated(copies[0], template);
+        if (def.box !== undefined && def.columns) matchColumns(owner, copies[0], def);
         // A box that stacks its instances (a List's items) gives each one the box's width: set after the sync, which takes the master's hug.
         // An override, as the slot's own fill is: the sync from the main component keeps it.
         if (def.box !== undefined && layer.layout === 'vertical') { copies[0].layoutSizingH = 'fill'; copies[0].overrides = { ...(copies[0].overrides || {}), layoutSizingH: 'fill' }; doc.touch(copies[0]); }
+        // A content-share box (a Table Row's cells) fills its items: each takes its content and the free width in equal parts (see naturalOn).
+        if (layer.contentShare === true) { copies[0].layoutSizingH = 'fill'; copies[0].overrides = { ...(copies[0].overrides || {}), layoutSizingH: 'fill' }; doc.touch(copies[0]); }
         // The instance now decides what this slot holds: a sync from the main component keeps what was put there.
         const slot = doc.get(layer.id);
         if (claimSlot(slot)) doc.touch(slot);

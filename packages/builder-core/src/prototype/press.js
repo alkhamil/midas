@@ -9,6 +9,52 @@ export const AT_MIN_ATTR = 'data-at-min';
 export const AT_MAX_ATTR = 'data-at-max';
 /** The root attribute a truncated row's ellipsis writes while its dropdown of hidden items is open. */
 export const OVERFLOW_ATTR = 'data-overflow-open';
+/** The header cell attribute a sort press writes: `asc` or `desc` on the sorted column, absent on the others. */
+export const SORT_ATTR = 'data-sort';
+/** The row attribute that holds a body row's order as the canvas has it, so an unsorted table returns to it. */
+const ORDER_ATTR = 'data-sort-index';
+
+/** The body rows of a table: every row that has no header cell (the head row is the header's). */
+const bodyRowsOf = table => [...table.querySelectorAll('[role="row"]')].filter(row => !row.querySelector('[data-header]'));
+const cellsOf = row => [...row.querySelectorAll('[role="cell"]')];
+
+/**
+ * Compares two cell texts for a sort: numbers as numbers, anything else as text (natural order, so "item 2" sorts before "item 10"). An empty cell sorts last.
+ * @returns {number} negative, zero or positive, as `a` sorts before, with or as `b`
+ */
+export function compareCells(a, b) {
+    const x = a.trim(), y = b.trim();
+    if (x === '' || y === '') return (x === '') - (y === '');
+    const nx = Number(x), ny = Number(y);
+    if (Number.isFinite(nx) && Number.isFinite(ny)) return nx - ny;
+    return x.localeCompare(y, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+/**
+ * A click on a sortable header cell: the column cycles none, ascending, descending. Only one column is sorted at a time, so the other header cells lose
+ * their state. The body rows are reordered in Play, by the text of their cell in that column; the canvas keeps its order. Derived from the Play DOM, which
+ * draws the canvas's text.
+ * @param {{ closest(sel: string): any, querySelectorAll(sel: string): any }} cell the header Table Cell (the press root)
+ * @returns {boolean} whether the cell is in a table
+ */
+export function applySort(cell) {
+    const row = cell.closest('[role="row"]'), table = cell.closest('[role="table"]');
+    if (!row || !table) return false;
+    const current = cell.getAttribute(SORT_ATTR);
+    const next = current === null ? 'asc' : current === 'asc' ? 'desc' : null;
+    for (const header of table.querySelectorAll('[role="cell"][data-header]')) header.removeAttribute(SORT_ATTR);
+    if (next !== null) cell.setAttribute(SORT_ATTR, next);
+    const rows = bodyRowsOf(table);
+    rows.forEach((r, i) => { if (!r.hasAttribute(ORDER_ATTR)) r.setAttribute(ORDER_ATTR, String(i)); });
+    const column = cellsOf(row).indexOf(cell);
+    const textOf = r => cellsOf(r)[column]?.textContent ?? '';
+    const ordered = next === null
+        ? [...rows].sort((a, b) => Number(a.getAttribute(ORDER_ATTR)) - Number(b.getAttribute(ORDER_ATTR)))
+        : [...rows].sort((a, b) => (next === 'asc' ? 1 : -1) * compareCells(textOf(a), textOf(b)));
+    const parent = rows[0]?.parentElement;
+    for (const r of ordered) parent?.appendChild(r);
+    return true;
+}
 
 /** The digits after the decimal point of a number, as a plain decimal. */
 const decimalsOf = n => { const s = String(n); const e = /e-(\d+)$/.exec(s); return e ? +e[1] : (s.split('.')[1] ?? '').length; };
@@ -71,6 +117,7 @@ export function applyPress(target) {
     if (glyph.getAttribute('data-press') === 'dismiss') return dismissRoot(root);
     // A disabled element does not copy, expand or toggle.
     if (root.hasAttribute('aria-disabled')) return false;
+    if (glyph.getAttribute('data-press') === 'sort') return applySort(root);
     // A copy puts the text of the slot it names on the clipboard.
     if (glyph.getAttribute('data-press') === 'copy') {
         const text = root.querySelector(`.${glyph.getAttribute('data-press-copy')}`)?.textContent ?? '';

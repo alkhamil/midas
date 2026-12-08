@@ -1,49 +1,63 @@
 # Table: status and next steps
 
-Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di builder-core yang menjalankannya.
+Dokumen ini untuk melanjutkan Table. Keputusan di sini milik user; kode di builder-core yang menjalankannya. Status terakhir: 2026-12-08.
 
-## Status: dijeda (2026-12-04)
+## Keputusan user
 
-Table dijeda atas keputusan user. Yang sudah ada: slice 1a sampai 1c, dan Add column (tombol Col, slot `columns: 'cells'`, `addColumn` di midas.js). Lebar per kolom = lebar sel sendiri. Add column belum dicek di browser pane. Lanjutan (sorting, kolom checkbox, striped, sticky header, Size yang diteruskan) menunggu pekerjaan engine lewat pola list yang sedang direncanakan.
+- **Lebar kolom (2026-12-08):** seperti antd. Setiap kolom mengikuti lebar isinya, lalu sisa lebar tabel dibagi rata. Tabel 720 px.
+- **Sortable (2026-12-08):** satu switch di Table, bukan per kolom, dan tidak ada prop berbentuk daftar. Sort hanya di Play.
+- **Ikon sort (2026-12-08):** dua segitiga bertumpuk (caret atas dan bawah seperti antd). Sumber ikon (Lucide atau Solar) belum dipilih.
+- **Padding sel (2026-12-08):** mengikuti antd. Small 8/8 untuk xs dan sm, middle 12/8 untuk md, default 16/16 untuk lg dan xl. Warna header tetap token Midas.
+- **Lebar per kolom manual** (tanpa engine baru): tidak dikerjakan. Yang dipakai sekarang adalah aturan antd di atas.
+- **Cakupan awal (2026-12-03):** header dan baris, sorting, kolom checkbox, striped, sticky header.
 
-## Keputusan user (2026-12-03)
+## Status
 
-- **Lebar kolom:** per kolom bisa diatur, atau Auto (= fill). Lebar disimpan sebagai daftar di Table; sel di baris ke-n memakai lebar kolom ke-n, jadi baris tetap sejajar.
-- **Tambah kolom:** satu aksi "Add column" di Table menambah satu sel ke header dan setiap baris, sekaligus satu entri lebar baru. Jumlah sel selalu sama di semua baris.
-- **Size:** lima mode penuh, xs sampai xl (tidak dipetakan dari small, middle, large antd).
-- **Cakupan:** header dan baris, sorting, kolom checkbox untuk memilih baris, striped, dan sticky header.
+| Bagian | Status | Catatan |
+|---|---|---|
+| Table, Row, Cell | selesai di kode | Tiga template: [table.js](../packages/builder-core/src/templates/table.js), [table-row.js](../packages/builder-core/src/templates/table-row.js), [table-cell.js](../packages/builder-core/src/templates/table-cell.js). Header row satu, body dua baris awal, Plus menambah baris. |
+| Add column (Col) | selesai di kode, diuji di browser | Tambah sel di header dan setiap baris. Baris baru mengambil jumlah kolom tabel (`matchColumns`). |
+| Sortable | selesai, diuji di browser | Switch di Table, diteruskan lewat header row ke header cell. Indikator dibuat dan dihapus dari layer tree (bukan disembunyikan), termasuk untuk kolom dan baris baru. |
+| Sort di Play | selesai, diuji di browser | Klik kolom: none, asc, desc. Hanya satu kolom aktif. Angka diurutkan sebagai angka, sisanya sebagai teks. Export tidak punya state sort. |
+| Ikon sort | placeholder | Dua caret 12 x 6 (`caretWidth`, `caretHeight`), jarak `caretGap` 2 px. Bentuk sudah mirip antd, sumber ikon belum dipilih. |
+| Padding dan lebar kolom | selesai | `cellPaddingX`/`cellPaddingY` per Size. Lebar: `contentShare` (lihat bagian Lebar di bawah). |
+| Body putih | selesai | Sel isi memakai `bg` agar terbaca di halaman gelap. |
+| Garis pemisah baris | belum terlihat | Sel punya border bawah 1 px secara data, tapi lebarnya belum sampai ke Play dan export (lihat bagian Garis). |
+| Striped, checkbox, sticky header | belum | Lihat bagian Belum. |
 
-## Status per slice
+## Lebar kolom (contentShare)
 
-| Slice | Template | Status | Catatan |
-|---|---|---|---|
-| 1a | `antd-table-cell` ([table-cell.js](../packages/builder-core/src/templates/table-cell.js)) | selesai di kode | Teks, Size xs..xl, marker `header` menukar isi ke `bg-subtle` dan teks ke gaya tebal. Belum ada divider bawah. |
-| 1b | `antd-table-row` ([table-row.js](../packages/builder-core/src/templates/table-row.js)) | selesai di kode | Kotak `cells` berisi tiga sel awal, minimal satu. Sel mengisi baris (fill). Prop `header` dikopi ke tiap sel lewat `propagate`. Plus hanya menambah ke baris itu. |
-| 1c | `antd-table` ([table.js](../packages/builder-core/src/templates/table.js)) | selesai di kode | Kotak `head` berisi tepat satu baris header (`header: true`). Kotak `rows` berisi dua baris awal. Lebar root 720. |
-| engine | daftar lebar kolom + tambah kolom | belum | Lihat "Yang belum" di bawah. |
+- Box yang bersifat `contentShare` (anatomy flag, disalin ke node sebagai `contentShare`) memberi tiap anak fill lebar isinya, lalu membagi ruang sisa rata.
+- Dipakai di `cellsBox` milik Table Row. Sel dibuat fill dan dijaga dengan override saat sinkronisasi (`seedSlot`).
+- Kanvas: `naturalOn` di midas.js, langkah pembagian fill. Play dan export: `flowSizing` di `layout.js`, `flex: 1 1 auto`.
+- Tes: `table-content-share.test.js`; browser: `table-sort.browser.test.mjs`.
 
-Tes: `table-cell.test.js`, `table-row.test.js`, `table.test.js`. Semua template masuk urutan registry, model konformansi, dan jumlah master di `design-system*.test.js`, `custom-templates.test.js`, `behavior-panel.test.js`. builder-core: 3078 lulus, 0 gagal (2026-12-03).
+## Sort (Play)
 
-## Yang belum
+- Sortable: `props.sortable` di Table, `propagate` ke `head` (Table Row) lalu ke `cells` (Table Cell). `syncPropagated` berjalan rekursif.
+- Indikator: `sortBox` (frame) dengan dua icon `sortUp` dan `sortDown`. Ada di layer tree hanya saat Sortable on.
+- Play: `applySort` (press.js) membaca `sort: { asc, desc }` dari press, menyalakan caret arah, dan mengurutkan baris badan dari teks DOM.
+- Export: tidak ada state sort. Press `sort` tidak menghasilkan handler.
 
-1. **Lebar per kolom = lebar sel sendiri** (keputusan user 2026-12-04, tanpa prop daftar). Tiap sel punya lebar node (fill atau fixed) yang diatur desainer di kanvas. Belum dicek di Play dan export.
-2. **Add column (dibuat 2026-12-04).** Slot `head` dan `rows` punya `columns: 'cells'`; slot-list memberi entri `columns`, panel menaruh tombol "Col", dan `addColumn` (midas.js) menambah satu sel (seed) ke setiap baris. Sel baru mengisi (Auto). Belum ada tes browser dan belum diuji di studio.
-3. **Size tidak diteruskan.** Mengubah Size di Table tidak mengubah baris yang sudah ada (hanya saat dibuat, lewat `seed.follow`). Sama dengan Tabs. Perlu aturan "nested Size" di engine.
-4. **Sorting.** Butuh ikon sort di `ICON_SET` dan state sort di header.
-5. **Kolom checkbox.** Kolom pilihan di kiri untuk memilih baris.
-6. **Striped.** Baris berselang-seling, butuh state berbasis indeks baris.
-7. **Sticky header.** Butuh `position: sticky` di codegen dan Play.
-8. **Divider bawah sel.** Sel belum punya garis bawah; antd menggambarnya.
-9. **Belum dicek di studio.** Canvas dan Play belum diverifikasi untuk Table, Row, atau Cell. Parity browser belum dibuat.
+## Garis pemisah (belum selesai)
 
-## Cara mulai besok
+- Sel memakai `strokeBottom: borderRow` dan `strokeBottomWidth: borderWidthRow` di display root.
+- Warna `border-bottom-color` sudah keluar di CSS, tapi lebar bawah tidak punya CSS (`strokeBottomWidth` di display.js tidak punya `css`), jadi garis 0 px.
+- Perbaikan: aturan generik untuk lebar sisi border di Play dan export, lalu tes browser.
 
-1. Baca [AGENTS.md](../AGENTS.md) bagian Antrean (entri Table) dan `docs/behavior-spec.md`.
-2. Jalankan `npm test --workspace @midas/builder-core` untuk memastikan baseline 3078 hijau.
-3. Mulai dari engine: tipe prop daftar, lalu lebar per indeks, lalu aksi tambah kolom. Tiap langkah dengan tes dulu.
-4. Setelah itu, cek Table di studio: buat frame, template, Auto Fix, lalu bandingkan canvas dan Play. Jangan pakai Generate Design System untuk tes (aturan di AGENTS).
+## Belum
 
-## Catatan
+1. **Garis pemisah** (lihat bagian di atas).
+2. **Striped**: baris berselang-seling, butuh state berbasis indeks baris.
+3. **Kolom checkbox** untuk memilih baris.
+4. **Sticky header**: `position: sticky` di codegen dan Play.
+5. **Size tidak diteruskan**: mengubah Size di Table tidak mengubah baris yang sudah ada.
+6. **Export sort**: tidak ada state sort di export.
+7. **Sumber ikon sort**: pilih Lucide atau Solar, ganti bentuk placeholder.
+8. **Browser harness** kadang gagal di langkah impor (`#home-import`). Gunakan `MIDAS_STUDIO_PORT` dan pastikan tidak ada server lama di port itu.
 
-- Perubahan Tabs (stacking, `codegen.js`, `tab-layout-owners.test.js`) dan seluruh Table (1a sampai 1c, template dan tes) masih di working tree dan belum di-commit. Commit terakhir yang ditolak classifier adalah saat mencoba commit perbaikan stacking.
-- Dokumen ini tidak menyimpan kredensial. Akun dev ada di `apps/server/.env.example`.
+## Tes
+
+- builder-core: 3182 lulus (2026-12-08).
+- studio: 9 gagal, sama dengan baseline sebelum perubahan Table (tidak terkait).
+- browser: `table-sort.browser.test.mjs` lulus (layer tree on, off, on; Col; Plus; Play asc, desc, kembali ke urutan kanvas).
