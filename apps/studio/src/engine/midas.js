@@ -12057,6 +12057,8 @@ function setFollowedModes(owner, items, follow) {
                 writeVarMode([item], collectionId, mode.id);
                 const master = componentById(item.sourceId);
                 if (master) bindMasterTokens(master);
+                // The item's own nested instances follow it too (a Table's row takes the Size on to its cells).
+                followNestedModes(item, childProp);
             }
         }
     });
