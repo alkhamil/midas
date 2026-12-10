@@ -1,38 +1,44 @@
 # Setup lokal Midas (developer baru)
 
-Panduan dari nol sampai Studio bisa dibuka dan ada akun.
-Semua data (akun, file desain, library) disimpan di server lokal masing-masing — tidak ikut Git.
+Panduan dari nol sampai Studio bisa dibuka dan ada akun. Semua data (akun, file desain, library) disimpan di server lokal masing-masing, di Postgres dan SeaweedFS lewat Docker, dan tidak ikut Git.
 
 ## 1. Prasyarat
 
-- Node.js **22** (`node -v`)
-- Docker Desktop (berjalan)
-- Git
-- Port kosong: `4000` (API), `5173` (Studio), `5433` (Postgres), `8333` (S3/SeaweedFS)
+- **Node.js 26** (`node -v`; versi ada di `.nvmrc`). Dokumen lama yang menyebut Node 22 sudah tidak berlaku.
+- **Docker Desktop** (harus berjalan sebelum `infra:up`).
+- **Rust toolchain** (dibutuhkan untuk core WASM):
+  ```bash
+  # pasang rustup dari https://rustup.rs, lalu:
+  rustup target add wasm32-unknown-unknown
+  cargo install wasm-pack --locked
+  ```
+  `scripts/build-core.mjs` berjalan otomatis sebagai pre-hook `dev`, `build`, dan `test`. Bila `cargo`, `rustc`, atau `wasm-pack` tidak ada, skrip berhenti dan menyebut yang hilang. Hasilnya di `packages/builder-core/src/core/pkg` (tidak di-commit). Build dilewati selama hasil masih lebih baru dari sumber Rust. `npm run build:core` memaksa build ulang.
+- **Git**.
+- Port kosong: `4000` (API), `5173` (Studio dev), `5433` (Postgres), `8333` (S3/SeaweedFS). Port `5174` dipakai test browser.
 
-## 2. Ambil kode & buat branch kerja
+## 2. Ambil kode dan buat branch kerja
 
-Kode terbaru ada di `main`. Kerjakan perubahanmu di branch sendiri (contoh di bawah: `feat/fahmi`), jangan langsung di `main`.
+Kode terbaru ada di `main`. Kerjakan perubahan di branch sendiri, jangan langsung di `main`.
 
 Belum pernah clone:
 
 ```bash
 git clone https://github.com/alkhamil/midas.git
 cd midas
-git checkout -b feat/fahmi
+git checkout -b feat/<nama>
 ```
 
-Sudah punya repo-nya:
+Sudah punya repo:
 
 ```bash
 git checkout main
 git pull origin main
-git checkout -b feat/fahmi
+git checkout -b feat/<nama>
 ```
 
-Push branch pertama kali dengan `git push -u origin feat/fahmi`, lalu buka pull request ke `main` di GitHub.
+Push branch pertama kali dengan `git push -u origin feat/<nama>`, lalu buka pull request ke `main` di GitHub.
 
-## 3. Install & infrastruktur
+## 3. Install dan infrastruktur
 
 ```bash
 npm install
@@ -41,42 +47,52 @@ cp apps/server/.env.example apps/server/.env
 npm run db:migrate
 ```
 
-`infra:up` menyalakan Postgres, S3 (SeaweedFS) lewat Docker. Bucket S3 dibuat otomatis saat API pertama kali jalan.
+`infra:up` menyalakan Postgres (`:5433`) dan SeaweedFS (`:8333`) lewat `docker-compose.yml`. Bucket S3 dibuat otomatis saat API pertama kali jalan. Isi `apps/server/.env` dijelaskan di [README](../README.md#konfigurasi-server).
 
-## 4. Jalankan API & Studio
+## 4. Jalankan API dan Studio
 
 Dua terminal terpisah:
 
 ```bash
-npm run dev:server
+npm run dev:server       # API di http://127.0.0.1:4000
 ```
 
 ```bash
-npm run dev:studio
+npm run dev:studio       # Studio di http://127.0.0.1:5173 (proxy /api dan /mcp ke :4000)
 ```
 
 Buka http://127.0.0.1:5173.
 
+Di Windows, jalankan keduanya di terminal terpisah (tidak lewat `npm run dev` gabungan).
+
 ## 5. Login
 
-Tidak ada pendaftaran. Saat server start, **seeder** membuat akun administrator (`admin@midas.local` / `admin12345`, atur lewat `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` di `apps/server/.env`). Login dengan akun itu, lalu buat akun lain di **Home → Users**. Ganti password lewat menu avatar → Change password.
+Tidak ada pendaftaran. Saat server start, **seeder** membuat akun administrator (`admin@midas.local` / `admin12345`; ubah lewat `SEED_ADMIN_EMAIL` dan `SEED_ADMIN_PASSWORD` di `apps/server/.env`). Login dengan akun itu, lalu buat akun lain di **Home → Users**. Ganti password lewat menu avatar → *Change password*.
 
 ## 6. Menjalankan test
 
 ```bash
-npm test --workspace @midas/server    # butuh infra jalan
-npm test --workspace @midas/studio
+npm test --workspace @midas/builder-core                 # unit builder-core
+npm test --workspace @midas/studio                       # unit studio
+npm test --workspace @midas/server                       # API, butuh Postgres jalan
+npm run test:browser --workspace @midas/studio           # browser (Playwright), butuh Docker
 ```
+
+Test server memakai database uji terpisah, jadi database dev tidak tersentuh. Test browser menjalankan server sendiri. Jangan jalankan dua test browser bersamaan, dan hentikan run lama yang masih hidup (port 4000 dan 5174) sebelum memulai, karena server yang sudah jalan dipakai ulang dan database-nya ikut dipakai.
+
+Setelah `git pull` yang membawa migrasi baru di `apps/server/drizzle`, jalankan `npm run db:migrate` lagi. Server menolak mulai bila ada migrasi tertinggal dan menyebut namanya. Tanpa itu, `GET /api/libraries` gagal dengan 500 (`column libraries.docs_public does not exist`).
 
 ## 7. Masalah umum
 
 | Gejala | Solusi |
 |---|---|
-| API tidak bisa konek database | Pastikan Docker Desktop berjalan lalu `npm run infra:up` |
-| Studio memanggil API lama | Hentikan proses di port 4000 lalu jalankan ulang `npm run dev:server` |
-| Import / request balas **503** `api_unavailable` | API belum listen (migrasi, seed, dan cek bucket jalan dulu, ±beberapa detik) atau sudah mati. Tunggu lalu coba lagi; cek jendela server untuk error |
-| Request balas **500** tanpa pesan | Error di server: lihat log API, baris `request failed` / `server error response` menyebut route dan error-nya |
-| Proses studio mati dengan kode `3221226505` (0xC0000409) | Fast-fail native di proses Node/Vite (bukan exception JS, tidak ada baris di log). Terjadi setelah sesi HMR panjang. Jalankan ulang lewat `preview_start`/`npm run dev:studio`. Tidak ada crash report di Event Viewer, jadi penyebab pastinya belum diketahui. Diperiksa (Phase 5 smoke): 500 event Application terbaru (14 hari) tidak memuat 0xC0000409, jadi proses yang keluar tidak bisa dipastikan dari log. Jalur WebGPU/mask berjalan di browser, bukan di proses dev server, jadi tidak terkait langsung. Tidak direproduksi dengan file besar. Workaround: jalankan ulang; kalau berulang, catat jam dan langkah terakhir. Kejadian kedua (Phase 5): proses keluar dengan kode yang sama sekitar 3 menit setelah Vite melaporkan “Failed to parse source … invalid JS syntax” untuk file preview (sebuah suntingan yang sempat rusak), lalu HMR berlanjut. Pola ini: error transform, HMR berulang, lalu keluar. Pulihkan dengan `preview_start` ulang; halaman di tab baru tampil lagi. |
-| Server dihentikan tiba-tiba oleh tool preview | Proses yang dijalankan dari tool preview ikut berhenti saat sesi berganti; jalankan ulang dengan `preview_start` |
+| API tidak bisa konek database (ECONNREFUSED ke `:5433`) | Pastikan Docker Desktop berjalan, lalu `npm run infra:up`. Seeder gagal bila Postgres belum siap. |
+| `build-core: cargo is not available` atau `wasm-pack` tidak ada | Pasang Rust dan `wasm-pack` seperti di bagian 1, lalu jalankan ulang perintah. |
+| Studio memanggil API lama atau tidak merespons | Hentikan proses di port 4000, lalu jalankan ulang `npm run dev:server`. |
+| Request balas **503** `api_unavailable` | API belum siap (migrasi, seeder, atau bucket S3 masih berjalan), atau sudah mati. Tunggu beberapa detik lalu coba lagi. Cek jendela server. |
+| Request balas **500** tanpa pesan | Error di server. Lihat log API: baris `request failed` dan `server error response` menyebut route dan error-nya. |
+| `GET /api/libraries` gagal dengan 500 | Migrasi belum dijalankan: `npm run db:migrate`. |
+| Studio mati tiba-tiba setelah sesi HMR panjang | Jalankan ulang `npm run dev:studio`. Bila berulang, catat langkah terakhir sebelum mati. |
+| Browser test gagal dengan 503 atau timeout, atau dialog "changed somewhere else" | Hentikan run lama yang masih berjalan (port 4000 dan 5174), lalu jalankan ulang. Jalankan sekali lagi bila lulus saat diulang sendiri. |
 
-Catatan: file `.midas` besar (mis. `scripts/ant-design/Ant Design.midas`, ±6,7 MB) tidak berada di folder yang dipantau Vite dan tidak dibaca server saat start. Ia bukan penyebab mati-nya proses.
+File `.midas` besar di `scripts/ant-design/` (sekitar 6,7 MB) tidak dibaca server saat start dan tidak berada di folder yang dipantau Vite.

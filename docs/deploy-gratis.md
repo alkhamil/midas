@@ -11,6 +11,8 @@ Midas di-deploy sebagai **satu service**: server Fastify juga menyajikan hasil b
 
 Alternatif service: Koyeb atau Fly.io (juga membaca `Dockerfile`). Variabel lingkungannya sama.
 
+> **Blocker:** `Dockerfile` belum memasang toolchain Rust. `npm ci` dan `npm run build` memanggil `scripts/build-core.mjs` (pre-hook `prebuild`), yang membutuhkan `cargo`, `rustc`, `wasm-pack`, dan target `wasm32-unknown-unknown`. Tanpa itu image gagal dibangun. Perbaikan: tambah tahap Rust pada `Dockerfile` (dan `Dockerfile.coolify`), atau bangun `packages/builder-core/src/core/pkg` lebih dulu. Lihat [setup-lokal](setup-lokal.md#1-prasyarat).
+
 ## 1. Neon (database)
 1. Buat project di <https://neon.tech>, salin **connection string** (pilih yang berakhiran `?sslmode=require`).
 2. Itu nilai `DATABASE_URL`. Migrasi berjalan otomatis saat server start (`AUTO_MIGRATE=true` di Dockerfile).

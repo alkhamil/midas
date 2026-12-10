@@ -1,4 +1,6 @@
-# Rencana lanjutan: dokumentasi library dan perilaku komponen
+# Rencana lanjutan: dokumentasi library dan perilaku komponen (historis)
+
+> **Sudah digantikan.** Dibuat 2026-10-29 di branch `feat/naz`, dan dibaca sebagai catatan saja. Status saat ini ada di [docs/roadmap.md](docs/roadmap.md). Fitur yang disebut di bawah (paket React, situs dokumentasi, daftar tindakan lanjutan) tidak lagi menjadi rencana aktif; cek kodenya sebelum dipakai. Nama port `5174` di bawah salah untuk dev (Studio dev di `5173`).
 
 Dibuat 2026-10-29, untuk dilanjutkan nanti. Belum ada yang dikerjakan dari daftar di bawah.
 
