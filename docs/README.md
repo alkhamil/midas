@@ -40,8 +40,6 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 
 | Dokumen | Isi | Status |
 |---|---|---|
-| [specs/web-components.md](specs/web-components.md) | Daftar komponen web dan prioritasnya (P1 dan seterusnya). | Sebagian sudah dibangun; status di dokumen dan `roadmap.md`. |
-| [specs/essential-components.md](specs/essential-components.md) | Komponen esensial dan status tiap item. | Acuan status komponen. |
 | [rust-plan.md](rust-plan.md) | Rencana inti Rust (`crates/`) per fase. | Berjalan; status per fase di dokumen. |
 | [rust-migration-analysis.md](rust-migration-analysis.md) | Studi FigCraft sebagai acuan inti Rust. | Studi, tidak ada perubahan kode. |
 | [ai-plan.md](ai-plan.md) | Investigasi generasi desain AI. | Investigasi; tidak ada kode. |
@@ -52,14 +50,14 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 | [redesign-plan.md](redesign-plan.md) | Rencana dan log perubahan tampilan. | Log hidup: tambahkan entri per perubahan. |
 | [perf-baseline.md](perf-baseline.md) | Pengukuran performa dasar (tanpa optimasi). | Pengukuran. |
 
-## Spesifikasi awal (historis)
-
-Dokumen ini ditulis sebelum keputusan server-first dan sebelum fitur Code Builder, paket frontend, dan CLI dihapus. Isinya tidak lagi berlaku kecuali bagian yang tercatat di dokumen lain.
+## Spesifikasi produk
 
 | Dokumen | Isi |
 |---|---|
-| [specs/development-spec.md](specs/development-spec.md) | Spesifikasi awal Code Builder dan Design System Library. Historis. |
-| [specs/workflow.md](specs/workflow.md) | Alur awal end-to-end, termasuk Code Builder. Historis; gunakan [workflow.md](workflow.md). |
+| [specs/development-spec.md](specs/development-spec.md) | Arsitektur, library, behavior engine, model data, API server, dan akses (kondisi saat ini). |
+| [specs/workflow.md](specs/workflow.md) | Alur end-to-end dari design system sampai update library. |
+| [specs/web-components.md](specs/web-components.md) | Daftar komponen web dan prioritasnya (P1 dan seterusnya). Sebagian sudah dibangun. |
+| [specs/essential-components.md](specs/essential-components.md) | Komponen esensial dan status tiap item. |
 
 ## Lain-lain
 
