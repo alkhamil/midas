@@ -934,8 +934,8 @@ function outlineProblems(schema) {
  * @param {string[]} allTokens
  * @returns {string[]}
  */
-const CSS_TIME = /^\d+(\.\d+)?m?s$/;
-const CSS_EASE = /^(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|steps\([^)]*\)|cubic-bezier\([^)]*\))$/;
+const CSS_TIME = /^(\d+(\.\d+)?m?s|var\(--motion-duration-(fast|base|slow)\))$/;
+const CSS_EASE = /^(linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end|steps\([^)]*\)|cubic-bezier\([^)]*\)|var\(--motion-easing-(out|in-out|linear)\))$/;
 const CSS_PROP = /^[a-z-]+$/;
 const CSS_LENGTH = /^\d+(\.\d+)?px$/;
 function motionProblems(schema, allTokens) {

@@ -130,7 +130,7 @@ export const CARD = {
     },
     previewRequires: { hover: 'hoverable' },
     statePseudo: { hoverable: '[data-hoverable]', hover: ':hover' },
-    motion: { transitions: [{ key: 'root', props: ['border-color', 'box-shadow'], duration: '0.2s', timing: 'ease' }] },
+    motion: { transitions: [{ key: 'root', props: ['border-color', 'box-shadow'], duration: 'var(--motion-duration-base)', timing: 'var(--motion-easing-out)' }] },
     cursor: [{ when: 'hoverable', value: 'pointer' }],
     parts: [],
     playOnly: [],

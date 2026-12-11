@@ -47,7 +47,13 @@ Bandingin computed CSS di Play vs nilai canvas.
 - Background, foreground, border, outline, shadow.
 - Focus ring: `outline-color` harus transparan di rest, baru muncul di `focus-visible`. Tidak boleh ada ring permanen.
 - Disabled: hanya `bg` dan `fg` yang ganti ke `bg-disabled` dan `fg-disabled`. Border tetap milik variant. Semua state hover, active, focus harus di-guard dengan `:not(:disabled)`.
-- Motion: hanya `opacity`, `transform`, `background-color`, `border-color`, `outline-color` yang boleh ditransisikan. Dilarang animasiin `width`, `height`, `top`, `left`.
+- Motion: hanya properti di daftar ini yang boleh ditransisikan. Daftar ini adalah hasil keputusan 2026-12-11, setelah cek codegen, bukan tebakan.
+  - Diizinkan tanpa syarat: `opacity`, `transform`, `background-color`, `border-color`, `outline-color`
+  - Diizinkan dengan syarat, pengecualian eksplisit:
+    - `box-shadow`: hanya untuk elevasi Card dan Modal, harus pakai token shadow, durasi `duration-base` atau `duration-slow`, easing `easing-out`. Dilarang untuk elemen lain.
+    - `outline-offset`: hanya untuk focus ring Button dan Input, perubahan maks 2px, harus berpasangan dengan `outline-color`, durasi `duration-fast` atau `duration-base`.
+    - `width`: hanya untuk handle Switch, karena handle itu elemen kecil yang tidak menggeser sibling. Ini utang, target migrasi ke `transform` di P2, tapi untuk sekarang diizinkan dan dicatat, bukan disembunyikan.
+  - Dilarang: `height`, `top`, `left`, dan semua properti layout lain. Tiga pengecualian di atas tidak boleh dipakai sebagai alasan untuk nambah pengecualian baru tanpa keputusan tertulis.
 
 ### 3.4 Behavior parity
 Bandingin perilaku, bukan cuma tampilan diam.
@@ -95,15 +101,17 @@ Tidak boleh ada elemen lain di frame yang sama yang bisa ikut keukur.
 
 ## 5. Toleransi
 
-Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama untuk semua orang.
+Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama untuk semua orang. Keputusan 2026-12-11: yang berlaku adalah angka repo, bukan angka target di dokumen lama. Dokumen lama terlalu longgar di satu tempat dan terlalu ketat di tempat lain.
 
-| Yang diukur | Lolos kalo | Gagal kalo |
-|---|---|---|
-| Geometry: width, height, x, y | Selisih 0 sampai 1px | Selisih lebih dari 1px |
-| Pixel share di screenshot perbandingan | Di bawah 0.5% | Di atas 0.5% |
-| Stroke area dan paint | Di dalam 4%, kasus solid dan paint 0 sampai 1.1% | Di atas 4% |
-| Token | Semua token ke-resolve, tidak ada unresolved | Ada 1 token unresolved |
-| Behavior | Semua event sesuai spec | Ada 1 event yang tidak jalan atau tidak diblokir saat disabled |
+| Yang diukur | Lolos kalo | Gagal kalo | Keterangan |
+|---|---|---|---|
+| Geometry, strict parity: Button, Input, Alert | Selisih 0 sampai 0.5px | Selisih lebih dari 0.5px | Ini angka yang sudah dipakai repo dan sudah lolos di suite. Lebih ketat dari dokumen lama. |
+| Geometry, general parity: komponen lain | Selisih 0 sampai 1px | Selisih lebih dari 1px | Untuk komponen yang belum strict, misal Card, Tabs. |
+| Pixel share di screenshot perbandingan | Di bawah 0.5% | Di atas 0.5% | Ini share pixel yang beda, bukan threshold warna per pixel. |
+| `DIFF_LIMIT` 0.08 di repo | Ini threshold warna per pixel, bukan share | Jangan dibaca sebagai 8% share | Jangan samakan dengan 0.5% di atas. Keduanya dipakai bersamaan: warna per pixel boleh beda sampai 0.08, tapi total pixel yang beda tidak boleh lebih dari 0.5% dari frame. |
+| Stroke area dan paint | Di dalam 4%, kasus solid dan paint 0 sampai 1.1% | Di atas 4% | Residu rasterizer di AGENTS menjelaskan kenapa 0px tidak realistis untuk kasus ini. |
+| Token | Semua token ke-resolve, tidak ada unresolved | Ada 1 token unresolved | Tidak ada toleransi untuk token. |
+| Behavior | Semua event sesuai spec | Ada 1 event yang tidak jalan atau tidak diblokir saat disabled | Tidak ada toleransi untuk behavior. |
 
 Kalo selisih masih di dalam toleransi, statusnya lolos. Kalo di luar toleransi, statusnya gagal, lengkap dengan angka selisihnya.
 
@@ -178,8 +186,8 @@ Kalimat yang dilarang dipakai AI:
 - [ ] DPR 1, viewport tetap, font sudah ke-load
 - [ ] 1 test = 1 state, Light dan Dark dites terpisah
 - [ ] Token parity: 0 unresolved
-- [ ] Geometry parity: selisih 0 sampai 1px
-- [ ] Pixel share: di bawah 0.5%
+- [ ] Geometry parity: strict 0 sampai 0.5px untuk Button, Input, Alert, general 0 sampai 1px untuk yang lain
+- [ ] Pixel share: di bawah 0.5%, `DIFF_LIMIT` 0.08 dibaca sebagai threshold warna per pixel, bukan share
 - [ ] Behavior parity: event sesuai spec, disabled memblokir
 - [ ] Motion: hanya properti yang diizinkan yang ditransisikan, ada `@media (prefers-reduced-motion: reduce)` yang mematikan transisi
 - [ ] Generate: tidak ada master duplikat, yang sudah ada di-skip dan dilaporkan

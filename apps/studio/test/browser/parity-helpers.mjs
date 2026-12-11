@@ -10,7 +10,10 @@ export const PAD = 8;
 // The gates: a layer's box, the outline and the root width, in CSS pixels. The pixel share is recorded under a loose ceiling.
 export const TOLERANCE_PX = 0.5;
 export const ROOT_WIDTH_TOLERANCE_PX = 0.1;
-export const DIFF_LIMIT = 0.08;
+// docs/parity.md §5 (2026-12-11): a colour difference per pixel up to 0.08 (of 1, here 20 of 255) is the same; the share of pixels that
+// differ may not exceed 0.5% of the frame. The residue of the rasterizer (AGENTS.md) is inside that share.
+export const COLOUR_TOLERANCE = Math.round(0.08 * 255);
+export const PIXEL_SHARE_LIMIT = 0.005;
 
 /**
  * The testing file with its stage moved to an isolated page: the Testing page keeps one empty frame far from the canvas's centre, so
@@ -224,7 +227,7 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     if (!play) return { failures: [label + ': Play draws no component'] };
     const { rows, unmapped } = compare(canvas, play);
     const ignore = await placeholderRects(page, id, PAD);
-    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: PAD * 2, tolerance: 24, ignore });
+    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: PAD * 2, tolerance: COLOUR_TOLERANCE, ignore });
     // The outline is the root's own box: both sides' width and height from the boxes, not the pixel edges of the shots (a half-pixel sub-pixel
     // position moves a pixel edge by up to 0.7px while the boxes agree within 0.02px).
     const boxEdges = { found: true, delta: Math.max(Math.abs(rows[0].canvas.w - rows[0].play.w), Math.abs(rows[0].canvas.h - rows[0].play.h)) };
@@ -235,7 +238,7 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     const rootRow = rows[0];
     if (Math.abs(rootRow.canvas.w - rootRow.play.w) > rootTolerance) failures.push(label + ': root width ' + rootRow.canvas.w.toFixed(4) + ' on the canvas, ' + rootRow.play.w.toFixed(4) + ' in Play');
     if (diff.sizeA.join() !== diff.sizeB.join()) failures.push(label + ': canvas and Play crops differ in size');
-    else if (diff.changed / diff.pixels > DIFF_LIMIT) failures.push(label + ': ' + (100 * diff.changed / diff.pixels).toFixed(1) + '% of pixels differ');
+    else if (diff.changed / diff.pixels > PIXEL_SHARE_LIMIT) failures.push(label + ': ' + (100 * diff.changed / diff.pixels).toFixed(1) + '% of pixels differ');
     for (const row of rows) {
         if (row.missing) failures.push(label + ': ' + row.name + ' is on the canvas but not in Play');
         else if (row.delta > tolerance) failures.push(label + ': ' + row.name + ' differs by ' + row.delta + 'px (canvas ' + JSON.stringify(row.canvas) + ', Play ' + JSON.stringify(row.play) + ')');
