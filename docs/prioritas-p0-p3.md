@@ -1,0 +1,335 @@
+# prioritas-p0-p1-p2-p3.md — Prioritas Build Midas Design System
+
+> P0, P1, P2, P3 itu bukan label penting atau tidak penting.
+> Itu urutan bangun biar Generate Design System bisa 1 klik, tidak macet di tengah, dan tidak bikin duplikat.
+> Ant Design tidak punya label ini. Ini prioritas Midas.
+
+## 1. Cara nilai: 4 sumbu
+
+Satu komponen naik atau turun prioritas dinilai pake 4 sumbu ini, bukan 1 sumbu.
+
+### 1.1 Frekuensi
+Seberapa sering komponen itu ada di halaman beneran, misal halaman bank, CMS, dashboard.
+
+- Tiap halaman ada: nilai tinggi
+- Sering tapi tidak tiap halaman: nilai menengah
+- Jarang atau khusus: nilai rendah
+
+### 1.2 Ketergantungan
+Siapa yang nungguin siapa.
+
+- Kalo banyak komponen lain nungguin dia, dia harus duluan.
+- Kalo dia nungguin komponen lain, dia tidak bisa duluan.
+- Contoh: DatePicker nungguin Input + Popover + Button, jadi DatePicker tidak bisa sebelum ketiganya beres.
+
+### 1.3 Statis vs perilaku
+Ini yang nentuin cepat atau lama.
+
+- **Statis:** bisa dari desain saja. Button, Badge, Card, Avatar, Alert, EmptyState, Divider, ListItem, tampilan Table, Skeleton.
+- **Berperilaku:** butuh logika tulisan tangan. Select, MultiSelect, DatePicker, Dialog, Drawer, Popover, DropdownMenu, Tabs, Accordion, Tooltip, Toast, Combobox. Butuh buka tutup, keyboard, focus trap, posisi overlay, controlled state.
+
+Statis dibikin duluan di dalam level yang sama, buat validasi Generate jalan. Baru perilaku yang berat.
+
+### 1.4 Cakupan
+Satu level harus cukup buat ngetes end to end, tapi tidak kebanyakan sampai Generate lama dan susah debug.
+
+- Kalo level terlalu kecil, DS bolong, Play tidak bisa dites 1 halaman penuh.
+- Kalo level terlalu besar, 1 template gagal, semua berhenti.
+
+## 2. Ringkasan level
+
+| Level | Nama | Fungsi | Kalo belum beres |
+|---|---|---|---|
+| P0 | Foundations | Semua komponen nungguin ini | Generate tidak bisa jalan |
+| P1 | Inti | Bisa bikin 1 halaman penuh: login, list, detail, form, konfirmasi, navigasi | DS bolong, Play tidak bisa dites end to end |
+| P2 | Umum | Perilaku menengah, overlay, perluasan form | Halaman bisa jalan, tapi interaksi belum lengkap |
+| P3 | Nanti | Jarang, khusus, kompleks, butuh lib luar | Halaman tetap jalan, cuma fitur khusus belum ada |
+
+## 3. P0 — Foundations
+
+P0 itu bukan komponen. P0 itu variabel dan aturan dasar yang dipakai semua komponen.
+
+Kalo P0 belum beres, jangan Generate P1. Hasilnya pasti drift, tiap komponen ngarang nilainya sendiri.
+
+### 3.1 Koleksi yang wajib ada di P0
+
+| Koleksi | Isi | Catatan |
+|---|---|---|
+| Warna Primitif | Nilai mentah, misal `#1F4FE0`, `#FFFFFF`, `#000000` | Tidak boleh alias ke komponen |
+| Warna Semantik | Alias ke primitif pake nama Ant Design, misal `colorPrimary`, `colorError`, `colorBg` | Ini yang dipakai komponen |
+| Tipografi | Font family, font size, line height berpasangan, weight | Line height selalu px yang berpasangan dengan font size, bukan rasio |
+| Spacing | Skala spacing, misal 4, 8, 12, 16, 24, 32 | Dipakai padding, gap, margin |
+| Radius | Skala radius | Dipakai semua komponen |
+| Border | Border width, border style dasar | 1px untuk semua komponen, sesuai Ant Design |
+| Z-index | Lapisan overlay | Modal di atas Drawer, Drawer di atas Popover, dst |
+| Shadow | Shadow per level | Jangan bikin shadow per komponen |
+| Icon Size | Ukuran ikon per Size | Ikon ngikut Size komponen |
+| Motion Duration | Lihat 3.2 | Baru naik dari P3 ke P0 |
+| Motion Easing | Lihat 3.2 | Baru naik dari P3 ke P0 |
+
+### 3.2 Motion di P0
+
+Dulu motion ditaro di P3. Itu yang bikin Midas sekarang tidak punya variabel motion, dan Generate ngasilin DS yang diam seperti WDS lama.
+
+Motion naik ke P0 karena motion itu global. Kalo Generate dulu tanpa motion, tiap komponen bakal ngarang durasinya sendiri, dan benerinnya harus edit 1-1 semua master.
+
+Bentuknya 2 koleksi global, bukan per komponen. Jangan bikin `Button/duration` atau `Modal/duration`.
+
+**Koleksi: Motion Duration**
+
+| Variable | Nilai | Dipake buat |
+|---|---|---|
+| `duration-fast` | `100` | Checkbox check, Badge dot, Switch knob |
+| `duration-base` | `200` | Button hover, pressed, Input focus, Tabs ink bar, Table row hover, Select option |
+| `duration-slow` | `300` | Modal, Drawer, Toast masuk keluar, Dropdown |
+
+**Koleksi: Motion Easing**
+
+| Variable | Nilai | Dipake buat |
+|---|---|---|
+| `easing-out` | `cubic-bezier(0.215, 0.61, 0.355, 1)` | Hampir semua feedback, default |
+| `easing-in-out` | `cubic-bezier(0.645, 0.045, 0.355, 1)` | Modal, Drawer, yang masuk keluar |
+| `easing-linear` | `linear` | Spinner putar, progress |
+
+Total 6 variabel. Jangan ditambah dulu.
+
+Nama CSS:
+
+- `--motion-duration-fast`, `--motion-duration-base`, `--motion-duration-slow`
+- `--motion-easing-out`, `--motion-easing-in-out`, `--motion-easing-linear`
+
+Mode Light dan Dark isinya sama persis. Motion tidak berubah karena tema.
+
+Aturan pakai di template:
+
+- Yang boleh ditransisikan hanya `opacity`, `transform`, `background-color`, `border-color`, `outline-color`.
+- Dilarang animasiin `width`, `height`, `top`, `left`.
+- Motion tidak digambar di canvas. Canvas hanya gambar bg dan border. Motion hanya hidup di Play dan export.
+- Wajib ada di export:
+
+```css
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+```
+
+Contoh pakai di codegen:
+
+```css
+.button {
+  transition: background-color var(--motion-duration-base) var(--motion-easing-out),
+              border-color var(--motion-duration-base) var(--motion-easing-out);
+}
+
+.modal {
+  transition: opacity var(--motion-duration-slow) var(--motion-easing-out),
+              transform var(--motion-duration-slow) var(--motion-easing-in-out);
+}
+```
+
+Urutan tambahin motion:
+
+1. Masukin 6 variabel ke `base-snapshot.json`, biar Generate base bikin otomatis dalam 1 transaksi idempotent. Jangan bikin manual 1-1 tiap file baru.
+2. Tambahin tokenKind baru: `duration` dan `easing`. Kalo tidak ada, Diagnostics akan bilang `no-kind`.
+3. Buktiin di Button + Modal dulu. Kalo 2 itu jalan di Play dan export dan parity lolos, baru tempel ke template lain.
+4. Baru jalanin Generate P1.
+
+### 3.3 Aturan P0
+
+- P0 harus 100 persen beres sebelum P1.
+- P0 tidak boleh punya dependensi ke komponen. Komponen yang depend ke P0, bukan sebaliknya.
+- Nilai P0 tidak boleh diubah di tengah P1 tanpa run ulang parity semua komponen P1 yang sudah lolos.
+
+## 4. P1 — Inti, dibuat dulu
+
+P1 itu minimal tapi lengkap. Dengan P1 saja, lo sudah bisa bikin:
+
+Login, List, Detail, Form, Konfirmasi, Navigasi.
+
+Kalo P1 kurang dari itu, DS bolong. Kalo P1 kebanyakan, Generate lama dan susah debug.
+
+### 4.1 Daftar P1
+
+Urutan di dalam P1 juga penting: statis dulu, baru perilaku, baru yang kompleks tapi wajib.
+
+**Batch P1-A: Statis, fondasi visual**
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Button | Dipakai di semua halaman, ditungguin hampir semua komponen lain | P0 |
+| Badge / Tag | Status, label, count, ada di tiap list dan detail | P0 |
+| Card | Wadah detail, dashboard, list | P0, Button |
+| Alert | Feedback error, warning, success, info | P0 |
+| Avatar | List user, header, komentar | P0 |
+| Divider | Pemisah section, list | P0 |
+| Typography: Text, Title, Paragraph, Link | Semua teks di semua halaman | P0 |
+| EmptyState | List kosong, search kosong | P0, Button |
+| Skeleton | Loading list dan detail | P0 |
+| Spin | Loading inline dan halaman | P0, Motion P0 |
+
+**Batch P1-B: Form inti**
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Input | Semua form butuh Input | P0, Button untuk clear dan count |
+| Checkbox | Form, filter, Table selection | P0 |
+| Radio | Form pilihan 1 | P0 |
+| Switch | Form on off, settings | P0 |
+| Select | Form pilihan, filter, Table filter | P0, Input, Popover, Button |
+| FormItem | Wadah label, error, help untuk semua Input | P0, Input, Select |
+
+**Batch P1-C: Struktur dan list, wajib tapi berat**
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Table | Halaman bank tanpa Table tidak jalan, walau kompleks tetap P1 | P0, Button, Checkbox, Badge, Pagination, Input |
+| Pagination | Pasangan Table, list panjang | P0, Button |
+| Tabs | Detail, settings, list tab | P0, Button |
+| Modal / Dialog | Konfirmasi, form kecil, detail | P0, Button, Motion P0 |
+| Menu / SideNavbar | Navigasi utama | P0 |
+| Breadcrumb | Navigasi detail | P0 |
+| Layout | Kerangka halaman: header, sider, content, footer | P0, Menu |
+| DropdownMenu | Aksi di Table row, header, Card | P0, Button |
+
+### 4.2 Kenapa Table dan Select tetap P1 walau susah
+
+Karena frekuensi dan ketergantungan menang atas kompleksitas.
+
+- Table susah, tapi halaman bank tanpa Table tidak ada gunanya.
+- Select susah karena butuh perilaku, tapi form tanpa Select tidak lengkap.
+
+Kalo lo turunin Table ke P2 karena susah, P1 lo jadi tidak bisa bikin halaman list bank. Generate P1 jadi tidak ada gunanya.
+
+### 4.3 Aturan P1
+
+- P1 harus bisa bikin 1 halaman penuh tanpa P2 dan P3.
+- P1 tidak boleh depend ke P2 atau P3. Kalo ada depend ke P2, berarti komponen itu salah level, harus naik ke P1 atau depend-nya diputus.
+- P1 dibikin batch per batch, bukan sekaligus 20 komponen. Batch A lolos parity dulu, baru Batch B.
+
+## 5. P2 — Umum
+
+P2 itu perluasan. Halaman bisa jalan tanpa P2, tapi interaksi belum lengkap.
+
+P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
+
+### 5.1 Daftar P2
+
+**Overlay dan perilaku menengah**
+
+| Komponen | Kenapa P2, bukan P1 | Tergantung ke |
+|---|---|---|
+| Drawer | Mirip Modal, tapi frekuensi lebih rendah dari Modal | P0, Modal, Button, Motion P0 |
+| Popover | Dipakai untuk info tambahan, tidak tiap halaman | P0, Button, Motion P0 |
+| Tooltip | Info kecil saat hover, frekuensi menengah | P0 |
+| Toast / Message / Notification | Feedback setelah aksi, tidak tiap halaman | P0, Button, Motion P0 |
+| Dropdown lanjutan: Cascader | Form khusus, tidak tiap form | P0, Select, Input |
+
+**Form lanjutan**
+
+| Komponen | Kenapa P2 | Tergantung ke |
+|---|---|---|
+| MultiSelect | Perluasan Select, frekuensi lebih rendah dari Select | P1 Select, Badge, Input |
+| DatePicker | Form tanggal, perlu kalender, frekuensi menengah | P1 Input, Popover, Button |
+| TimePicker | Form jam, mirip DatePicker | P1 Input, Popover |
+| Upload | Form file, perlu drag, preview, progress | P1 Button, Progress P2 |
+| Autocomplete / Combobox | Input + Dropdown, perilaku keyboard berat | P1 Input, DropdownMenu |
+| Slider untuk form | Form range, frekuensi rendah | P0 |
+| Steps / Stepper | Form multi langkah, wizard | P0, Button |
+| Accordion / Collapse | List yang bisa dibuka tutup | P0 |
+| Tree | Navigasi hirarki, file tree, org tree | P0, Checkbox |
+
+**Lainnya**
+
+| Komponen | Kenapa P2 | Tergantung ke |
+|---|---|---|
+| Progress | Loading, upload, form progress | P0, Motion P0 |
+| ListItem / List | List custom, bukan Table | P0, Avatar, Button |
+| Statistic | Angka besar di dashboard | P0 |
+| Timeline | Riwayat, aktivitas | P0 |
+| Segmented | Pilihan tab kecil, filter | P0, Button |
+
+### 5.2 Aturan P2
+
+- P2 boleh depend ke P1 dan P0, tidak boleh depend ke P3.
+- P2 dibikin setelah P1 lolos parity. Kalo P1 belum lolos, jangan mulai P2, nanti fix P1 akan merembet ke P2.
+
+## 6. P3 — Nanti
+
+P3 itu jarang, khusus, atau butuh lib luar. Halaman tetap jalan tanpa P3.
+
+Jangan masukin P3 ke Generate awal. Generate awal yang kebanyakan P3 akan lama, susah debug, dan 1 gagal akan menghentikan semua.
+
+### 6.1 Daftar P3
+
+| Komponen | Kenapa P3 | Tergantung ke |
+|---|---|---|
+| Chart | Bukan bagian inti DS, butuh lib chart, frekuensi rendah di halaman bank admin | P0, Card, Tooltip, EmptyState |
+| Rating / Rate | Review, feedback, jarang di bank | P0 |
+| Image / Image Preview | Galeri, preview gambar | P0, Modal |
+| Carousel | Landing, promo, bukan inti admin | P0, Button |
+| Calendar | Jadwal penuh, bukan sekadar DatePicker | P0, Badge |
+| Transfer | Pindah item 2 kolom, kasus khusus | P0, Button, Checkbox, Input |
+| Command Palette | Search global, fitur power user | P0, Input, ListItem, Dialog |
+| Mentions | Komentar, editor, kasus khusus | P0, Input |
+| QRCode | Share, auth, kasus khusus | P0 |
+| Watermark | Proteksi dokumen, kasus khusus | P0 |
+| Tour / Onboarding | Walkthrough produk, jarang dipakai setelah onboarding | P0, Popover, Button |
+| Splitter | Layout 2 panel yang bisa di-resize, kasus khusus | P0 |
+| Anchor | Navigasi dalam halaman panjang, kasus khusus | P0 |
+
+### 6.2 Aturan P3
+
+- P3 boleh depend ke P1, P2, P0.
+- P3 dibikin kalo produk sudah butuh beneran, bukan karena mau lengkap.
+- Kalo di produk lo ternyata 1 komponen P3 dipakai di tiap halaman, naikkan komponen itu ke P1. Contoh: kalo di Modula ternyata Chart ada di tiap halaman dashboard bank, Chart naik dari P3 ke P1. Konsekuensinya Generate jadi lebih berat, itu sah.
+
+## 7. Cara mindahin komponen antar level
+
+P1, P2, P3 bukan hukum Ant Design. Ini prioritas buat produk lo. Mindahin itu boleh, asal pake 2 pertanyaan ini:
+
+1. Komponen itu ada di tiap halaman produk lo atau tidak?
+2. Ada komponen lain yang nungguin dia atau tidak?
+
+Kalo jawabannya iya di dua-duanya, dia harusnya P1, bukan P2 atau P3.
+
+Kalo jawabannya tidak di dua-duanya, turunin ke P2 atau P3, jangan dipaksain di P1 biar keliatan lengkap.
+
+Yang dilarang: mindahin P1 ke P2 cuma karena komponennya susah. Susah bukan alasan turun level. Table susah tapi tetap P1.
+
+## 8. Urutan Generate yang benar
+
+1. **P0 dulu.** Pastikan semua koleksi P0 ada, termasuk 6 variabel Motion. Cek token unresolved = 0.
+2. **Generate P1 Batch A.** Statis dulu. Run parity. Lolos, baru lanjut.
+3. **Generate P1 Batch B.** Form inti. Run parity. Lolos, baru lanjut.
+4. **Generate P1 Batch C.** Table, Pagination, Tabs, Modal, Menu, Layout. Run parity. Lolos, baru P1 dianggap beres.
+5. **Generate P2.** Setelah P1 beres semua. Run parity per komponen.
+6. **Generate P3.** Hanya kalo produk butuh. Jangan Generate P3 cuma buat lengkap.
+
+Aturan Generate, lihat `parity.md`:
+
+- List dulu master yang sudah ada, skip yang sudah ada, hanya bikin yang belum ada.
+- Generate idempotent: dijalanin 2 kali hasilnya sama, tidak nambah duplikat.
+- Laporkan mana yang dibuat baru, mana yang di-skip, mana yang di-update binding-nya.
+
+## 9. Checklist sebelum naik level
+
+**Naik dari P0 ke P1, cek:**
+- [ ] Semua koleksi P0 ada, termasuk Motion 6 variabel
+- [ ] Token unresolved = 0
+- [ ] Motion dipakai di Button dan Modal sebagai bukti, dan parity lolos
+
+**Naik dari P1 ke P2, cek:**
+- [ ] P1 bisa bikin 1 halaman penuh tanpa P2
+- [ ] Semua komponen P1 lolos parity: token, geometry, style, behavior
+- [ ] Tidak ada komponen P1 yang depend ke P2 atau P3
+
+**Naik dari P2 ke P3, cek:**
+- [ ] P2 lolos parity
+- [ ] P3 yang mau dibikin sudah ada kebutuhan produknya, bukan cuma mau lengkap
+
+---
+
+**Ringkasan 1 kalimat:** P0 itu fondasi yang ditunggu semua orang, P1 itu yang bikin 1 halaman bisa jalan, P2 itu perluasan interaksi, P3 itu yang dibikin kalo produk beneran butuh.

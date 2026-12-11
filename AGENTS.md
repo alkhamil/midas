@@ -8,7 +8,8 @@
 - The engine is generic and schema-driven; no per-component code in the engine.
 - Strict: no legacy, no migration shims; old files are regenerated.
 - Source of truth for decisions is `docs/behavior-spec.md`; it wins over the roadmap.
-- Plan: `docs/roadmap.md`.
+- Plan: `docs/roadmap.md`. Component order and levels P0 to P3: `docs/prioritas-p0-p3.md`. Parity rules: `docs/parity.md`.
+- Priority (2026-12-11): P0 must be complete before P1 is generated. Motion P0 (Motion Duration and Easing collections, tokenKinds `duration` and `easing`) is not built yet; see `docs/roadmap.md`.
 
 ## Permanent rules
 

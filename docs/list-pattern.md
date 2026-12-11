@@ -1,6 +1,6 @@
 # Pola daftar (list pattern): catatan konsep
 
-Status: Langkah 1 (konsep) selesai. Langkah 2 dibangun: `count` (slot), `currentOf` (slot) dan `index` (prop teks) di skema, validator, `box-count.js` (`countPlan`, `isCurrentIndex`), dan `syncCount` di midas.js. Pagination memakai box `pages` dengan Pagination Item; Breadcrumb tanpa perubahan engine. Belum dicek di browser pane. Acuan: `docs/fase-1-gaps.md`, `docs/slots.md`, `docs/behavior-spec.md`.
+Status: Langkah 1 (konsep) selesai. Langkah 2 dibangun: `count` (slot), `currentOf` (slot) dan `index` (prop teks) di skema, validator, `box-count.js` (`countPlan`, `isCurrentIndex`), dan `syncCount` di midas.js. Pagination memakai box `pages` dengan Pagination Item; Breadcrumb tanpa perubahan engine. Belum dicek di browser pane. Acuan: `docs/roadmap.md`, `docs/slots.md`, `docs/behavior-spec.md`.
 
 Perubahan dari konsep: Pagination kehilangan `position` (Start, Mid, End) dan dimming ujung (`atStart`, `atEnd`) karena keduanya bergantung pada posisi; elipsis belum dibuat. Item diberi teks dari indeks lewat sync, jadi edit teks item di canvas ditimpa sync berikutnya (belum ditolak).
 
@@ -58,7 +58,7 @@ Fungsi murni (builder-core, diuji): `countPlan(current, wanted)` (tambah atau ha
 
 ## 5. Keputusan yang bertabrakan dengan dokumen lain
 
-1. **Radio Group**: `docs/fase-1-gaps.md` baris 20 masih merencanakan `options` data-driven untuk Radio Group. Itu bertentangan dengan keputusan user 2026-11-26 (satu nilai dari Radio yang eksklusif, bukan daftar opsi). **Usulan: keputusan user tetap; baris itu diubah saat Langkah 2 selesai.** Pola ini tidak mengubah Radio Group.
+1. **Radio Group**: catatan lama (sudah dihapus dari repo) merencanakan `options` data-driven untuk Radio Group. Itu bertentangan dengan keputusan user 2026-11-26 (satu nilai dari Radio yang eksklusif, bukan daftar opsi). **Usulan: keputusan user tetap; baris itu diubah saat Langkah 2 selesai.** Pola ini tidak mengubah Radio Group.
 2. **Canvas menampilkan semua item.** Keputusan 4 dan 7 di `slots.md` (List): canvas menggambar item sekali, copy hanya di Play dan export. Pola ini membalik itu untuk box dengan `count`: Pagination harus menampilkan N tombol di canvas, karena canvas adalah sumber kebenaran dan tidak ada layer tersembunyi. **Usulan: List tetap seperti sekarang (box dengan dua item, tanpa `count`), jadi keputusan 4 dan 7 tetap berlaku untuk List. Box dengan `count` hanya dipakai Pagination.** Perlu konfirmasi user.
 3. **Pagination lama** (teks halaman, tanpa tombol): berubah menjadi tombol. Itu sesuai spec, bukan keputusan baru.
 

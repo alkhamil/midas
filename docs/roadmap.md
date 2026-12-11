@@ -1,6 +1,6 @@
 # Midas Roadmap
 
-Diperbarui 2026-12-01 dari kondisi kode (`AGENTS.md`, `docs/behavior-spec.md`, `docs/slots.md`, `docs/prototype-spec.md`, `docs/rust-plan.md`). Kalau ada yang beda, dokumen-dokumen itu yang menang.
+Diperbarui 2026-12-11 dari kondisi kode (`AGENTS.md`, `docs/behavior-spec.md`, `docs/slots.md`, `docs/prototype-spec.md`, `docs/rust-plan.md`). Kalau ada yang beda, dokumen-dokumen itu yang menang. Urutan level komponen (P0 sampai P3) ada di [prioritas-p0-p3.md](prioritas-p0-p3.md); aturan parity ada di [parity.md](parity.md).
 
 Urutan fase: **0 → 1 → 2 → 3 → 4**. Fase berikutnya baru mulai kalau exit criteria fase sebelumnya terpenuhi.
 
@@ -18,6 +18,25 @@ Legenda: `[x]` = kode ada dan teruji unit test; `[ ]` = belum; catatan "browser"
 - Tiap perubahan yang menambah aturan, lokasi file, atau known issue: update `AGENTS.md` 1 sampai 3 baris.
 
 ---
+
+## Prioritas P0 sampai P3 (audit 2026-12-11)
+
+Aturan naik level dan isi tiap level ada di [prioritas-p0-p3.md](prioritas-p0-p3.md). Bagian ini mencatat keadaan kode terhadap dokumen itu.
+
+**P0 (Foundations): belum 100%.** Sudah ada: Primitives, Semantic (nama Ant), Typography, spacing (`space-*`), radius, border, icon size, dan token effect (shadow).
+
+- [ ] Motion Duration (`duration-fast`, `duration-base`, `duration-slow`) dan Motion Easing (`easing-out`, `easing-in-out`, `easing-linear`) sebagai koleksi global. Belum ada: `base-snapshot.json` hanya punya Primitives, Semantic, dan Typography, dan tidak ada tokenKind `duration` atau `easing`. Motion sekarang ditulis per template (konstanta antd di `codegen.js`).
+- [ ] Z-index (lapisan overlay) dan level shadow: belum dicek.
+
+Karena P0 belum selesai, Generate P1 Batch C dan semua P2 belum boleh dianggap beres (`prioritas-p0-p3.md` §3.3 dan §8).
+
+**P1 (inti), menurut `prioritas-p0-p3.md` §4.1:**
+
+| Batch | Sudah ada (template) | Belum ada |
+|---|---|---|
+| A statis | Button, Tag, Badge, Card, Alert, Avatar, Divider, Text, Title, Paragraph, Link, Empty, Skeleton, Spin | |
+| B form | Input, Checkbox, Radio, Switch, Select (dropdown lewat popup generik), FormItem (schema saja, tanpa validasi) | |
+| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb | Menu/SideNavbar, Layout, DropdownMenu |
 
 ## Fase 0: Stabilisasi (sebelum component baru)
 
@@ -58,7 +77,7 @@ Referensi struktur: `D:\antd-ref\components\<nama>` (read-only).
 | A | Radio Group | 🟡 Satu nilai dari Radio eksklusif di kotak opsi (2026-11-26, keputusan user). Klik di Play dan pilihan di canvas mengosongkan yang lain. Browser lulus (`radio-group.browser.test.mjs`). Plus sudah ada (batch `addable`, mulai dengan dua Radio). Belum: prop `options` dan `value` berbasis data, export state pilihan. |
 | 1b | Toast (`antd-toast`, P1) | 🟡 Kode, template, unit test (2026-12-07): Type, Size, judul, deskripsi, aksi (Button), tutup, tanpa border dengan shadow. Penempatan dan durasi auto-close belum (perilaku Play, belum ada di engine). Parity browser belum dijalankan. |
 | 1c | Select dropdown (2026-12-07) | 🟡 Popup generik (`popups`, `prototype/popup.js`): trigger membuka daftar di Play, ditutup klik luar, Escape, pilihan, dan tombol panah. Belum: MultiSelect, ekspor klik luar dan tombol, kontrol Open di panel Behavior. Navigasi keyboard di daftar (panah, Home, End, Enter, Escape). Parity browser belum lulus: tes macet karena stall rAF setelah edit (lihat AGENTS.md, 2026-12-07). |
-| 5+ | Select, Table, dll. | ❌ Belum ada template. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Daftar lengkap dan urutan ada di `docs/specs/web-components.md` (P1 dulu). |
+| 5+ | Select, Table, dll. | ✅ Select (`antd-select`) dan Table (`antd-table`, parsial) ada. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Belum ada: Menu/SideNavbar, Layout, DropdownMenu (lihat bagian Prioritas di atas). |
 
 Per component, selesai kalau:
 - [ ] Schema JSON (collections, persistent props, slots, features)
@@ -72,7 +91,7 @@ Per component, selesai kalau:
 
 Catatan: Input (batch 1) memenuhi semua item kode di atas. Item browser tetap terbuka untuk semua component.
 
-**Exit:** semua component P1 di `docs/specs/web-components.md` punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: component P1 yang belum ada (Select, Table, dan lainnya, lihat batch 5+). Dialog dan Tabs sudah ada.
+**Exit:** semua component P1 menurut `prioritas-p0-p3.md` §4.1 punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: Menu/SideNavbar, Layout, DropdownMenu, dan motion P0 (lihat bagian Prioritas di atas).
 
 ---
 

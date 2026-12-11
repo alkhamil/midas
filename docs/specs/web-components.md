@@ -4,7 +4,7 @@ Acuan untuk desainer dan developer tentang komponen web design system Midas.
 
 - **Props** berasal dari desain: variant, component property, slot.
 - **Events** tidak ada di desain. Ditulis developer atau datang dari kit perilaku.
-- Prioritas: **P1** inti (dibuat dulu), **P2** umum, **P3** nanti.
+- Prioritas: **P1** inti (dibuat dulu), **P2** umum, **P3** nanti. Aturan level yang berlaku sekarang ada di `docs/prioritas-p0-p3.md`; bagian "Urutan pengerjaan" di bawah sudah tidak dipakai.
 - Semua komponen punya `className`, `style`, dan `testId`; tidak diulang di tabel.
 
 ## Aturan umum

@@ -8,7 +8,9 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 |---|---|
 | [../AGENTS.md](../AGENTS.md) | Aturan kerja untuk agen dan kontributor: prinsip, aturan permanen, keputusan, catatan kode, known issues. |
 | [behavior-spec.md](behavior-spec.md) | Spesifikasi Behavior engine. Sumber kebenaran keputusan. Dibaca sebelum setiap tugas engine. |
-| [roadmap.md](roadmap.md) | Rencana fase 0 sampai 4 dan status tiap item (diperbarui 2026-12-01). |
+| [roadmap.md](roadmap.md) | Rencana fase 0 sampai 4 dan status tiap item, termasuk audit P0 sampai P3 (diperbarui 2026-12-11). |
+| [prioritas-p0-p3.md](prioritas-p0-p3.md) | Urutan bangun komponen dan variabel: P0 Foundations, P1 inti, P2 umum, P3 nanti. Aturan naik level. |
+| [parity.md](parity.md) | Aturan parity canvas, Play, dan export: toleransi, fixture, dan aturan Generate tanpa duplikat. |
 | [../GLOSSARY.md](../GLOSSARY.md) | Istilah domain: template, slot, variant, instance, library, dan lainnya. |
 
 ## Panduan pemakaian dan operasi
@@ -34,7 +36,6 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 | [table.md](table.md) | Table: sel, baris, sort, kolom, dan langkah berikutnya. | Dibangun sebagian; belum di browser. |
 | [prototype-spec.md](prototype-spec.md) | Tab Prototype: interaksi, aksi, overlay, variabel. | Dibangun sebagian (lihat Status di dokumen). |
 | [react-package.md](react-package.md) | Paket React dari library, registry npm, dan situs dokumentasi. | Ada di server. |
-| [fase-1-gaps.md](fase-1-gaps.md) | Komponen Fase 1 yang belum sesuai spec, per baris. | Catatan kerja. |
 
 ## Rencana, studi, dan rancangan (belum dibangun sepenuhnya)
 
@@ -56,7 +57,7 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 |---|---|
 | [specs/development-spec.md](specs/development-spec.md) | Arsitektur, library, behavior engine, model data, API server, dan akses (kondisi saat ini). |
 | [specs/workflow.md](specs/workflow.md) | Alur end-to-end dari design system sampai update library. |
-| [specs/web-components.md](specs/web-components.md) | Daftar komponen web dan prioritasnya (P1 dan seterusnya). Sebagian sudah dibangun. |
+| [specs/web-components.md](specs/web-components.md) | Daftar komponen web dan props. Urutan kerja ada di `prioritas-p0-p3.md`. |
 | [specs/essential-components.md](specs/essential-components.md) | Komponen esensial dan status tiap item. |
 
 ## Lain-lain
@@ -66,4 +67,3 @@ Dokumen dikelompokkan menurut status. Kalau ada yang bertentangan dengan kode, k
 | [agents/issue-tracker.md](agents/issue-tracker.md) | Issue tracker: GitHub Issues di `alkhamil/midas` lewat `gh`. |
 | [agents/domain.md](agents/domain.md) | Cara skill membaca dokumen domain (`GLOSSARY.md`, `docs/adr/`). |
 | [../scripts/ant-design/README.md](../scripts/ant-design/README.md) | Membangun `Ant Design.midas` sebagai design system. |
-| [../plan.md](../plan.md) | Rencana 2026-10-29 dari branch lain. Sudah digantikan `roadmap.md`. |

@@ -161,4 +161,4 @@ Open (cause not proven):
 - Undo history at 0 after a batch landed (1 run, earlier): not reproduced; the only code that clears the history is `loadIntoEditor`.
 - Two `ui-craft-detect` hook findings on `storage.js` and `midas.js` (aria, z-index, placeholders) are on code this work did not touch; treated as false positives.
 
-Next: Fase 1 of `docs/roadmap.md` (component schema, templates and behavior), gap list in `docs/fase-1-gaps.md`. Read `docs/behavior-spec.md` Status before starting.
+Next: Fase 1 of `docs/roadmap.md` (component schema, templates and behavior), P1 audit in `docs/roadmap.md`. Read `docs/behavior-spec.md` Status before starting.
