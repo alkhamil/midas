@@ -7,6 +7,8 @@ import { ARTIFACTS, ROOT, cornerColour, edgeCheck, integerClip, pixelDiff, settl
 export const FIXTURE = resolve(ROOT, 'testing.midas');
 // The pair crops: the root's box plus this padding, the same in both shots. Both are taken at zoom 1 (one document unit per CSS pixel).
 export const PAD = 8;
+// Both crops of a pair are the root's own box: the frame is the stage, so a pad would be clipped on one side only (the canvas has room outside the frame, Play does not).
+export const CROP_PAD = 0;
 // The gates: a layer's box, the outline and the root width, in CSS pixels. The pixel share is recorded under a loose ceiling.
 export const TOLERANCE_PX = 0.5;
 export const ROOT_WIDTH_TOLERANCE_PX = 0.1;
@@ -113,7 +115,7 @@ export const canvasTree = (page, rootId) => page.evaluate(rootId => {
  * Opens Play on the instance (selected), measures its elements relative to its root, saves a screenshot of the root's Play element to
  * `name`, and closes Play. Animations are read at rest.
  */
-export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff') {
+export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff', pad = PAD) {
     await page.evaluate(id => window.midas.select([id]), rootId);
     await page.locator('#play').click();
     await page.waitForSelector('.play-overlay');
@@ -163,7 +165,7 @@ export async function playTree(page, rootId, name, clipSize = null, background =
         // into view: at the bottom edge the shot's padding runs past the viewport and is cut short.
         await page.locator(`.play-overlay [data-node-id="${rootId}"]`).evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }));
         const r = await page.locator(`.play-overlay [data-node-id="${rootId}"]`).boundingBox();
-        await page.screenshot({ path: resolve(ARTIFACTS, `${name}-play.png`), clip: { ...integerClip({ x: r.x, y: r.y, w: r.width, h: r.height }, PAD), ...(clipSize ? { width: clipSize.width, height: clipSize.height } : {}) } });
+        await page.screenshot({ path: resolve(ARTIFACTS, `${name}-play.png`), clip: { ...integerClip({ x: r.x, y: r.y, w: r.width, h: r.height }, pad), ...(clipSize ? { width: clipSize.width, height: clipSize.height } : {}) } });
     }
     // Esc closes Play: the close button is hidden with the chrome.
     await page.keyboard.press('Escape');
@@ -222,21 +224,21 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     await page.evaluate(() => window.midas.select([]));
     await page.mouse.move(2, 2);
     await settle(page, 3);
-    const canvasShot = await shotNode(page, id, pair + '-canvas', PAD, 1);
+    const canvasShot = await shotNode(page, id, pair + '-canvas', CROP_PAD, 1);
     const canvas = await canvasTree(page, id);
     // A root with no fill shows the canvas stage behind it, so Play's viewport takes the same colour when `matchBackdrop` is set: the diff then compares the
     // component's ink, not two different backgrounds.
     const background = matchBackdrop ? await cornerColour(browser, canvasShot.file) : '#ffffff';
     // The canvas sets the crop size: both shots are the same size, so a width that rounds across a whole pixel cannot differ between them.
-    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background);
+    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background, CROP_PAD);
     if (!play) return { failures: [label + ': Play draws no component'] };
     const { rows, unmapped } = compare(canvas, play);
-    const ignore = await placeholderRects(page, id, PAD);
-    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: PAD * 2, tolerance: COLOUR_TOLERANCE, ignore });
+    const ignore = await placeholderRects(page, id, CROP_PAD);
+    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: CROP_PAD * 2, tolerance: COLOUR_TOLERANCE, ignore });
     // The outline is the root's own box: both sides' width and height from the boxes, not the pixel edges of the shots (a half-pixel sub-pixel
     // position moves a pixel edge by up to 0.7px while the boxes agree within 0.02px).
     const boxEdges = { found: true, delta: Math.max(Math.abs(rows[0].canvas.w - rows[0].play.w), Math.abs(rows[0].canvas.h - rows[0].play.h)) };
-    const edges = !outline ? { found: true, delta: 0 } : outlineFromBox ? boxEdges : await edgeCheck(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), { inset: PAD * 2 });
+    const edges = !outline ? { found: true, delta: 0 } : outlineFromBox ? boxEdges : await edgeCheck(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), { inset: CROP_PAD * 2 });
     const failures = [];
     if (outline && !edges.found) failures.push(label + ': the outline is not found on both shots');
     else if (outline && edges.delta > tolerance) failures.push(label + ': the outline differs by ' + edges.delta.toFixed(2) + ' px (width, height or centre)');
