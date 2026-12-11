@@ -85,6 +85,10 @@ button:disabled {
   opacity: .35;
   cursor: default
 }
+/* A component drawn in Play is a disabled button too: its look is its own colour tokens (docs/parity.md §3.3), not this dimming. */
+.play-stage button:disabled {
+  opacity: 1
+}
 
 button:focus-visible,input:focus-visible,select:focus-visible {
   outline: 2px solid var(--accent);
