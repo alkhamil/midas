@@ -129,6 +129,10 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     await page.locator('.play-overlay [data-mode="responsive"]').click();
     // The view menu stays open after a choice, and its panel would sit on the shot: Esc closes an open menu first (prototype-spec.md).
     if (await page.locator('.play-overlay [data-mode="responsive"]').isVisible()) await page.keyboard.press('Escape');
+    // The top bar (the file name) shows over the frame until a click triggers nothing: a click on empty viewport hides it, or it covers the component.
+    const centre = await page.locator('.play-overlay .play-viewport').boundingBox();
+    await page.mouse.click(centre.x + centre.width / 2, centre.y + centre.height / 2);
+    await page.waitForSelector('.play-overlay.chrome-hidden');
     // The stage is laid out at scale 1 (no transform) before anything is measured; the frames after it let the layout and the first paint settle.
     await page.waitForFunction(() => { const s = document.querySelector('.play-overlay .play-stage'); return !!s && (s.style.transform === '' || s.style.transform === 'none'); });
     await settle(page, 6);
@@ -161,7 +165,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
         const r = await page.locator(`.play-overlay [data-node-id="${rootId}"]`).boundingBox();
         await page.screenshot({ path: resolve(ARTIFACTS, `${name}-play.png`), clip: { ...integerClip({ x: r.x, y: r.y, w: r.width, h: r.height }, PAD), ...(clipSize ? { width: clipSize.width, height: clipSize.height } : {}) } });
     }
-    await page.locator('[aria-label="Close (Esc)"]').click();
+    // Esc closes Play: the close button is hidden with the chrome.
+    await page.keyboard.press('Escape');
     await page.waitForSelector('.play-overlay', { state: 'detached' });
     return measured;
 }
