@@ -606,7 +606,11 @@ function renderTemplate(n, template, parent, scope) {
     if (template.element.hrefProp && String(props[template.element.hrefProp] ?? '') !== '' && !(template.element.disabledState !== undefined && stateOn(template, template.element.disabledState, props)) && !(template.element.hrefUnless !== undefined && props[template.element.hrefUnless] === true)) attrs.href = String(props[template.element.hrefProp]);
     // What the designer set on the instance's own layers that the template's tokens do not give: bound to a variable it resolves, unbound it is the raw value (see node-overrides.js).
     const modes = Object.fromEntries(variableProps(template).map(([dim]) => [dim, attrs[`data-${dim}`] || null]));
-    const tokenVars = previewOf(template, binding, modes, scope.variables, props).vars;
+    // The token values at rest: a persistent state the props switch on (disabled, loading) is off here. With it on, a layer bound to the
+    // rest colour would look overridden, and Play would write that colour inline over the state's own rule (the disabled Button drew its Solid colour).
+    const restProps = { ...props };
+    for (const [name, def] of Object.entries(template.persistentStates ?? {})) if (def.prop && stateOn(template, name, props)) restProps[def.prop] = false;
+    const tokenVars = previewOf(template, binding, modes, scope.variables, restProps).vars;
     const keyOf = new Map([[n.id, 'root']]);
     for (const key of Object.keys(template.display)) {
         if (key === 'root') continue;
