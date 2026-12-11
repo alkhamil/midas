@@ -26,7 +26,9 @@ Aturan naik level dan isi tiap level ada di [prioritas-p0-p3.md](prioritas-p0-p3
 **P0 (Foundations): belum 100%.** Sudah ada: Primitives, Semantic (nama Ant), Typography, spacing (`space-*`), radius, border, icon size, dan token effect (shadow).
 
 - [x] Motion Duration (`duration-fast` 100, `duration-base` 200, `duration-slow` 300, ms) dan Motion Easing (`easing-out`, `easing-in-out`, `easing-linear`) sebagai koleksi global, di `ant-map.json` (`Motion`) dan di snapshot. Token kind `duration` dan `easing` diterima oleh schema dan resolver (`motion-tokens.test.js`).
-- [ ] Motion belum dipakai Button dan Modal: transisi Button masih konstanta antd di `codegen.js` (`FOCUS_TRANSITION`), dan `antd-dialog` belum punya motion. Belum ada `:root` global untuk variabel motion di Play dan export. Parity Button dan Modal belum dijalankan.
+- [x] Button memakai variabel motion: transisi focus (ring) membaca `--motion-duration-base` dan `--motion-easing-out`. Stylesheet yang membacanya menutup dengan blok `:root` dari collection Motion di dokumen (`motionRootCss`), sehingga Play dan export sama. Export ditolak sampai Generate base membuat variabelnya.
+- [ ] Modal (`antd-dialog`) belum punya motion. Animasi masuk butuh state buka yang bisa dipakai sebagai atribut (Dialog belum punya persistent state). Perlu keputusan sebelum dibuat.
+- [ ] Parity browser Button dan Modal dengan motion: belum lulus. Lihat catatan di bawah.
 - [ ] Z-index (lapisan overlay) dan level shadow: belum dicek.
 
 Karena P0 belum selesai, Generate P1 Batch C dan semua P2 belum boleh dianggap beres (`prioritas-p0-p3.md` §3.3 dan §8).
