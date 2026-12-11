@@ -5,6 +5,10 @@ import assert from 'node:assert/strict';
 import { motionPlan, ANT_MAP } from '../src/base-tokens/importer.js';
 import { validateTemplateSchema } from '../src/behavior-engine/validate-schema.js';
 import { resolveTokens, cssVarOf } from '../src/behavior-engine/tokens.js';
+import { motionRootCss, generateComponent } from '../src/behavior-engine/codegen.js';
+import { BUILT_IN_TEMPLATES } from '../src/behavior-engine/registry.js';
+import { buttonModel } from '../../../scripts/button-model.mjs';
+import { motionModel } from '../../../scripts/motion-model.mjs';
 import { BASE_SNAPSHOT, planFromSnapshot } from '../src/index.js';
 
 const MOTION = {
@@ -65,4 +69,24 @@ test('a duration token resolves to milliseconds and an easing token to its CSS t
     assert.deepEqual(out.unresolved.map(u => [u.token, u.reason]), [['fadeWrong', 'type-mismatch']]);
     assert.equal(out.vars[cssVarOf('motion', 'fade')], '200ms');
     assert.equal(out.vars[cssVarOf('motion', 'ease')], 'cubic-bezier(0.215, 0.61, 0.355, 1)');
+});
+
+test(':root takes the Motion variables of the document, in ms and CSS text, and names a missing one as a problem', () => {
+    const problems = [];
+    const full = motionModel();
+    const css = motionRootCss(full, problems);
+    assert.deepEqual(problems, []);
+    assert.match(css, /^:root \{\n {2}--motion-duration-fast: 100ms;\n/);
+    assert.match(css, /--motion-easing-linear: linear;/);
+    const lacking = motionRootCss({ collections: full.collections, items: full.items.filter(i => i.name !== 'easing-out') }, problems);
+    assert.ok(!lacking.includes('--motion-easing-out'));
+    assert.deepEqual(problems, [{ reason: 'motion-missing', variable: 'Motion Easing/easing-out' }]);
+});
+
+test('a Button export whose document has no Motion variables is refused, naming them (Generate base makes them)', () => {
+    const bm = buttonModel({ colors: ['primary'], variantModes: ['solid'] });
+    const withoutMotion = { collections: bm.collections.filter(c => !c.name.startsWith('Motion ')), items: bm.items.filter(i => !i.collectionId.startsWith('mo-')) };
+    const out = generateComponent(BUILT_IN_TEMPLATES.get('button'), bm.binding, withoutMotion, 'Button', { id: 'm', name: 'Button', type: 'frame', layout: 'horizontal' }, () => []);
+    assert.equal(out.files, null);
+    assert.ok(out.problems.some(p => p.reason === 'motion-missing' && p.variable === 'Motion Duration/duration-fast'));
 });

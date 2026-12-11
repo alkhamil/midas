@@ -3,6 +3,7 @@ import { SIZE_MODES } from '../packages/builder-core/src/templates/size-modes.js
 // drives the box, Status (default | error | warning) drives the border and focus colours through aliases, Size
 // (large | middle | small) holds the metrics. Every literal sits in a Primitive and is reached through a Semantic alias (see
 // literal-bank.mjs), so a fixture is self-contained. Every fixture and every test builds its Input variables here.
+import { motionModel } from './motion-model.mjs';
 import { literalBank, textStyleBank } from './literal-bank.mjs';
 
 export const INPUT_VARIANTS = ['outlined', 'filled', 'borderless'];
@@ -97,5 +98,10 @@ export function inputModel({ ids = {}, prefix = '', variantModes = INPUT_VARIANT
         items.push({ id: `${prefix}v-${token}`, name: token, type: 'color', collectionId: variant, values });
     }
     items.unshift(...bank.items(), ...text.items);
+    if (!shared) {
+        const motion = motionModel();
+        collections.push(...motion.collections);
+        items.push(...motion.items);
+    }
     return { collections, items, ids: { variant, status, size, semantic, primitives }, binding: { version: 2, templateId: 'input', variables: { variant, status, size } } };
 }

@@ -37,10 +37,13 @@ import { managedContainerLayer, managedTextLayer, orbitCentre } from './template
 import { modeOfStyleKey } from './variant-style.js';
 import { boxLayerIdsOf } from './box-between.js';
 
-// Motion constants (antd seed): the focus ring animates in and out; the click wave expands and fades. Durations and
-// easings have no variable type, so they live here, not in Semantic.
-// motionDurationMid + motionEaseInOut: the input transition.
-const FOCUS_TRANSITION = 'outline-color 0.2s cubic-bezier(0.645, 0.045, 0.355, 1), outline-offset 0.2s cubic-bezier(0.645, 0.045, 0.355, 1)';
+// Motion (P0, docs/prioritas-p0-p3.md §3.2): the global Motion Duration and Motion Easing variables, written once per stylesheet
+// that reads them as :root custom properties (motionRootCss). The click wave keeps its own antd timing: it is not a P0 variable.
+const MOTION_VARIABLES = [
+    ['Motion Duration', 'duration-fast'], ['Motion Duration', 'duration-base'], ['Motion Duration', 'duration-slow'],
+    ['Motion Easing', 'easing-out'], ['Motion Easing', 'easing-in-out'], ['Motion Easing', 'easing-linear'],
+];
+const FOCUS_TRANSITION = 'outline-color var(--motion-duration-base) var(--motion-easing-out), outline-offset var(--motion-duration-base) var(--motion-easing-out)';
 // Wave spread lands at 20% of the 2s opacity leg (0.4s), motionEaseOutCirc; the colour comes from the wave-color token.
 const WAVE_KEYFRAMES = 'midas-wave';
 const WAVE_ANIMATION = 'midas-wave 2s cubic-bezier(0.08, 0.82, 0.17, 1)';
@@ -1523,7 +1526,27 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
     if (template.interaction?.wave) blocks.push(waveRules(template));
     blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
     if (template.interaction || template.motion) blocks.push(reducedMotion(template));
-    return blocks.join('\n');
+    const css = blocks.join('\n');
+    return css.includes('var(--motion-') ? `${css}\n${motionRootCss(variables, problems)}` : css;
+}
+
+/**
+ * The :root custom properties of the Motion collections, read from the document's variables (base mode, the first mode). A variable
+ * the document lacks is a problem: Generate base makes it.
+ * @param {{ collections?: any[], items?: any[] }} variables
+ * @param {any[]} problems
+ */
+export function motionRootCss(variables, problems) {
+    const collections = variables?.collections ?? [], items = variables?.items ?? [];
+    const lines = [];
+    for (const [collection, name] of MOTION_VARIABLES) {
+        const coll = collections.find(c => c.name === collection);
+        const item = coll ? items.find(i => i.collectionId === coll.id && i.name === name) : undefined;
+        const value = item && coll.modes?.[0] ? item.values?.[coll.modes[0].id] : undefined;
+        if (value === undefined) { problems.push({ reason: 'motion-missing', variable: `${collection}/${name}` }); continue; }
+        lines.push(`  --motion-${name}: ${typeof value === 'number' ? `${value}ms` : value};`);
+    }
+    return `:root {\n${lines.join('\n')}\n}\n`;
 }
 
 /**

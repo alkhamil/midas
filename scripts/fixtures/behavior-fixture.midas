@@ -1563,6 +1563,26 @@
             "name": "Link"
           }
         ]
+      },
+      {
+        "id": "mo-c0",
+        "name": "Motion Duration",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
+      },
+      {
+        "id": "mo-c1",
+        "name": "Motion Easing",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
       }
     ],
     "items": [
@@ -4048,6 +4068,60 @@
           "filled": "#20202a",
           "text": "#20202a",
           "link": "#20202a"
+        }
+      },
+      {
+        "id": "mo-duration-fast",
+        "name": "duration-fast",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 100
+        }
+      },
+      {
+        "id": "mo-duration-base",
+        "name": "duration-base",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 200
+        }
+      },
+      {
+        "id": "mo-duration-slow",
+        "name": "duration-slow",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 300
+        }
+      },
+      {
+        "id": "mo-easing-out",
+        "name": "easing-out",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "cubic-bezier(0.215, 0.61, 0.355, 1)"
+        }
+      },
+      {
+        "id": "mo-easing-in-out",
+        "name": "easing-in-out",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "cubic-bezier(0.645, 0.045, 0.355, 1)"
+        }
+      },
+      {
+        "id": "mo-easing-linear",
+        "name": "easing-linear",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "linear"
         }
       }
     ]

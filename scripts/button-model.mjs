@@ -4,6 +4,7 @@ import { SIZE_MODES } from '../packages/builder-core/src/templates/size-modes.js
 // aliases into Color for the colours that depend on the colour, Size holds the metrics. Every literal sits in a Primitive and is
 // reached through a Semantic alias (see literal-bank.mjs), so a fixture is self-contained and follows the chain Primitives →
 // Semantic → component. Every fixture and every test builds its Button variables here.
+import { motionModel } from './motion-model.mjs';
 import { literalBank, textStyleBank } from './literal-bank.mjs';
 
 export const BUTTON_VARIANTS = ['outlined', 'dashed', 'solid', 'filled', 'text', 'link'];
@@ -114,6 +115,11 @@ export function buttonModel({ ids = {}, prefix = '', variantModes = BUTTON_VARIA
         }
         items.push({ id: `${prefix}v-${token}`, name: token, type: 'color', collectionId: variant, values });
     }
-    if (!shared) items.unshift(...bank.items(), ...text.items);
+    if (!shared) {
+        items.unshift(...bank.items(), ...text.items);
+        const motion = motionModel();
+        collections.push(...motion.collections);
+        items.push(...motion.items);
+    }
     return { collections, items, ids: { variant, color, size, semantic, primitives, semanticItem: semItem }, binding: { version: 2, templateId: 'button', variables: { variant, color, size } } };
 }

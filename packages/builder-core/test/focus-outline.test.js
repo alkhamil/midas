@@ -130,7 +130,8 @@ test('the ring animates; reduced motion removes transitions and the wave', () =>
     const { store, binding } = fixedStore('button');
     const nodes = [{ id: 'm', name: 'B', type: 'frame', component: true, layout: 'horizontal', behavior: binding, vars: {} }];
     const css = generateComponent(TEMPLATES.get('button'), binding, store, 'Button', nodes[0], () => []).files['Button.css'];
-    assert.match(css, /transition: outline-color 0\.2s cubic-bezier\(0\.645, 0\.045, 0\.355, 1\), outline-offset 0\.2s cubic-bezier\(0\.645, 0\.045, 0\.355, 1\);/);
+    assert.match(css, /transition: outline-color var\(--motion-duration-base\) var\(--motion-easing-out\), outline-offset var\(--motion-duration-base\) var\(--motion-easing-out\);/);
+    assert.match(css, /:root \{\n(?:  --[^\n]*\n)*  --motion-duration-base: 200ms;/);
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;[\s\S]*?\.button\[data-wave-on\]::after \{[\s\S]*?animation: none;/);
 });
 
