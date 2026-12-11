@@ -99,6 +99,15 @@ Mode: Light
 
 Tidak boleh ada elemen lain di frame yang sama yang bisa ikut keukur.
 
+### 4.5 Crop: kedua sisi memotret tepat kotak root, tanpa padding
+
+Keputusan 2026-12-11, setelah temuan crop asimetris di `parity-fixture.browser.test.mjs` (commit `aaefaaee`).
+
+- Masalah lama: frame memakai layout horizontal dan padding nol, instance di pojok kiri atas. Kanvas punya area di luar frame untuk dipotret, jadi crop kanvas memasukkan margin. Play hanya menampilkan frame, dan frame itu tepat di tepi viewport, jadi crop-nya dijepit dan margin kirinya hilang. Itu asimetri harness, bukan perbedaan komponen.
+- Perbaikan: `measurePair` dan `playTree` memakai padding nol. Kedua sisi memotret tepat kotak root.
+- `inset` dan `placeholderRects` juga harus ikut padding nol, agar koordinat konsisten. Kalau salah satu masih memakai `PAD`, koordinat akan geser lagi.
+- Setelah perbaikan ini, selisih turun dari 56 sampai 70 persen menjadi 1,9 persen untuk Default dan 5,6 persen untuk Loading. Sisa selisihnya baru bisa dianalisis, bukan lagi tertutup margin crop.
+
 ## 5. Toleransi
 
 Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama untuk semua orang. Keputusan 2026-12-11: yang berlaku adalah angka repo, bukan angka target di dokumen lama. Dokumen lama terlalu longgar di satu tempat dan terlalu ketat di tempat lain.
@@ -107,13 +116,54 @@ Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama 
 |---|---|---|---|
 | Geometry, strict parity: Button, Input, Alert | Selisih 0 sampai 0.5px | Selisih lebih dari 0.5px | Ini angka yang sudah dipakai repo dan sudah lolos di suite. Lebih ketat dari dokumen lama. |
 | Geometry, general parity: komponen lain | Selisih 0 sampai 1px | Selisih lebih dari 1px | Untuk komponen yang belum strict, misal Card, Tabs. |
-| Pixel share di screenshot perbandingan | Di bawah 0.5% | Di atas 0.5% | Ini share pixel yang beda, bukan threshold warna per pixel. |
+| Pixel share di screenshot perbandingan | Di bawah 0.5%, setelah mask teks dan spinner diterapkan, lihat 5.1 dan 5.2 | Di atas 0.5% | Ini share pixel yang beda, bukan threshold warna per pixel. |
+| Teks, anti-aliasing | Tepi glyph yang anti-alias dikecualikan dari hitungan share, inti glyph tetap dihitung, lihat 5.1 | Inti glyph beda warna atau bounding box teks beda lebih dari 0.5px | DOM pakai subpixel LCD, kanvas pakai grayscale. Itu residu rasterizer, bukan mismatch komponen. |
+| Spinner di Loading | Animasi dibekukan di satu sudut yang sama di Play dan kanvas, lihat 5.2 | Spinner berputar saat diukur, atau spinner diabaikan total | Kalau berputar, sudut arc pasti beda. Kalau diabaikan total, spinner hilang tidak ketahuan. |
 | `DIFF_LIMIT` 0.08 di repo | Ini threshold warna per pixel, bukan share | Jangan dibaca sebagai 8% share | Jangan samakan dengan 0.5% di atas. Keduanya dipakai bersamaan: warna per pixel boleh beda sampai 0.08, tapi total pixel yang beda tidak boleh lebih dari 0.5% dari frame. |
 | Stroke area dan paint | Di dalam 4%, kasus solid dan paint 0 sampai 1.1% | Di atas 4% | Residu rasterizer di AGENTS menjelaskan kenapa 0px tidak realistis untuk kasus ini. |
 | Token | Semua token ke-resolve, tidak ada unresolved | Ada 1 token unresolved | Tidak ada toleransi untuk token. |
 | Behavior | Semua event sesuai spec | Ada 1 event yang tidak jalan atau tidak diblokir saat disabled | Tidak ada toleransi untuk behavior. |
 
 Kalo selisih masih di dalam toleransi, statusnya lolos. Kalo di luar toleransi, statusnya gagal, lengkap dengan angka selisihnya.
+
+### 5.1 Residu teks: kecualikan tepi glyph, bukan seluruh glyph
+
+Keputusan 2026-12-11 untuk temuan Default 1,9 persen.
+
+Jawaban atas pertanyaan "apakah area glyph dikecualikan seperti `placeholderRects`, atau batas 0,5 persen tetap dan teks dibiarkan gagal": bukan keduanya mentah-mentah. Yang dikecualikan hanya tepi glyph yang anti-alias, bukan seluruh glyph.
+
+Alasan: kalau seluruh glyph dikecualikan, teks yang salah warna, salah font, atau salah ukuran tidak akan ketahuan. Kalau tidak dikecualikan sama sekali, gerbang 0,5 persen tidak akan pernah lolos, karena DOM pakai subpixel LCD dan kanvas pakai grayscale, dan AGENTS.md sudah mencatat itu sebagai residu rasterizer.
+
+Aturan yang berlaku:
+
+- Hitung bounding box teks di kanvas dan Play. Selisih bounding box harus 0 sampai 0,5px. Ini yang menangkap teks salah ukuran, salah posisi, salah font.
+- Di dalam glyph, pisahkan inti dan tepi. Inti adalah pixel yang solid, warnanya harus sama dengan token `fg` dalam `DIFF_LIMIT` 0,08. Kalau inti beda, itu mismatch nyata, bukan residu.
+- Tepi adalah pixel anti-alias di pinggir glyph, yang warnanya peralihan antara `fg` dan background. Tepi ini dikecualikan dari hitungan share, sama seperti `placeholderRects`, tapi hanya tepi, bukan seluruh kotak glyph.
+- Implementasi di test: mask tepi glyph, bukan mask kotak glyph utuh. Jangan pakai mask kotak yang menutupi seluruh teks.
+
+Dengan aturan ini, Default 1,9 persen yang hampir seluruhnya teks seharusnya turun di bawah 0,5 persen, tanpa menyembunyikan bug teks yang beneran.
+
+### 5.2 Spinner: dibekukan, bukan diabaikan
+
+Keputusan 2026-12-11 untuk temuan Loading 5,6 persen.
+
+Jawaban atas pertanyaan "apakah animasi putar dibekukan saat pengukuran, atau spinner diabaikan": dibekukan.
+
+Alasan: kalau spinner berputar saat diukur, posisi arc di Play pasti beda dengan kanvas yang diam. Itu bukan mismatch, itu waktu pengambilan yang beda. Kalau spinner diabaikan total dari perbandingan, spinner yang hilang, salah warna, atau salah ukuran tidak akan ketahuan.
+
+Aturan yang berlaku:
+
+- Sebelum screenshot pengukuran, bekukan animasi spinner di Play di satu sudut yang sama dengan kanvas, misal 0 derajat. Caranya: set `animation-play-state: paused` dan `animation-delay` yang sama, atau set `prefers-reduced-motion` untuk pengukuran saja, asal sudutnya sama.
+- Jangan matikan spinner dengan `display: none`. Spinner harus tetap ada, tetap diukur geometrinya, tetap dihitung warnanya, hanya putarannya yang dibekukan.
+- Setelah screenshot, kembalikan animasi ke normal. Pembekuan hanya untuk pengukuran, bukan untuk produk.
+
+### 5.3 Disabled: mismatch nyata, bukan residu
+
+Temuan Disabled 11,9 persen bukan residu. Latar kanvas abu-abu lebih gelap, di Play lebih terang, dan teks juga beda. Itu mismatch nyata pada token `bg-disabled` dan `fg-disabled`.
+
+Dokumen parity menuntut keduanya sama di kanvas dan Play. `bg-disabled` dan `fg-disabled` sudah dipetakan di template, jadi penyebabnya bukan token yang salah di template. Yang perlu ditelusuri berikutnya adalah Play dan CSS yang dihasilkan: apakah Play memakai variabel yang benar, atau ada fallback, atau ada aturan CSS yang menimpa.
+
+Jangan tutup temuan ini dengan mask atau toleransi. Mask hanya untuk residu teks dan spinner yang sudah dibuktikan, bukan untuk Disabled.
 
 Contoh output yang benar:
 
