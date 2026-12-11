@@ -52,7 +52,7 @@ test('the display property shadow is an effect written to box-shadow and bound t
 
 test('the schema accepts the effect kind, and still refuses an unknown one', () => {
     assert.deepEqual(validateTemplateSchema(RAISE), []);
-    assert.match(validateTemplateSchema({ ...RAISE, tokenKinds: { ...RAISE.tokenKinds, shadow: 'blur' } }).join('\n'), /token "shadow" has no kind \(length, ratio, color, typography or effect\)/);
+    assert.match(validateTemplateSchema({ ...RAISE, tokenKinds: { ...RAISE.tokenKinds, shadow: 'blur' } }).join('\n'), /token "shadow" has no kind \(length, ratio, color, typography, effect, duration or easing\)/);
 });
 
 test('an effect token resolves to the box-shadow text of its visible drop shadows, and to none for an empty list', () => {

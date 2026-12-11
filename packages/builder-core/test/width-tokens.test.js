@@ -52,6 +52,6 @@ test('the snapshot holds the Semantic items the templates read: 127', () => {
     const plan = planFromSnapshot(BASE_SNAPSHOT);
     const per = {};
     for (const i of plan.items) per[i.collection] = (per[i.collection] || 0) + 1;
-    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127 });
-    assert.equal(plan.items.length, 379);
+    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127, 'Motion Duration': 3, 'Motion Easing': 3 });
+    assert.equal(plan.items.length, 385);
 });

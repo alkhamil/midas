@@ -1,5 +1,5 @@
 // The committed base snapshot: what the build script wrote from the token JSON plus the antd size scale, pinned so
-// the studio can rely on the bundled data instead of the token file. Counts equal the importer's output (3 collections,
+// the studio can rely on the bundled data instead of the token file. Counts equal the importer's output (5 collections: the base three and Motion Duration and Motion Easing,
 // 304 variables, 15 derived, 0 needs value, 0 unresolved, 0 renamed: the rebuild starts from sanitary names, so the
 // rename provenance of the first import is not carried). The Size scale follows antd-ref, not the JSON: there is no
 // Size collection and no JSON-based size mapping left. Line heights are px paired to the JSON Typography table; antd
@@ -8,21 +8,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BASE_SNAPSHOT, planFromSnapshot, applyBasePlan } from '../src/index.js';
 
-test('the snapshot holds three collections with their modes', () => {
+test('the snapshot holds the three base collections and the two Motion collections, with their modes', () => {
     const plan = planFromSnapshot(BASE_SNAPSHOT);
     assert.deepEqual(plan.collections.map(c => [c.name, c.modes]), [
         ['Primitives', ['Base']],
         ['Semantic', ['Light', 'Dark']],
         ['Typography', ['Mode 1']],
+        ['Motion Duration', ['Base']],
+        ['Motion Easing', ['Base']],
     ]);
 });
 
-test('the snapshot plus the text styles: 379 variables with the known report', () => {
+test('the snapshot plus the text styles: 385 variables with the known report', () => {
     const plan = planFromSnapshot(BASE_SNAPSHOT);
     const per = {};
     for (const i of plan.items) per[i.collection] = (per[i.collection] || 0) + 1;
-    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127 });
-    assert.equal(plan.items.length, 379);
+    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127, 'Motion Duration': 3, 'Motion Easing': 3 });
+    assert.equal(plan.items.length, 385);
     assert.deepEqual(plan.report.derived.map(d => d.name), [
         'Primitives/transparent',
         'Semantic/controlHeightXL',
@@ -143,7 +145,7 @@ test('the snapshot plan applies and a second run is a no-op', () => {
     const store = { collections: [], items: [] };
     let n = 0;
     const first = applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`);
-    assert.deepEqual(first, { collections: 3, items: 379, modes: 4, aliases: 254 });
+    assert.deepEqual(first, { collections: 5, items: 385, modes: 6, aliases: 254 });
     assert.deepEqual(applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`), { collections: 0, items: 0, modes: 0, aliases: 0 });
 });
 
@@ -157,7 +159,7 @@ test('Generate base on an empty file yields the new tokens', () => {
     const store = { collections: [], items: [] };
     let n = 0;
     applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`);
-    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography']);
+    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography', 'Motion Duration', 'Motion Easing']);
     const has = (coll, name) => {
         const c = store.collections.find(x => x.name === coll);
         return store.items.some(i => i.collectionId === c.id && i.name === name);

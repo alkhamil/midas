@@ -352,5 +352,23 @@
         "derived": false
       }
     }
+  },
+  "Motion": {
+    "Motion Duration": {
+      "mode": "Base",
+      "items": {
+        "duration-fast": 100,
+        "duration-base": 200,
+        "duration-slow": 300
+      }
+    },
+    "Motion Easing": {
+      "mode": "Base",
+      "items": {
+        "easing-out": "cubic-bezier(0.215, 0.61, 0.355, 1)",
+        "easing-in-out": "cubic-bezier(0.645, 0.045, 0.355, 1)",
+        "easing-linear": "linear"
+      }
+    }
   }
 }

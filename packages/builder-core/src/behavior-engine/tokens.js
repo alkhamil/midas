@@ -108,7 +108,9 @@ function formatOf(kind, value, opacities) {
         }
         return text;
     }
+    if (kind === 'easing') return typeof value === 'string' ? value : null;
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    if (kind === 'duration') return `${value}ms`;
     return kind === 'length' ? `${value}px` : String(value);
 }
 
@@ -201,7 +203,7 @@ export function resolveTokens(template, binding, selectedModes, variables) {
             }
             const found = valueIn(named[0], modeOf, items);
             if ('reason' in found) { miss(found.reason); continue; }
-            const wanted = kind === 'color' ? 'color' : kind === 'effect' ? 'effect' : 'number';
+            const wanted = kind === 'color' ? 'color' : kind === 'effect' ? 'effect' : kind === 'easing' ? 'string' : 'number';
             if (named[0].type !== wanted || found.item.type !== wanted) { miss('type-mismatch'); continue; }
             const text = kind === 'effect' ? effectsCss(found.value) : formatOf(kind, found.value, found.opacities);
             if (text === null) { miss('invalid-value'); continue; }

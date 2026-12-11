@@ -126,7 +126,7 @@ for (const tid of ['button', 'input']) {
         assert.deepEqual(plan.unfixable, []);
         assert.deepEqual(plan.derived.map(d => d.name), EXPECTED_DERIVED[tid]);
         for (const item of plan.plan.items) {
-            if (item.collection === 'Primitives' || item.collection === 'Typography' || item.collection === 'Icons') continue;
+            if (item.collection === 'Primitives' || item.collection === 'Typography' || item.collection === 'Icons' || item.collection.startsWith('Motion ')) continue;
             for (const value of Object.values(item.values)) assert.ok(value.alias || value.needsValue, `${item.collection}/${item.name} is an alias or flagged`);
         }
         // Every alias target exists in the plan (a base or a component variable).

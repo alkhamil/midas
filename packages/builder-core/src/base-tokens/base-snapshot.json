@@ -18,6 +18,18 @@
       "modes": [
         "Mode 1"
       ]
+    },
+    {
+      "name": "Motion Duration",
+      "modes": [
+        "Base"
+      ]
+    },
+    {
+      "name": "Motion Easing",
+      "modes": [
+        "Base"
+      ]
     }
   ],
   "items": [
@@ -4483,6 +4495,66 @@
           }
         }
       }
+    },
+    {
+      "collection": "Motion Duration",
+      "name": "duration-fast",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 100
+        }
+      }
+    },
+    {
+      "collection": "Motion Duration",
+      "name": "duration-base",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 200
+        }
+      }
+    },
+    {
+      "collection": "Motion Duration",
+      "name": "duration-slow",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 300
+        }
+      }
+    },
+    {
+      "collection": "Motion Easing",
+      "name": "easing-out",
+      "type": "string",
+      "values": {
+        "Base": {
+          "literal": "cubic-bezier(0.215, 0.61, 0.355, 1)"
+        }
+      }
+    },
+    {
+      "collection": "Motion Easing",
+      "name": "easing-in-out",
+      "type": "string",
+      "values": {
+        "Base": {
+          "literal": "cubic-bezier(0.645, 0.045, 0.355, 1)"
+        }
+      }
+    },
+    {
+      "collection": "Motion Easing",
+      "name": "easing-linear",
+      "type": "string",
+      "values": {
+        "Base": {
+          "literal": "linear"
+        }
+      }
     }
   ],
   "report": {
@@ -4825,7 +4897,13 @@
       "Semantic/boxShadowSecondary",
       "Semantic/boxShadowHandle",
       "Semantic/boxShadowCardHover",
-      "Semantic/boxShadowCardBorderless"
+      "Semantic/boxShadowCardBorderless",
+      "Motion Duration/duration-fast",
+      "Motion Duration/duration-base",
+      "Motion Duration/duration-slow",
+      "Motion Easing/easing-out",
+      "Motion Easing/easing-in-out",
+      "Motion Easing/easing-linear"
     ],
     "derived": [
       {

@@ -129,7 +129,7 @@ export interface TokenGroups {
     [group: string]: string[];
 }
 
-export type TokenKind = 'length' | 'ratio' | 'color';
+export type TokenKind = 'length' | 'ratio' | 'color' | 'typography' | 'effect' | 'duration' | 'easing';
 
 /** The element a component is written as, and what stops it reacting. */
 export interface ElementDef {
