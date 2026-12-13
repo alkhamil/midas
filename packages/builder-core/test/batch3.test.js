@@ -151,7 +151,7 @@ test('the weekday labels are there in the day view only', () => {
 test('a Day Cell is exclusive in its grid, and its states mute, ring or fill it', () => {
     const cell = get('antd-day-cell');
     assert.deepEqual(cell.toggle, { prop: 'selected', once: true, exclusive: true });
-    assert.deepEqual(Object.keys(cell.persistentStates), ['today', 'inRange', 'outside', 'selected', 'disabled']);
+    assert.deepEqual(Object.keys(cell.persistentStates), ['today', 'focused', 'inRange', 'outside', 'selected', 'disabled']);
     assert.equal(cell.persistentStates.today.tokens.border, 'border-today');
     assert.equal(cell.persistentStates.selected.tokens.bg, 'bg-selected');
 });
@@ -248,11 +248,13 @@ test('a day chosen becomes the calendar value, and a disabled cell or a click ou
     assert.equal(applyCalendar(fakeEl('div')), false);
 });
 
-test('the Calendar press says its arrows and its title, and the export keeps them off its elements', () => {
+test('the Calendar press says its arrows and its title, and the export reports them to the host', () => {
     const cal = get('antd-calendar');
     assert.deepEqual(cal.press, [{ slot: 'prevBox', calendar: 'prev' }, { slot: 'nextBox', calendar: 'next' }, { slot: 'titleBox', calendar: 'view' }]);
     const { jsx } = exportOf(cal, 'Calendar');
     assert.doesNotMatch(jsx, /onStep|data-press/);
+    assert.match(jsx, /onCalendar\?: \(action: 'prev' \| 'next' \| 'view'\) => void;/);
+    for (const action of ['prev', 'next', 'view']) assert.match(jsx, new RegExp(`onClick=\\{\\(\\) => \\{ onCalendar\\?\\.\\("${action}"\\); \\}\\}`));
 });
 
 // ---- ranges, and a calendar in a Date Picker ----
@@ -489,4 +491,53 @@ test('the Slider root says its scale to Play, with a step prop, and is focusable
     assert.equal(attrs['data-slider-parts'], 'antd-slider-lead,antd-slider-thumbStart,antd-slider-fill,antd-slider-thumb');
     assert.equal(attrs.tabindex, '0');
     assert.ok(!('data-slider-range' in attrs));
+});
+
+// ---- the calendar keyboard ----
+
+import { shiftFocus } from '../src/behavior-engine/calendar-grid.js';
+import { calendarKey } from '../src/prototype/calendar-play.js';
+
+test('the focus moves by a cell, a week or a month in the day view, and by a row or a year in the month and year views', () => {
+    assert.equal(shiftFocus('date', '2026-12-13', 'ArrowRight'), '2026-12-14');
+    assert.equal(shiftFocus('date', '2026-12-31', 'ArrowRight'), '2027-01-01');
+    assert.equal(shiftFocus('date', '2026-12-13', 'ArrowUp'), '2026-12-06');
+    assert.equal(shiftFocus('date', '2026-12-13', 'ArrowDown'), '2026-12-20');
+    assert.equal(shiftFocus('date', '2026-12-31', 'PageDown'), '2027-01-31');
+    assert.equal(shiftFocus('date', '2026-01-31', 'PageDown'), '2026-02-28', 'a day past the end of the month is its last day');
+    assert.equal(shiftFocus('date', '2026-12-13', 'Home'), '2026-12-07');
+    assert.equal(shiftFocus('date', '2026-12-13', 'End'), '2026-12-13');
+    assert.equal(shiftFocus('month', '2026-12', 'ArrowRight'), '2027-01');
+    assert.equal(shiftFocus('month', '2026-02', 'ArrowUp'), '2025-11');
+    assert.equal(shiftFocus('month', '2026-02', 'PageUp'), '2025-02');
+    assert.equal(shiftFocus('month', '2026-05', 'End'), '2026-12');
+    assert.equal(shiftFocus('year', '2026', 'ArrowDown'), '2029');
+    assert.equal(shiftFocus('year', '2026', 'Home'), '2016');
+    assert.equal(shiftFocus('year', '2026', 'End'), '2027');
+    assert.equal(shiftFocus('date', '2026-12-13', 'a'), null);
+});
+
+test('the keys move the focused cell, carry the view with it, and Enter chooses it', () => {
+    const c = playCalendar();
+    applyCalendar(c.next);
+    applyCalendar(c.prev);
+    const cell = iso => c.rows.flatMap(r => r.cells).find(x => x.getAttribute('data-value') === iso);
+    assert.equal(calendarKey(c.root, 'ArrowRight'), true);
+    assert.equal(c.root.getAttribute('data-cal-focus'), '2026-12-14', 'from the chosen day');
+    assert.ok(cell('2026-12-14').hasAttribute('data-focused'));
+    calendarKey(c.root, 'ArrowDown');
+    assert.ok(cell('2026-12-21').hasAttribute('data-focused') && !cell('2026-12-14').hasAttribute('data-focused'));
+    for (let i = 0; i < 11; i++) calendarKey(c.root, 'ArrowRight');
+    assert.equal(c.root.getAttribute('data-cal-focus'), '2027-01-01');
+    assert.equal(c.root.getAttribute('data-cal-month'), '1', 'the view followed the focus');
+    assert.equal(c.title.textContent, 'January 2027');
+    assert.equal(calendarKey(c.root, 'Enter'), true);
+    assert.equal(c.root.getAttribute('data-cal-value'), '2027-01-01');
+    assert.ok(cell('2027-01-01').hasAttribute('data-selected'));
+    assert.equal(calendarKey(c.root, 'q'), false);
+    assert.equal(calendarKey(fakeEl('div'), 'ArrowRight'), false);
+});
+
+test('a calendar root can take the keys', () => {
+    assert.equal(playRootOf(get('antd-calendar'), {}).root.attrs.tabindex, '0');
 });

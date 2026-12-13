@@ -94,3 +94,52 @@ export function calendarStep(type, year, month, step) {
     const at = new Date(Date.UTC(year, month - 1 + step, 1));
     return { year: at.getUTCFullYear(), month: at.getUTCMonth() + 1 };
 }
+
+/** A date given by an ISO text, moved by whole days or months (a day past the end of the new month is its last day). */
+function movedIso(iso, { days = 0, months = 0 }) {
+    const [y, m, d] = iso.split('-').map(Number);
+    if (months) {
+        const at = new Date(Date.UTC(y, m - 1 + months, 1));
+        const last = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 0)).getUTCDate();
+        return isoOf(at.getUTCFullYear(), at.getUTCMonth() + 1, Math.min(d, last));
+    }
+    return isoOf(y, m, d + days);
+}
+
+/**
+ * Where the keyboard focus goes from a cell of the view: arrows move by a cell (a week up and down in the day view, a row in the month and year views), Page Up and Page Down by a
+ * month (a year in the month and year views), Home and End to the first and last of the week (the year, in the month view; the block, in the year view). The focus is an ISO text of
+ * the view's own kind ('yyyy-mm-dd', 'yyyy-mm' or 'yyyy'); null for a key that does not move it.
+ * @param {string} type date, month or year
+ * @param {string} active the focused cell's value
+ * @param {string} key
+ * @returns {string | null}
+ */
+export function shiftFocus(type, active, key) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[key];
+    const row = key === 'ArrowUp' || key === 'ArrowDown';
+    const page = key === 'PageUp' ? -1 : key === 'PageDown' ? 1 : 0;
+    if (type === 'date') {
+        if (step) return movedIso(active, { days: step * (row ? 7 : 1) });
+        if (page) return movedIso(active, { months: page });
+        const weekday = (new Date(`${active}T00:00:00Z`).getUTCDay() + 6) % 7;
+        if (key === 'Home') return movedIso(active, { days: -weekday });
+        if (key === 'End') return movedIso(active, { days: 6 - weekday });
+        return null;
+    }
+    if (type === 'month') {
+        const [y, m] = active.split('-').map(Number);
+        const at = months => { const d = new Date(Date.UTC(y, m - 1 + months, 1)); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}`; };
+        if (step) return at(step * (row ? 3 : 1));
+        if (page) return at(12 * page);
+        if (key === 'Home') return `${y}-01`;
+        if (key === 'End') return `${y}-12`;
+        return null;
+    }
+    const y = Number(active);
+    if (step) return String(y + step * (row ? 3 : 1));
+    if (page) return String(y + 12 * page);
+    if (key === 'Home') return String(yearBlockOf(y));
+    if (key === 'End') return String(yearBlockOf(y) + 11);
+    return null;
+}

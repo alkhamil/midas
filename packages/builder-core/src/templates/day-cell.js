@@ -27,6 +27,8 @@ export const DAY_CELL = {
         value: { source: 'literal', type: 'string', default: '', dataAttr: true },
         selected: { source: 'literal', type: 'boolean', default: false },
         today: { source: 'literal', type: 'boolean', default: false },
+        // The cell the keyboard has reached (Play): the ring.
+        focused: { source: 'literal', type: 'boolean', default: false },
         // Between the two ends of a range: the subtle brand fill.
         inRange: { source: 'literal', type: 'boolean', default: false },
         outside: { source: 'literal', type: 'boolean', default: false },
@@ -58,6 +60,7 @@ export const DAY_CELL = {
     // Later states win: today draws its ring, outside mutes the text, selected is the brand circle, disabled mutes over all.
     persistentStates: {
         today: { prop: 'today', tokens: { border: 'border-today' } },
+        focused: { prop: 'focused', tokens: { border: 'border-today' } },
         inRange: { prop: 'inRange', tokens: { bg: 'bg-range' } },
         outside: { prop: 'outside', tokens: { fg: 'fg-outside' } },
         selected: { prop: 'selected', tokens: { bg: 'bg-selected', fg: 'fg-selected' } },
@@ -66,7 +69,7 @@ export const DAY_CELL = {
     previewStates: {
         hover: { bg: 'bg-hover' },
     },
-    statePseudo: { today: '[data-today]', inRange: '[data-in-range]', outside: '[data-outside]', selected: '[data-selected]', disabled: ':disabled', hover: ':hover' },
+    statePseudo: { today: '[data-today]', focused: '[data-focused]', inRange: '[data-in-range]', outside: '[data-outside]', selected: '[data-selected]', disabled: ':disabled', hover: ':hover' },
     // A click selects this cell and deselects the others in its grid; a disabled one ignores it.
     toggle: { prop: 'selected', once: true, exclusive: true },
     cursor: [{ value: 'pointer' }],
