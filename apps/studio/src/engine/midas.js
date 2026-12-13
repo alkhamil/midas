@@ -19,7 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
-import { gridColumnsOf, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
+import { gridColumnsOf, colSpanOf, colSpanPatch, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
 import { applyGuideHost, clonedGuides, hostFrameAt, pointInBox, pruneGuides } from './guides.js';
@@ -496,7 +496,7 @@ function autoLayoutControls(n) {
     const gapBase = between ? `<div class="field ly-auto"><span>${horiz ? '↔' : '↕'}</span><input type="text" value="Auto" readonly aria-label="Auto gap"></div>` : (boundVar('gap') ? field(horiz ? '↔' : '↕', 'gap', n.gap ?? 16, { title: 'Gap between items (negative overlaps)' }) : fieldBase(horiz ? '↔' : '↕', 'gap', n.gap ?? 16, { title: 'Gap between items (negative overlaps)' }));
     const gapField = gapBase.replace(/<\/(label|div)>$/, gapChev + '</$1>').replace('class="field', 'class="field sz-field');
     return `<div class="field-label"><span>Alignment &amp; gap</span><button class="ui-icon-button small" data-ly-settings title="Auto layout settings" aria-label="Auto layout settings">${icon('sliders', 14)}</button></div>
-<div class="ly-row"><div class="ly-grid" role="group" aria-label="Alignment">${cells.join('')}</div><div class="ly-side">${gapField}${grid ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: 'Row gap (negative overlaps)' }) + field('▥', 'gridCols', n.gridCols ?? 12, { min: 4, max: 12, title: 'Columns (12 or 4)' }) : `${wrap ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: wrap && !horiz ? 'Gap between columns (negative overlaps)' : 'Gap between rows (negative overlaps)' }) : ''}`}</div></div>
+<div class="ly-row"><div class="ly-grid" role="group" aria-label="Alignment">${cells.join('')}</div><div class="ly-side">${gapField}${grid ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: 'Row gap (negative overlaps)' }) + `<div class="segmented ly-cols" role="group" aria-label="Columns">${GRID_COLUMNS.map(k => `<button data-grid-cols="${k}" class="${gridColumnsOf(n) === k ? 'active' : ''}" title="${k} columns" aria-label="${k} columns">${k}</button>`).join('')}</div>` : `${wrap ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: wrap && !horiz ? 'Gap between columns (negative overlaps)' : 'Gap between rows (negative overlaps)' }) : ''}`}</div></div>
 <div class="field-label"><span>Padding</span><button class="ui-icon-button small ${individual ? 'active' : ''}" data-ly-pad-sides title="Individual padding" aria-label="Individual padding">${STROKE_ICON.sides}</button></div>${padFields}`;
 }
 // ----- auto layout settings (strokes in layout, canvas stacking, text baseline, auto spacing) -----
@@ -642,6 +642,8 @@ function layoutSectionHtml(n) {
     }
     h += `<div class=\"wh-row\">${sizeFieldHtml(n, 'h')}${sizeFieldHtml(n, 'v')}<button class=\"wh-lock ${n.lockRatio ? 'active' : ''}\" data-lock-ratio title=\"${n.lockRatio ? 'Unlock proportions' : 'Lock proportions'}\" aria-label=\"Lock aspect ratio\" aria-pressed=\"${!!n.lockRatio}\">${n.lockRatio ? LY_ICONS.lock : LY_ICONS.unlock}</button></div>`;
     h += minMaxHtml(n);
+    if (p?.layout === 'grid' && n.layoutPositioning !== 'absolute')
+        h += `<div class="property-grid">${field('▥', 'colSpan', colSpanOf(n, gridColumnsOf(p)), { min: 1, max: gridColumnsOf(p), title: 'Column span' })}</div>`;
     if (n.type === 'frame' && isAutoLayout(n))
         h += `<div class=\"ly-block\">${autoLayoutControls(n)}</div>`;
     if (['frame', 'group'].includes(n.type))
@@ -691,6 +693,10 @@ document.addEventListener('click', e => {
     }
     if ((el = t.closest('[data-ly-mode]'))) {
         setLayoutMode(el.dataset.lyMode);
+        return;
+    }
+    if ((el = t.closest('[data-grid-cols]'))) {
+        lyEach('Grid columns', f => { f.gridCols = +el.dataset.gridCols; });
         return;
     }
     if ((el = t.closest('[data-ly-wrap]')) && !el.disabled) {
@@ -6957,7 +6963,8 @@ function drawLayoutGrids(c) {
     const z = state.camera.zoom;
     for (const s of doc.scene()) {
         const n = s.node;
-        if (!n.layoutGrids?.length || s.hidden || n.type !== 'frame')
+        const colsOn = n.layout === 'grid' && state.selection.has(n.id);
+        if ((!n.layoutGrids?.length && !colsOn) || s.hidden || n.type !== 'frame')
             continue;
         const p = worldToScreen(s.box.x, s.box.y);
         if (p.x > area.clientWidth || p.y > area.clientHeight || p.x + s.box.w * z < 0 || p.y + s.box.h * z < 0)
@@ -6969,7 +6976,15 @@ function drawLayoutGrids(c) {
         c.beginPath();
         c.rect(0, 0, n.w, n.h);
         c.clip();
-        for (const g of n.layoutGrids) {
+        // The columns of a selected grid frame, as the layout puts them.
+        if (colsOn) {
+            const cols = gridColumnsOf(n), P = lyPads(n), gap = lyGap(n), colW = gridColumnWidth(n.w - P.l - P.r, cols, gap);
+            c.fillStyle = '#ff0000';
+            c.globalAlpha = .1;
+            for (let i = 0; i < cols; i++)
+                c.fillRect(P.l + i * (colW + gap), 0, colW, n.h);
+        }
+        for (const g of n.layoutGrids || []) {
             if (g.visible === false)
                 continue;
             c.fillStyle = c.strokeStyle = g.color || '#ff0000';
@@ -12299,8 +12314,8 @@ function setProperty(prop, value, { live = false } = {}) {
             doc.touch(n, { keys: [prop] });
             continue;
         }
-        if (prop === 'gridCols')
-            v = GRID_COLUMNS.includes(+v) ? +v : 12;
+        if (prop === 'colSpan')
+            v = colSpanPatch(+v, gridColumnsOf(doc.get(n.parentId)));
         if (prop === 'strokeMiter')
             v = clamp(+v, 1, 180);
         if (['rTL', 'rTR', 'rBR', 'rBL'].includes(prop)) {
@@ -12336,6 +12351,8 @@ function setProperty(prop, value, { live = false } = {}) {
             n.padT = v;
             n.padB = v;
         }
+        else if (v === undefined)
+            delete n[prop];
         else
             n[prop] = v;
         if (prop === 'w')

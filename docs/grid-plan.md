@@ -1,6 +1,6 @@
 # grid-plan.md: Grid per frame (12 kolom desktop, 4 kolom mobile)
 
-Status: rencana disetujui user 2026-12-13. Fase 1 selesai (`geometry/grid.js`, `test/grid.test.js`); Fase 2 dibangun di kode canvas (`gridTracks`, `down`, `place` di midas.js), belum dilihat di browser; Fase 3 sampai 6 belum. Empat keputusan di bagian 3 sudah final.
+Status: rencana disetujui user 2026-12-13. Fase 1 selesai (`geometry/grid.js`, `test/grid.test.js`); Fase 2 (canvas: `gridTracks`, `down`, `place` di midas.js) dan Fase 3 (panel: segmented Columns 12|4 `data-grid-cols`, field Column span `colSpan` pada anak grid lewat `colSpanPatch`, overlay kolom frame grid yang dipilih di `drawLayoutGrids`) dibangun, belum dilihat di browser (perlu sign-in); Fase 4 sampai 6 belum. Empat keputusan di bagian 3 sudah final.
 
 Konteks: keputusan 2026-11-25 (AGENTS.md, "Grid layout") menyebut grid sebagai CSS grid 12 kolom dengan kelas gaya Tailwind. Ditunda 2026-11-26 karena belum ada komponen yang butuh. Sekarang dibutuhkan oleh Layout (P1 Batch C) dan isi halaman (form dua kolom, deretan Card, dashboard). Setiap frame bisa memilih grid-nya: desktop 12 kolom, mobile 4 kolom.
 
