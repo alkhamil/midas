@@ -19,6 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
+import { gridColumnsOf, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
 import { applyGuideHost, clonedGuides, hostFrameAt, pointInBox, pruneGuides } from './guides.js';
@@ -114,6 +115,9 @@ function runLayout(d) {
             v = 'fixed';
         if (v === 'hug' && isAutoLayout(n) && n.layoutWrap && n.layout !== 'grid' && ((n.layout === 'horizontal') === (axis === 'h')))
             v = 'fixed';
+        // A grid's width is its columns', so it never hugs across.
+        if (v === 'hug' && axis === 'h' && n.layout === 'grid' && isAutoLayout(n))
+            v = 'fixed';
         return v;
     };
     const breakLines = (fl, inner, gap, horiz = true) => {
@@ -134,16 +138,12 @@ function runLayout(d) {
         return lines;
     };
     const sizeOn = (c, axis) => (axis === 'h' ? c.w : c.h) + 2 * ext(c);
-    // Grid tracks: column width / row height = largest child in that column / row.
-    const gridCols = n => Math.max(1, Math.round(n.gridCols || 2));
+    // Grid tracks: equal columns (1fr each) and a row as tall as its tallest child; a child spans columns (geometry/grid.js).
     const gridTracks = (n, fl) => {
-        const cols = gridCols(n), colW = Array(cols).fill(0), rowH = [];
-        fl.forEach((c, i) => {
-            const ci = i % cols, ri = Math.floor(i / cols);
-            colW[ci] = Math.max(colW[ci], c.w);
-            rowH[ri] = Math.max(rowH[ri] || 0, c.h);
-        });
-        return { cols, colW, rowH };
+        const cols = gridColumnsOf(n), P = lyPads(n), place = gridPlacement(fl, cols), rowH = [];
+        const colW = gridColumnWidth(Math.max(0, n.w - P.l - P.r), cols, lyGap(n));
+        fl.forEach((c, i) => { rowH[place[i].row] = Math.max(rowH[place[i].row] || 0, c.h); });
+        return { cols, colW, place, rowH };
     };
     // Phase "up": resolve hug sizes bottom-up on one axis (fill children count as their natural size).
     const up0 = (n, axis) => {
@@ -182,13 +182,8 @@ function runLayout(d) {
             return;
         if (n.layout === 'grid') {
             const P = lyPads(n), gap = lyGap(n), gapC = lyGapCross(n, gap), fl = ch.filter(inFlow), T = gridTracks(n, fl);
-            const total = axis === 'h'
-                ? T.colW.reduce((s, v) => s + v, 0) + gap * Math.max(0, Math.min(T.cols, fl.length) - 1) + P.l + P.r
-                : T.rowH.reduce((s, v) => s + v, 0) + gapC * Math.max(0, T.rowH.length - 1) + P.t + P.b;
-            if (axis === 'h')
-                n.w = Math.max(1, total);
-            else
-                n.h = Math.max(1, total);
+            if (axis === 'v')
+                n.h = Math.max(1, T.rowH.reduce((s, v) => s + v, 0) + gapC * Math.max(0, T.rowH.length - 1) + P.t + P.b);
             return;
         }
         const horiz = n.layout === 'horizontal', wrap = !!n.layoutWrap, P = lyPads(n), gap = lyGap(n), fl = ch.filter(inFlow);
@@ -255,16 +250,14 @@ function runLayout(d) {
     const down = (n, axis) => {
         const ch = kids.get(n.id) || [];
         if (isAutoLayout(n) && n.layout === 'grid') {
-            const P = lyPads(n), gap = lyGap(n), gapC = lyGapCross(n, gap), fl = ch.filter(inFlow), cols = gridCols(n);
+            const P = lyPads(n), gap = lyGap(n), gapC = lyGapCross(n, gap), fl = ch.filter(inFlow), T = gridTracks(n, fl);
             if (axis === 'h') {
-                const share = Math.max(0, (Math.max(0, n.w - P.l - P.r) - gap * (cols - 1)) / cols);
-                for (const c of fl)
-                    if (sizingOf(c, 'h') === 'fill')
-                        assign(c, 'h', share);
+                // The span owns a grid child's width, whatever its sizing says.
+                fl.forEach((c, i) => assign(c, 'h', gridSpanWidth(T.place[i].span, T.colW, gap)));
             }
             else {
                 const rows = [];
-                fl.forEach((c, i) => { (rows[Math.floor(i / cols)] ||= []).push(c); });
+                fl.forEach((c, i) => { (rows[T.place[i].row] ||= []).push(c); });
                 const nat = rows.map(r => Math.max(0, ...r.map(c => sizingOf(c, 'v') === 'fill' ? 0 : c.h)));
                 const natTot = nat.reduce((s, v) => s + v, 0), extra = rows.length ? Math.max(0, (Math.max(0, n.h - P.t - P.b) - natTot - gapC * (rows.length - 1)) / rows.length) : 0;
                 rows.forEach((r, ri) => { for (const c of r)
@@ -320,17 +313,16 @@ function runLayout(d) {
     const place = (n, ch) => {
         if (n.layout === 'grid') {
             const P = lyPads(n), gap = lyGap(n), gapC = lyGapCross(n, gap), fl = ch.filter(inFlow), T = gridTracks(n, fl);
-            const colX = [], rowY = [];
-            let ax = 0, ay = 0;
-            T.colW.forEach((w, i) => { colX[i] = ax; ax += w + gap; });
+            const rowY = [];
+            let ay = 0;
             T.rowH.forEach((h, i) => { rowY[i] = ay; ay += h + gapC; });
             const hA = n.primaryAlign || 'start', vA = n.counterAlign || n.layoutAlign || 'start';
             fl.forEach((c, i) => {
-                const ci = i % T.cols, ri = Math.floor(i / T.cols);
-                const ox = hA === 'center' ? (T.colW[ci] - c.w) / 2 : hA === 'end' ? T.colW[ci] - c.w : 0;
+                const { col, row: ri, span } = T.place[i], cell = gridSpanWidth(span, T.colW, gap);
+                const ox = hA === 'center' ? (cell - c.w) / 2 : hA === 'end' ? cell - c.w : 0;
                 const oy = vA === 'center' ? (T.rowH[ri] - c.h) / 2 : vA === 'end' ? T.rowH[ri] - c.h : 0;
                 if (!c._drag) {
-                    c.x = P.l + colX[ci] + ox;
+                    c.x = P.l + col * (T.colW + gap) + ox;
                     c.y = P.t + rowY[ri] + oy;
                 }
             });
@@ -432,7 +424,7 @@ function enableAutoLayout(f, forceDir = null, opts = {}) {
             pad = { l: h, r: h, t: v, b: v };
         }
     }
-    Object.assign(f, { layout: dir, gap, padding: pad.l, padL: pad.l, padT: pad.t, padR: pad.r, padB: pad.b, primaryAlign: 'start', counterAlign: 'start', gapAuto: false, layoutWrap: false, gridCols: f.gridCols || 2, layoutSizingH: kids.length ? 'hug' : 'fixed', layoutSizingV: kids.length ? 'hug' : 'fixed' });
+    Object.assign(f, { layout: dir, gap, padding: pad.l, padL: pad.l, padT: pad.t, padR: pad.r, padB: pad.b, primaryAlign: 'start', counterAlign: 'start', gapAuto: false, layoutWrap: false, gridCols: f.gridCols ?? 12, layoutSizingH: kids.length ? 'hug' : 'fixed', layoutSizingV: kids.length ? 'hug' : 'fixed' });
     // The children were just put in visual order, so the flip an imported (Figma) frame carries would show them backwards.
     delete f.layoutFlip;
     delete f.layoutReverseZ;
@@ -504,7 +496,7 @@ function autoLayoutControls(n) {
     const gapBase = between ? `<div class="field ly-auto"><span>${horiz ? '↔' : '↕'}</span><input type="text" value="Auto" readonly aria-label="Auto gap"></div>` : (boundVar('gap') ? field(horiz ? '↔' : '↕', 'gap', n.gap ?? 16, { title: 'Gap between items (negative overlaps)' }) : fieldBase(horiz ? '↔' : '↕', 'gap', n.gap ?? 16, { title: 'Gap between items (negative overlaps)' }));
     const gapField = gapBase.replace(/<\/(label|div)>$/, gapChev + '</$1>').replace('class="field', 'class="field sz-field');
     return `<div class="field-label"><span>Alignment &amp; gap</span><button class="ui-icon-button small" data-ly-settings title="Auto layout settings" aria-label="Auto layout settings">${icon('sliders', 14)}</button></div>
-<div class="ly-row"><div class="ly-grid" role="group" aria-label="Alignment">${cells.join('')}</div><div class="ly-side">${gapField}${grid ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: 'Row gap (negative overlaps)' }) + field('▥', 'gridCols', n.gridCols || 2, { min: 1, title: 'Columns' }) : `${wrap ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: wrap && !horiz ? 'Gap between columns (negative overlaps)' : 'Gap between rows (negative overlaps)' }) : ''}`}</div></div>
+<div class="ly-row"><div class="ly-grid" role="group" aria-label="Alignment">${cells.join('')}</div><div class="ly-side">${gapField}${grid ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: 'Row gap (negative overlaps)' }) + field('▥', 'gridCols', n.gridCols ?? 12, { min: 4, max: 12, title: 'Columns (12 or 4)' }) : `${wrap ? field('↕', 'gapCross', n.gapCross ?? n.gap ?? 16, { title: wrap && !horiz ? 'Gap between columns (negative overlaps)' : 'Gap between rows (negative overlaps)' }) : ''}`}</div></div>
 <div class="field-label"><span>Padding</span><button class="ui-icon-button small ${individual ? 'active' : ''}" data-ly-pad-sides title="Individual padding" aria-label="Individual padding">${STROKE_ICON.sides}</button></div>${padFields}`;
 }
 // ----- auto layout settings (strokes in layout, canvas stacking, text baseline, auto spacing) -----
@@ -12308,7 +12300,7 @@ function setProperty(prop, value, { live = false } = {}) {
             continue;
         }
         if (prop === 'gridCols')
-            v = Math.max(1, Math.round(+v));
+            v = GRID_COLUMNS.includes(+v) ? +v : 12;
         if (prop === 'strokeMiter')
             v = clamp(+v, 1, 180);
         if (['rTL', 'rTR', 'rBR', 'rBL'].includes(prop)) {
@@ -15556,7 +15548,7 @@ function inspectCSS() {
     if (drop)
         css += `\nbox-shadow: ${drop.x || 0}px ${drop.y || 0}px ${drop.blur || 0}px ${drop.color}${Math.round((drop.opacity ?? .25) * 255).toString(16).padStart(2, '0')};`;
     if (n.layout && n.layout !== 'none')
-        css += n.layout === 'grid' ? `\ndisplay: grid;\ngrid-template-columns: repeat(${n.gridCols || 2}, auto);\ngap: ${n.gapCross ?? n.gap ?? 16}px ${n.gap ?? 16}px;\npadding: ${n.padding ?? 16}px;` : `\ndisplay: flex;\nflex-direction: ${n.layout === 'horizontal' ? 'row' : 'column'};${n.layoutWrap ? '\nflex-wrap: wrap;' : ''}\ngap: ${n.gap ?? 16}px;\npadding: ${n.padding ?? 16}px;`;
+        css += n.layout === 'grid' ? `\ndisplay: grid;\ngrid-template-columns: repeat(${n.gridCols ?? 12}, minmax(0, 1fr));\ngap: ${n.gapCross ?? n.gap ?? 16}px ${n.gap ?? 16}px;\npadding: ${n.padding ?? 16}px;` : `\ndisplay: flex;\nflex-direction: ${n.layout === 'horizontal' ? 'row' : 'column'};${n.layoutWrap ? '\nflex-wrap: wrap;' : ''}\ngap: ${n.gap ?? 16}px;\npadding: ${n.padding ?? 16}px;`;
     modal(`${modalHeader('Inspect CSS', esc(n.name))}<pre class="token-code">${esc(css)}</pre><p>Geometry and visual styles. Vector paths and text shaping remain renderer-specific.</p><div class="modal-actions"><button class="wide-button primary" id="copy-css">Copy CSS</button></div>`);
     $('#copy-css').onclick = () => navigator.clipboard.writeText(css).then(() => toast('CSS copied')).catch(() => toast('Clipboard blocked. Select the code to copy it.'));
 }
@@ -24731,16 +24723,16 @@ document.addEventListener('keydown', e => {
         const only = state.selection.size === 1 ? selectedRoots()[0] : null, alp = only && doc.get(only.parentId);
         if (only && alp && isAutoLayout(alp) && only.layoutPositioning !== 'absolute' && !only.locked) {
             const kids = doc.children(alp.id).filter(c => c.layoutPositioning !== 'absolute'), visual = alp.layoutFlip ? [...kids].reverse() : kids, i = visual.indexOf(only);
-            const grid = alp.layout === 'grid', horiz = alp.layout === 'horizontal', cols = Math.max(1, Math.round(alp.gridCols || 2));
+            const grid = alp.layout === 'grid', horiz = alp.layout === 'horizontal';
             let delta = 0;
             if (e.key === 'ArrowLeft' && (horiz || grid))
                 delta = -1;
             else if (e.key === 'ArrowRight' && (horiz || grid))
                 delta = 1;
             else if (e.key === 'ArrowUp' && (!horiz || grid))
-                delta = grid ? -cols : -1;
+                delta = -1;
             else if (e.key === 'ArrowDown' && (!horiz || grid))
-                delta = grid ? cols : 1;
+                delta = 1;
             const other = visual[i + delta];
             if (delta && other)
                 transaction('Reorder in auto layout', () => {

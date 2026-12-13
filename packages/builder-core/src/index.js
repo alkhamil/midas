@@ -74,6 +74,7 @@ export * from './geometry/stroke-area.js';
 export * from './core/index.js';
 export * from './geometry/format.js';
 export * from './geometry/autolayout.js';
+export * from './geometry/grid.js';
 export * from './geometry/boolean.js';
 export * from './library/index.js';
 export * from './behavior-engine/remap-cprops.js';
