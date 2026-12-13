@@ -108,6 +108,11 @@ Keputusan 2026-12-11, setelah temuan crop asimetris di `parity-fixture.browser.t
 - `inset` dan `placeholderRects` juga harus ikut padding nol, agar koordinat konsisten. Kalau salah satu masih memakai `PAD`, koordinat akan geser lagi.
 - Setelah perbaikan ini, selisih turun dari 56 sampai 70 persen menjadi 1,9 persen untuk Default dan 5,6 persen untuk Loading. Sisa selisihnya baru bisa dianalisis, bukan lagi tertutup margin crop.
 
+### 4.6 Pointer dan mode Play: dua sumber selisih palsu (2026-12-13)
+- Pointer: klik di tengah viewport untuk menutup chrome Play meninggalkan kursor di atas komponen. Play lalu diukur dalam keadaan hover (warna `hover` Button, indigo), sedangkan canvas tidak punya hover. Selisih border Button ternyata hanya hover. `playTree` sekarang memindahkan kursor ke (2, 2) sebelum mengukur. Fokus juga: klik itu memberi fokus ke Input, dan border fokus (biru) terukur, padahal canvas tidak punya fokus. `playTree` sekarang memindahkan fokus ke overlay Play itu sendiri, bukan ke `body`: Escape hanya dibaca dari dalam overlay, dan `blur` membuat Play tidak tertutup. Setiap test yang memakai `playTree` atau `measurePair` mendapat perbaikan ini.
+- Mode Responsive: frame top-level diregangkan ke ukuran jendela (`dom-tree.js`, `placement`). Komponen yang diuji sebagai instance top-level harus diukur dengan `actual-size` (`measurePair({ playMode: 'actual-size' })`), bukan Responsive. Dialog dan Button memakainya.
+- Aturan untuk komponen baru: sebelum menyimpulkan selisih warna atau piksel, cek keadaan interaksi (hover, focus, pressed) yang tersisa di Play dan di canvas. Ambil warna piksel dari screenshot, lalu bandingkan dengan `getComputedStyle`.
+
 ## 5. Toleransi
 
 Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama untuk semua orang. Keputusan 2026-12-11: yang berlaku adalah angka repo, bukan angka target di dokumen lama. Dokumen lama terlalu longgar di satu tempat dan terlalu ketat di tempat lain.

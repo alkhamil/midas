@@ -162,6 +162,10 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     const centre = await page.locator('.play-overlay .play-viewport').boundingBox();
     await page.mouse.click(centre.x + centre.width / 2, centre.y + centre.height / 2);
     await page.waitForSelector('.play-overlay.chrome-hidden');
+    // The click above left the pointer over the component (its hover colour would be measured) and focus on it (an Input's focus ring); the canvas has neither.
+    await page.mouse.move(2, 2);
+    // Focus moves to the overlay itself, not to the body: Escape (below) is read by the overlay, and only from inside it.
+    await page.evaluate(() => { const o = document.querySelector('.play-overlay'); o.tabIndex = -1; o.focus({ preventScroll: true }); });
     // The stage is laid out at scale 1 (no transform) before anything is measured; the frames after it let the layout and the first paint settle.
     await page.waitForFunction(() => { const s = document.querySelector('.play-overlay .play-stage'); return !!s && (s.style.transform === '' || s.style.transform === 'none'); });
     await settle(page, 6);
