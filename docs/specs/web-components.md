@@ -105,7 +105,7 @@ Props: `value`, `placeholder`, `size`, `clearable`, `loading`. Events: `onChange
 NumberInput / Quantity, MultiSelect (chip), DatePicker dan DateRange, PasswordInput (tampil/sembunyi), OTP / PIN Input, FileUpload / Dropzone, Combobox / Autocomplete.
 
 ### P3
-Slider, Rating.
+Slider, Rating (P1 desde 2026-12-13, lihat `prioritas-p0-p3.md` Batch P1-F).
 
 ## 4. Data display
 

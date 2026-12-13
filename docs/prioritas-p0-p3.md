@@ -218,6 +218,27 @@ Naik dari P2 ke P1 dengan alasan yang sama dengan P1-D: CMS memakainya tiap modu
 
 Status (2026-12-13): template dan tes unit ada, browser parity belum. Segmented: trek berisi Segment (eksklusif, satu terpilih), Full width membuat tiap Segment berbagi lebar. Accordion: item dengan header (chevron di akhir atau awal, ikon depan), isi dalam satu kotak yang membuka di tempat (popup `flow`: tampil hanya saat item terbuka di Play dan export, canvas menggambarnya selalu), Appearance box atau underline, chevron berputar saat terbuka, Default open dan Single open (Play saja; export menyimpan state tiap item sendiri). Stepper: Step dengan angka atau centang, status upcoming, current, completed, error (warna indikator dan konektor), konektor ke step berikutnya (matikan di step terakhir), orientasi horizontal atau vertikal, badge status (instance Badge), dan `current` sebagai indeks yang mengatur status tiap step menurut tempatnya (step error tetap error; indeks negatif membiarkan status manual).
 
+**Batch P1-F: Input tanggal, waktu, dan nilai, diserap dari Modula (2026-12-13)**
+
+Naik dari P2 dan P3 ke P1 dengan alasan P1-D: filter tanggal, form jadwal, dan isian nilai dipakai tiap modul CMS. Calendar di sini adalah panel pemilih tanggal Modula, bukan kalender jadwal penuh (itu tetap P3).
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Rating (+ Rating Star) | Isian nilai dan tampilan skor | P0 |
+| Slider | Isian rentang dan ambang | P0 |
+| Calendar (+ Calendar Row, Day Cell) | Panel tanggal untuk Date Picker dan filter | P0 |
+| Time Panel (+ Time Option) | Panel jam untuk Time Picker dan Date Picker | P0, Button |
+| Date Picker | Isian tanggal, rentang tanggal, dan tanggal dengan jam | P0, Calendar, Time Panel |
+| Time Picker | Isian jam | P0, Time Panel |
+| Textarea | Sudah ada: Input dengan Kind textarea (rows, auto size, resize, max length, count, status, read only); hint dan error milik FormItem | P0 |
+
+Status (2026-12-13, keputusan user untuk lebar persen: rasio di sync): template dan tes unit ada, browser parity belum.
+- Rating: `max` bintang (kotak berhitung), `value` bintang pertama terisi (`fillBy`); belum: klik bintang untuk mengubah nilai (hanya tampil).
+- Slider: rel, bagian terisi dan thumb; Range menambah ruang awal dan thumb pertama. Lebar bagian terisi ditulis sebagai px oleh sync (`ratio`, rel dikurangi ruang thumb) dan sebagai persen oleh export; rel yang diubah designer baru diikuti pada penulisan prop berikutnya. Belum: menggeser thumb, tombol panah, Step, thumb di Play.
+- Calendar: tampilan date (6 minggu), month, year; judul dan tiap sel ditulis dari tanggal (`calendar-grid.js`); Min, Max, hari ini, rentang (Value dan Value end, hari di antaranya in range, Max range days). Di Play panah menggeser bulan, judul mengganti tampilan, bulan atau tahun yang dipilih turun satu tampilan, rentang dipilih dengan dua klik. Belum: keyboard, export yang bisa dinavigasi (export menggambar tanggal dari prop).
+- Time Panel: kolom jam, menit, detik berisi Time Option bernomor (00 sampai 23 dan 59), tinggi kolom tetap dan terpotong; Now dan OK; di Play pilihan menulis `HH:mm:ss` ke field, Now memilih jam sekarang, OK menutup. Belum: kolom menggulir ke pilihannya.
+- Date Picker dan Time Picker: trigger (teks, ikon) yang membuka popup berisi Calendar atau Time Panel; tanggal, rentang ("a – b") dan jam ditulis ke teks trigger di Play, Time Panel di sebelah Calendar menambah jam (showTime). Status default | error, Disabled, Read only. Belum: tampilan underline, tombol clear, Min dan Max pada picker (milik Calendar), label dan hint (milik FormItem).
+
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 
 Karena frekuensi dan ketergantungan menang atas kompleksitas.
@@ -253,11 +274,8 @@ P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
 | Komponen | Kenapa P2 | Tergantung ke |
 |---|---|---|
 | MultiSelect | Perluasan Select, frekuensi lebih rendah dari Select | P1 Select, Badge, Input |
-| DatePicker | Form tanggal, perlu kalender, frekuensi menengah | P1 Input, Popover, Button |
-| TimePicker | Form jam, mirip DatePicker | P1 Input, Popover |
 | Upload | Form file, perlu drag, preview, progress | P1 Button, Progress P2 |
 | Autocomplete / Combobox | Input + Dropdown, perilaku keyboard berat | P1 Input, DropdownMenu |
-| Slider untuk form | Form range, frekuensi rendah | P0 |
 | Tree | Navigasi hirarki, file tree, org tree | P0, Checkbox |
 
 **Lainnya**
@@ -285,10 +303,9 @@ Jangan masukin P3 ke Generate awal. Generate awal yang kebanyakan P3 akan lama, 
 | Komponen | Kenapa P3 | Tergantung ke |
 |---|---|---|
 | Chart | Bukan bagian inti DS, butuh lib chart, frekuensi rendah di halaman bank admin | P0, Card, Tooltip, EmptyState |
-| Rating / Rate | Review, feedback, jarang di bank | P0 |
 | Image / Image Preview | Galeri, preview gambar | P0, Modal |
 | Carousel | Landing, promo, bukan inti admin | P0, Button |
-| Calendar | Jadwal penuh, bukan sekadar DatePicker | P0, Badge |
+| Calendar jadwal | Jadwal penuh dengan acara, bukan panel pemilih tanggal (itu P1-F) | P0, Badge |
 | Transfer | Pindah item 2 kolom, kasus khusus | P0, Button, Checkbox, Input |
 | Command Palette | Search global, fitur power user | P0, Input, ListItem, Dialog |
 | Mentions | Komentar, editor, kasus khusus | P0, Input |
