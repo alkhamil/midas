@@ -11429,7 +11429,7 @@ function syncCalendar(inst, template) {
     };
     const type = values[cal.type];
     write(inst, { [cal.title]: calendarTitle(type, values[cal.year], values[cal.month]) });
-    const cells = calendarCells(type, { year: values[cal.year], month: values[cal.month], value: values[cal.value], today: values[cal.today], min: values[cal.min], max: values[cal.max] });
+    const cells = calendarCells(type, { year: values[cal.year], month: values[cal.month], value: values[cal.value], end: values[cal.end], maxDays: values[cal.maxDays] ?? undefined, today: values[cal.today], min: values[cal.min], max: values[cal.max] });
     let k = 0;
     for (const row of doc.children(rowsLayer.id).filter(c => c.sourceId === rowMaster.id)) {
         const rowTemplate = templateOfInstance(row);
@@ -11438,7 +11438,7 @@ function syncCalendar(inst, template) {
         if (!cellMaster || !cellsLayer) continue;
         for (const item of doc.children(cellsLayer.id).filter(c => c.sourceId === cellMaster.id)) {
             const c = cells[k++];
-            if (c) write(item, { label: c.label, value: c.value, selected: c.selected, today: c.today, outside: c.outside, disabled: c.disabled });
+            if (c) write(item, { label: c.label, value: c.value, selected: c.selected, today: c.today, outside: c.outside, disabled: c.disabled, inRange: c.inRange });
         }
     }
 }

@@ -150,7 +150,7 @@ test('the weekday labels are there in the day view only', () => {
 test('a Day Cell is exclusive in its grid, and its states mute, ring or fill it', () => {
     const cell = get('antd-day-cell');
     assert.deepEqual(cell.toggle, { prop: 'selected', once: true, exclusive: true });
-    assert.deepEqual(Object.keys(cell.persistentStates), ['today', 'outside', 'selected', 'disabled']);
+    assert.deepEqual(Object.keys(cell.persistentStates), ['today', 'inRange', 'outside', 'selected', 'disabled']);
     assert.equal(cell.persistentStates.today.tokens.border, 'border-today');
     assert.equal(cell.persistentStates.selected.tokens.bg, 'bg-selected');
 });
@@ -251,4 +251,59 @@ test('the Calendar press says its arrows and its title, and the export keeps the
     assert.deepEqual(cal.press, [{ slot: 'prevBox', calendar: 'prev' }, { slot: 'nextBox', calendar: 'next' }, { slot: 'titleBox', calendar: 'view' }]);
     const { jsx } = exportOf(cal, 'Calendar');
     assert.doesNotMatch(jsx, /onStep|data-press/);
+});
+
+// ---- ranges, and a calendar in a Date Picker ----
+
+test('a range marks both ends and the days between, and a start alone limits the days that can end it', () => {
+    const cells = dayCells({ year: 2026, month: 12, value: '2026-12-10', end: '2026-12-14' });
+    assert.deepEqual(cells.filter(c => c.selected).map(c => c.value), ['2026-12-10', '2026-12-14']);
+    assert.deepEqual(cells.filter(c => c.inRange).map(c => c.value), ['2026-12-11', '2026-12-12', '2026-12-13']);
+    const open = dayCells({ year: 2026, month: 12, value: '2026-12-10', maxDays: 3 });
+    assert.deepEqual(open.filter(c => c.selected).map(c => c.value), ['2026-12-10']);
+    assert.equal(open.find(c => c.value === '2026-12-13').disabled, false);
+    assert.equal(open.find(c => c.value === '2026-12-14').disabled, true);
+    assert.equal(open.find(c => c.value === '2026-12-06').disabled, true, 'a day before the start counts as far');
+    assert.ok(open.every(c => !c.inRange));
+});
+
+test('in Play a range takes its start, then its end, and a third click starts again; its days between are in range, and the max days limit the end', () => {
+    const c = playCalendar({ 'data-cal-range': '', 'data-cal-value': '', 'data-cal-max-days': '5' });
+    applyCalendar(c.next);
+    applyCalendar(c.prev);
+    const cell = iso => c.rows.flatMap(r => r.cells).find(x => x.getAttribute('data-value') === iso);
+    assert.equal(applyCalendar(cell('2026-12-10')), true);
+    assert.equal(c.root.getAttribute('data-cal-value'), '2026-12-10');
+    assert.ok(cell('2026-12-17').hasAttribute('aria-disabled'), 'more than five days from the start');
+    assert.ok(!cell('2026-12-14').hasAttribute('aria-disabled'));
+    applyCalendar(cell('2026-12-13'));
+    assert.equal(c.root.getAttribute('data-cal-end'), '2026-12-13');
+    assert.ok(cell('2026-12-11').hasAttribute('data-in-range') && cell('2026-12-12').hasAttribute('data-in-range'));
+    assert.ok(cell('2026-12-10').hasAttribute('data-selected') && cell('2026-12-13').hasAttribute('data-selected'));
+    applyCalendar(cell('2026-12-02'));
+    assert.deepEqual([c.root.getAttribute('data-cal-value'), c.root.getAttribute('data-cal-end')], ['2026-12-02', ''], 'a third click starts again');
+    assert.ok(!cell('2026-12-11').hasAttribute('data-in-range'));
+});
+
+test('a calendar in a Date Picker writes its date into the picker\'s input and closes the popup', () => {
+    const field = fakeEl('div', { 'data-date-field': '', 'data-press-root': '', 'data-open': '' });
+    const input = fakeEl('input', {}, field);
+    fakeEl('div', { 'data-popup': 'data-open' }, field);
+    const c = playCalendar();
+    c.root.parentElement = field;
+    field.kids.push(c.root);
+    const cell = c.rows[2].cells[3];
+    cell.setAttribute('data-value', '2026-12-17');
+    cell.setAttribute('data-selected', '');
+    applyCalendar(cell.kids[0]);
+    assert.equal(input.value, '2026-12-17');
+    assert.ok(!field.hasAttribute('data-open'), 'the popup is closed');
+    const range = playCalendar({ 'data-cal-range': '', 'data-cal-value': '2026-12-10' });
+    range.root.parentElement = field;
+    field.kids.push(range.root);
+    field.setAttribute('data-open', '');
+    const end = range.rows[1].cells[0];
+    end.setAttribute('data-value', '2026-12-13');
+    applyCalendar(end.kids[0]);
+    assert.equal(input.value, '2026-12-10 – 2026-12-13');
 });

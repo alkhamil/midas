@@ -5,7 +5,7 @@ import { calendarCells, calendarStep, calendarTitle, VIEW_SHAPE } from '../behav
 
 const read = root => ({
     type: root.getAttribute('data-cal-type'), year: Number(root.getAttribute('data-cal-year')), month: Number(root.getAttribute('data-cal-month')),
-    value: root.getAttribute('data-cal-value') ?? '', today: root.getAttribute('data-cal-today') ?? '', min: root.getAttribute('data-cal-min') ?? '', max: root.getAttribute('data-cal-max') ?? '',
+    value: root.getAttribute('data-cal-value') ?? '', end: root.getAttribute('data-cal-end') ?? '', maxDays: root.hasAttribute('data-cal-max-days') ? Number(root.getAttribute('data-cal-max-days')) : undefined, today: root.getAttribute('data-cal-today') ?? '', min: root.getAttribute('data-cal-min') ?? '', max: root.getAttribute('data-cal-max') ?? '',
 });
 
 /** Writes a flag attribute: present while it holds. */
@@ -29,11 +29,27 @@ function render(root) {
             el.setAttribute('data-value', cell.value);
             flag(el, 'data-selected', cell.selected);
             flag(el, 'data-today', cell.today);
+            flag(el, 'data-in-range', cell.inRange);
             flag(el, 'data-outside', cell.outside);
             flag(el, 'aria-disabled', cell.disabled);
             flag(el, 'disabled', cell.disabled);
         });
     });
+}
+
+/**
+ * A calendar that sits in a Date Picker hands the date it has settled on to the picker's field and closes the picker: a single date, or a range once both its ends are chosen
+ * (written as `start,end`, the way Modula's value is). The field is the picker's root (`data-date-field`); its input shows the text.
+ * @param {any} root the calendar's root
+ */
+function finish(root) {
+    const field = root.closest?.('[data-date-field]');
+    if (!field) return;
+    const start = root.getAttribute('data-cal-value') ?? '', end = root.getAttribute('data-cal-end') ?? '';
+    const input = field.querySelector('input');
+    if (input) input.value = root.hasAttribute('data-cal-range') ? `${start} – ${end}` : start;
+    const box = field.querySelector('[data-popup]');
+    if (box) field.removeAttribute(box.getAttribute('data-popup'));
 }
 
 /**
@@ -60,8 +76,22 @@ export function applyCalendar(target) {
     const cell = target.closest('[data-cal-cell]');
     if (!cell || !root.contains(cell) || cell.hasAttribute('aria-disabled')) return false;
     const value = cell.getAttribute('data-value') ?? '';
-    // A day chosen is the calendar's value (the toggle has selected it); a month or a year chosen goes back down a view.
-    if (state.type === 'date') { if (cell.hasAttribute('data-selected')) root.setAttribute('data-cal-value', value); return false; }
+    // A day chosen is the calendar's value (the toggle has selected it), or an end of its range; a month or a year chosen goes back down a view.
+    if (state.type === 'date') {
+        if (root.hasAttribute('data-cal-range')) {
+            // The first click sets the start; the second sets the end (a day before the start begins again); then the range is done.
+            const again = !state.value || state.end || value < state.value;
+            root.setAttribute('data-cal-value', again ? value : state.value);
+            root.setAttribute('data-cal-end', again ? '' : value);
+            render(root);
+            if (!again) finish(root);
+            return true;
+        }
+        if (!cell.hasAttribute('data-selected')) return false;
+        root.setAttribute('data-cal-value', value);
+        finish(root);
+        return false;
+    }
     if (state.type === 'month') { root.setAttribute('data-cal-type', 'date'); root.setAttribute('data-cal-year', value.slice(0, 4)); root.setAttribute('data-cal-month', String(Number(value.slice(5, 7)))); }
     else { root.setAttribute('data-cal-type', 'month'); root.setAttribute('data-cal-year', value); }
     render(root);

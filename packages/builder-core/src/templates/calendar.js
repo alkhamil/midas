@@ -51,6 +51,10 @@ export const CALENDAR = {
         month: { source: 'literal', type: 'number', default: 12 },
         // The dates are ISO texts ('yyyy-mm-dd'); empty means none.
         value: { source: 'literal', type: 'string', default: '' },
+        // A range: Value is its start and End its end; the days between them are in range, and Max days limits it (Play).
+        range: { source: 'literal', type: 'boolean', default: false },
+        valueEnd: { source: 'literal', type: 'string', default: '', visibleIf: { prop: 'range', is: true } },
+        maxRangeDays: { source: 'literal', type: 'number', default: null, visibleIf: { prop: 'range', is: true } },
         today: { source: 'literal', type: 'string', default: '' },
         minDate: { source: 'literal', type: 'string', default: '' },
         maxDate: { source: 'literal', type: 'string', default: '' },
@@ -70,7 +74,7 @@ export const CALENDAR = {
         },
     ],
     // The title, the cells' text and flags are written from these.
-    calendar: { type: 'type', year: 'year', month: 'month', value: 'value', today: 'today', min: 'minDate', max: 'maxDate', title: 'title', rows: 'rows', titleSlot: 'title', weekdaysSlot: 'weekdays' },
+    calendar: { type: 'type', year: 'year', month: 'month', value: 'value', end: 'valueEnd', maxDays: 'maxRangeDays', range: 'range', today: 'today', min: 'minDate', max: 'maxDate', title: 'title', rows: 'rows', titleSlot: 'title', weekdaysSlot: 'weekdays' },
     // The arrows move the view; the title switches it.
     press: [{ slot: 'prevBox', calendar: 'prev' }, { slot: 'nextBox', calendar: 'next' }, { slot: 'titleBox', calendar: 'view' }],
     tokens: {

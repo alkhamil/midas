@@ -20,15 +20,19 @@ export function isIsoDate(text) {
     return m !== null && isoOf(Number(m[1]), Number(m[2]), Number(m[3])) === text;
 }
 
-/** The three cells' common flags: the date is chosen, today, or out of the allowed range (`min` and `max` are ISO texts, or empty for none). */
-function flags(iso, { value, today, min, max }) {
-    return { selected: iso === value, today: iso === today, disabled: (Boolean(min) && iso < min) || (Boolean(max) && iso > max) };
+/**
+ * The three cells' common flags: the date is chosen (the value, or the end of a range), today, out of the allowed range (`min` and `max` are ISO texts, or empty for none), or
+ * between the two ends of a range. `maxDays` limits a range: once only its start is chosen, a day further than that many days from it is out.
+ */
+function flags(iso, { value, end = '', today, min, max, maxDays }) {
+    const apart = value && !end && Number.isFinite(maxDays) && Math.abs(Date.parse(iso) - Date.parse(value)) / 86400000 > maxDays;
+    return { selected: iso === value || (Boolean(end) && iso === end), today: iso === today, disabled: (Boolean(min) && iso < min) || (Boolean(max) && iso > max) || Boolean(apart), inRange: Boolean(value) && Boolean(end) && iso > value && iso < end };
 }
 
 /**
  * The 42 cells of the day view for a month: the weeks from the Monday on or before the 1st, six of them. A day of the previous or next month is `outside`.
- * @param {{ year: number, month: number, value?: string, today?: string, min?: string, max?: string }} spec month is 1 to 12
- * @returns {{ label: string, value: string, outside: boolean, selected: boolean, today: boolean, disabled: boolean }[]}
+ * @param {{ year: number, month: number, value?: string, end?: string, today?: string, min?: string, max?: string, maxDays?: number }} spec month is 1 to 12; `end` is the end of a range
+ * @returns {{ label: string, value: string, outside: boolean, selected: boolean, today: boolean, disabled: boolean, inRange: boolean }[]}
  */
 export function dayCells(spec) {
     const { year, month } = spec;
@@ -46,7 +50,7 @@ export function monthCells(spec) {
     const { year, value = '', min = '', max = '' } = spec;
     return MONTHS.map((label, i) => {
         const key = `${year}-${pad(i + 1)}`, last = isoOf(year, i + 2, 0), first = `${key}-01`;
-        return { label, value: key, outside: false, selected: value.startsWith(key), today: String(spec.today ?? '').startsWith(key), disabled: (Boolean(min) && last < min) || (Boolean(max) && first > max) };
+        return { label, value: key, outside: false, inRange: false, selected: value.startsWith(key), today: String(spec.today ?? '').startsWith(key), disabled: (Boolean(min) && last < min) || (Boolean(max) && first > max) };
     });
 }
 
@@ -58,7 +62,7 @@ export function yearCells(spec) {
     const { year, value = '', min = '', max = '' } = spec, start = yearBlockOf(year);
     return Array.from({ length: 12 }, (_, i) => {
         const y = start + i, key = String(y);
-        return { label: key, value: key, outside: false, selected: value.startsWith(key), today: String(spec.today ?? '').startsWith(key), disabled: (Boolean(min) && `${y}-12-31` < min) || (Boolean(max) && `${y}-01-01` > max) };
+        return { label: key, value: key, outside: false, inRange: false, selected: value.startsWith(key), today: String(spec.today ?? '').startsWith(key), disabled: (Boolean(min) && `${y}-12-31` < min) || (Boolean(max) && `${y}-01-01` > max) };
     });
 }
 
