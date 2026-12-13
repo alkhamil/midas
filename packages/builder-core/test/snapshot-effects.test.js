@@ -44,7 +44,7 @@ test('the real mapping emits the effect items the committed snapshot holds, in t
     const committed = BASE_SNAPSHOT.items.filter(i => i.type === 'effect');
     assert.equal(committed.length, 10);
     assert.deepEqual(built, committed);
-    assert.deepEqual(BASE_SNAPSHOT.items.slice(-16, -6), committed, 'the effects come before the Motion items, as the builder emits them');
+    assert.deepEqual(BASE_SNAPSHOT.items.slice(-22, -12), committed, 'the effects come before the Motion and Z-index items, as the builder emits them');
 });
 
 test('the snapshot report names exactly the variables the snapshot holds, in order (a rebuild writes it the same way)', () => {

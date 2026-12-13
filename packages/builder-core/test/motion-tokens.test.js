@@ -2,7 +2,7 @@
 // one mode each. A template token of kind `duration` or `easing` resolves to its CSS text, and a type that does not fit is a mismatch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { motionPlan, ANT_MAP } from '../src/base-tokens/importer.js';
+import { staticPlan, ANT_MAP } from '../src/base-tokens/importer.js';
 import { validateTemplateSchema } from '../src/behavior-engine/validate-schema.js';
 import { resolveTokens, cssVarOf } from '../src/behavior-engine/tokens.js';
 import { motionRootCss, generateComponent } from '../src/behavior-engine/codegen.js';
@@ -35,9 +35,9 @@ const store = {
 };
 
 test('the mapping holds the six P0 motion variables: three durations in ms and three easings', () => {
-    const plan = motionPlan(ANT_MAP);
-    assert.deepEqual(plan.collections, [{ name: 'Motion Duration', modes: ['Base'] }, { name: 'Motion Easing', modes: ['Base'] }]);
-    assert.deepEqual(plan.items.map(i => [i.collection, i.name, i.type, i.values.Base.literal]), [
+    const plan = staticPlan(ANT_MAP);
+    assert.deepEqual(plan.collections.filter(c => c.name.startsWith('Motion ')), [{ name: 'Motion Duration', modes: ['Base'] }, { name: 'Motion Easing', modes: ['Base'] }]);
+    assert.deepEqual(plan.items.filter(i => i.collection.startsWith('Motion ')).map(i => [i.collection, i.name, i.type, i.values.Base.literal]), [
         ['Motion Duration', 'duration-fast', 'number', 100],
         ['Motion Duration', 'duration-base', 'number', 200],
         ['Motion Duration', 'duration-slow', 'number', 300],
@@ -49,7 +49,7 @@ test('the mapping holds the six P0 motion variables: three durations in ms and t
 
 test('a motion value that is neither a duration nor an easing is refused by name', () => {
     const bad = { ...ANT_MAP, Motion: { 'Motion Duration': { mode: 'Base', items: { 'duration-odd': -5 } } } };
-    assert.throws(() => motionPlan(bad), /Motion Duration\/duration-odd must be a duration/);
+    assert.throws(() => staticPlan(bad), /Motion Duration\/duration-odd must be a duration/);
 });
 
 test('the committed snapshot holds the same six variables, in the Base mode', () => {

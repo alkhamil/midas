@@ -55,7 +55,7 @@ test('the stylesheet hides the options box until the root carries the open attri
     const css = select().files['Select.css'];
     assert.match(css, /\.antd-select \{ position: relative; \}/);
     assert.match(css, /\.antd-select:not\(\[data-open\]\) \.antd-select-optionsBox \{ display: none; \}/);
-    assert.match(css, /\.antd-select-optionsBox \{ position: absolute; z-index: 10; left: 0; right: 0; \}/);
+    assert.match(css, /\.antd-select-optionsBox \{ position: absolute; z-index: var\(--z-dropdown\); left: 0; right: 0; \}/);
 });
 
 test('Play and the export resolve the popup to the same box, the one the slot names', () => {

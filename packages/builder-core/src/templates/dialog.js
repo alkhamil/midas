@@ -79,6 +79,11 @@ export const DIALOG = {
     parts: [],
     playOnly: [],
     press: [{ slot: 'closer', dismiss: true }],
+    // The dialog fades and grows in when it is drawn and fades and shrinks out when dismissed, over the global Motion tokens (opacity and transform only; the canvas is static).
+    motion: {
+        enter: { duration: 'var(--motion-duration-slow)', timing: 'var(--motion-easing-out)', from: { opacity: '0', transform: 'scale(0.9)' } },
+        exit: { duration: 'var(--motion-duration-slow)', timing: 'var(--motion-easing-out)', to: { opacity: '0', transform: 'scale(0.9)' } },
+    },
     dismissKey: { key: 'Escape', prop: 'closeOnEsc' },
     display: {
         root: { fill: 'bg', radius: 'radius', shadow: 'shadow', paddingX: 'padding', paddingY: 'padding', gap: 'gap' },

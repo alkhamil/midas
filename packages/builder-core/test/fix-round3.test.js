@@ -77,7 +77,7 @@ test('an empty file has no collections; Generate base makes exactly Primitives, 
     const store = emptyStore();
     assert.equal(store.collections.length, 0);
     generateBase(store);
-    assert.deepEqual(store.collections.map(c => c.name).sort(), ['Motion Duration', 'Motion Easing', 'Primitives', 'Semantic', 'Typography']);
+    assert.deepEqual(store.collections.map(c => c.name).sort(), ['Motion Duration', 'Motion Easing', 'Primitives', 'Semantic', 'Typography', 'Z-index']);
     assert.ok(!store.collections.some(c => c.name === 'Icons' || c.name === 'Size'), 'no Icons or Size collection');
 });
 
@@ -106,7 +106,7 @@ test('Button then Input: deterministic names, no groups, zero diagnostics, every
     const inp = bindMaster(store, nodes, input, 'inp', 'Input');
     autoFix(store, nodes, inp);
     const names = store.collections.map(c => c.name).sort();
-    assert.deepEqual(names, ['Button Color', 'Button Size', 'Button Variant', 'Input Size', 'Input Status', 'Input Variant', 'Motion Duration', 'Motion Easing', 'Primitives', 'Semantic', 'Typography'].sort());
+    assert.deepEqual(names, ['Button Color', 'Button Size', 'Button Variant', 'Input Size', 'Input Status', 'Input Variant', 'Motion Duration', 'Motion Easing', 'Primitives', 'Semantic', 'Typography', 'Z-index'].sort());
     assertCleanComponents(store, nodes, 'button then input');
 });
 

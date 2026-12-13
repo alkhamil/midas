@@ -370,5 +370,18 @@
         "easing-linear": "linear"
       }
     }
+  },
+  "ZIndex": {
+    "Z-index": {
+      "mode": "Base",
+      "items": {
+        "z-dropdown": 1000,
+        "z-popover": 1010,
+        "z-drawer": 1020,
+        "z-modal": 1030,
+        "z-toast": 1040,
+        "z-tooltip": 1050
+      }
+    }
   }
 }

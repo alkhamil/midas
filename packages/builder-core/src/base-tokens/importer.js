@@ -166,14 +166,14 @@ function correspondingMode(sourcesByName, collection, path, mode) {
  * @returns {{ collections: { name: string, modes: string[] }[], items: { collection: string, name: string, type: string, values: Record<string, { literal: unknown } | { alias: { collection: string, name: string } } | { needsValue: true, note: string }> }[], report: { created: string[], derived: { name: string, reason: string }[], needsValue: { name: string, reason: string }[], renamed: [string, string][], unresolved: { collection: string, mode: string, path: string, ref: string }[] } }}
  */
 /**
- * The Motion collections of the mapping: each collection holds one mode and its items. A duration is a number of milliseconds
- * (type number), an easing is CSS timing text (type string). Throws on any other value.
+ * The Motion and ZIndex collections of the mapping: each collection holds one mode and its items. A duration is a number of milliseconds
+ * (type number), an easing is CSS timing text (type string), a z-index is a plain number (type number). Throws on any other value.
  * @param {any} antMap
  * @returns {{ collections: { name: string, modes: string[] }[], items: { collection: string, name: string, type: string, values: Record<string, { literal: unknown }> }[] }}
  */
-export function motionPlan(antMap) {
+export function staticPlan(antMap) {
     const collections = [], items = [];
-    for (const [collection, spec] of Object.entries(antMap.Motion ?? {})) {
+    for (const [collection, spec] of [...Object.entries(antMap.Motion ?? {}), ...Object.entries(antMap.ZIndex ?? {})]) {
         collections.push({ name: collection, modes: [spec.mode] });
         for (const [name, value] of Object.entries(spec.items)) {
             const duration = typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -184,11 +184,11 @@ export function motionPlan(antMap) {
     return { collections, items };
 }
 
-/** Throws for an unknown mapping section: the mapping only covers Primitives, Semantic, Typography, Effects and Motion. */
+/** Throws for an unknown mapping section: the mapping only covers Primitives, Semantic, Typography, Effects, Motion and ZIndex. */
 function failSection(/** @type {string} */ section) { throw new Error(`Base variables: unknown mapping section "${section}"`); }
 export function buildBasePlan(parsed, antMap = ANT_MAP, sizes = SIZES) {
     for (const section of Object.keys(antMap)) {
-        if (!['Primitives', 'Semantic', 'Typography', 'Effects', 'Motion'].includes(section)) failSection(section);
+        if (!['Primitives', 'Semantic', 'Typography', 'Effects', 'Motion', 'ZIndex'].includes(section)) failSection(section);
     }
     const only = SOURCE_ORDER.filter(n => parsed.sources.some(s => s.name === n));
     const { unresolved } = resolveTokenRefs(parsed.sources, only);
@@ -314,7 +314,7 @@ export function buildBasePlan(parsed, antMap = ANT_MAP, sizes = SIZES) {
         }
     }
     // Motion: the global Duration and Easing collections (docs/prioritas-p0-p3.md §3.2). Static values, no JSON, so they come last too.
-    const motion = motionPlan(antMap);
+    const motion = staticPlan(antMap);
     items.push(...motion.items);
     const created = [...new Set(items.map(i => `${i.collection}/${i.name}`))];
     return { collections: [...['Primitives', 'Semantic', 'Typography'].map(name => ({ name, modes: antMap[name].modes })), ...motion.collections], items, report: { created, derived, needsValue, renamed: parsed.renames, unresolved: inScope } };

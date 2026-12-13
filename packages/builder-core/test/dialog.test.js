@@ -71,3 +71,20 @@ test('the close icon is the title font size at each Size step', () => {
     for (const mode of ['xs', 'sm', 'md', 'lg', 'xl']) assert.equal(fontPx(dialog.tokenRoles.closeSize[mode]), titleFontPx[mode], mode);
     assert.equal(dialog.tokenRoles.titleTypography.md, 'text-base-strong', 'the md title is 14px');
 });
+
+test('the dialog fades and scales in over the Motion tokens, and out when dismissed; reduced motion shows it at once (P0)', () => {
+    assert.deepEqual(validateTemplateSchema(dialog), []);
+    const out = generateComponent(dialog, model.binding, model.variables, 'Dialog', model.frame, id => model.created.filter(n => n.parentId === id));
+    const css = out.files['Dialog.css'];
+    assert.match(css, /@keyframes midas-antd-dialog-enter \{\n {2}from \{\n {4}opacity: 0;\n {4}transform: scale\(0\.9\);\n {2}\}\n\}/);
+    assert.match(css, /\.antd-dialog \{\n {2}animation: midas-antd-dialog-enter var\(--motion-duration-slow\) var\(--motion-easing-out\);\n\}/);
+    assert.match(css, /\.antd-dialog\[data-dismissed\] \{\n {2}opacity: 0;\n {2}transform: scale\(0\.9\);\n\}/);
+    assert.match(css, /--motion-duration-slow: 300ms;/, 'the :root block carries the tokens the rules read');
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.antd-dialog \{\n {4}transition: none;\n {4}animation: none;/);
+});
+
+test('an enter that names no CSS declaration or a bad time is refused', () => {
+    const bad = { ...dialog, motion: { enter: { from: {}, duration: 'slow', timing: 'ease' } } };
+    assert.match(validateTemplateSchema(bad).join('\n'), /motion enter from must be CSS declarations/);
+    assert.match(validateTemplateSchema(bad).join('\n'), /motion enter duration must be a CSS duration/);
+});

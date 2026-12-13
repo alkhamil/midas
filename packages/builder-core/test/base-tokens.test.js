@@ -135,8 +135,8 @@ test('buildBasePlan is deterministic', () => {
 test('the bundled ant-map is well-formed', () => {
     assert.ok(!('Size' in ANT_MAP), 'no JSON-based size mapping remains');
     for (const [section, map] of Object.entries(ANT_MAP)) {
-        // Effects and Motion have no modes of their own: Effects takes the Primitives and Semantic modes, Motion holds one mode per collection.
-        if (section === 'Motion') continue;
+        // Effects and Motion have no modes of their own: Effects takes the Primitives and Semantic modes, Motion and ZIndex hold one mode per collection.
+        if (section === 'Motion' || section === 'ZIndex') continue;
         if (section !== 'Effects') assert.ok(Array.isArray(map.modes) && map.modes.length, section + ' modes');
         for (const [name, entry] of Object.entries(map.items ?? map.colors ?? {})) {
             assert.equal(typeof entry.role, 'string', `${section}/${name} role`);

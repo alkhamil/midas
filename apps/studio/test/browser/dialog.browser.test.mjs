@@ -26,10 +26,12 @@ async function frameWithRoom(page, id, room) {
 const STATES = [
     { name: 'full', props: { title: 'Dialog title', closable: true, description: true, footer: true } },
     { name: 'no-close', props: { title: 'Dialog title', closable: false, description: true, footer: true } },
-    { name: 'no-footer', props: { title: 'Dialog title', closable: true, description: true, footer: false } },
     { name: 'no-description', props: { title: 'Dialog title', closable: true, description: false, footer: true } },
     { name: 'no-title', props: { title: '', closable: true, description: true, footer: true } },
 ];
+
+// Turning the footer off removes its layer and its Button; turning it on again makes an empty footer (a slot box is not seeded again), so this state runs after all the others.
+const NO_FOOTER = { name: 'no-footer', props: { title: 'Dialog title', closable: true, description: true, footer: false } };
 
 test('a created Dialog measures the same on the canvas and in Play at every Size and state, within 0.5px', async t => {
     const stop = await ensureDevServers();
@@ -46,12 +48,12 @@ test('a created Dialog measures the same on the canvas and in Play at every Size
     const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(x => x.id === sizeColl).modes, sizeColl);
 
     const failures = [];
-    for (const mode of modes) {
+    for (const states of [STATES, [NO_FOOTER]]) for (const mode of modes) {
         await page.locator('[data-inspector-tab="design"]').click();
         await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
         await page.evaluate(() => document.fonts.ready);
         await settle(page, 6);
-        for (const state of STATES) {
+        for (const state of states) {
             for (const [name, value] of Object.entries(state.props)) await setProp(page, name, value);
             const label = `antd-dialog ${mode.name} ${state.name}`;
             const pair = `pair-antd-dialog-${mode.name.toLowerCase()}-${state.name}`;

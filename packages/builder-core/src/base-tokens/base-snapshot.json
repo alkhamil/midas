@@ -30,6 +30,12 @@
       "modes": [
         "Base"
       ]
+    },
+    {
+      "name": "Z-index",
+      "modes": [
+        "Base"
+      ]
     }
   ],
   "items": [
@@ -4555,6 +4561,66 @@
           "literal": "linear"
         }
       }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-dropdown",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1000
+        }
+      }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-popover",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1010
+        }
+      }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-drawer",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1020
+        }
+      }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-modal",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1030
+        }
+      }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-toast",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1040
+        }
+      }
+    },
+    {
+      "collection": "Z-index",
+      "name": "z-tooltip",
+      "type": "number",
+      "values": {
+        "Base": {
+          "literal": 1050
+        }
+      }
     }
   ],
   "report": {
@@ -4903,7 +4969,13 @@
       "Motion Duration/duration-slow",
       "Motion Easing/easing-out",
       "Motion Easing/easing-in-out",
-      "Motion Easing/easing-linear"
+      "Motion Easing/easing-linear",
+      "Z-index/z-dropdown",
+      "Z-index/z-popover",
+      "Z-index/z-drawer",
+      "Z-index/z-modal",
+      "Z-index/z-toast",
+      "Z-index/z-tooltip"
     ],
     "derived": [
       {

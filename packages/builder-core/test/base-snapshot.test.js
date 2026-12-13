@@ -16,15 +16,16 @@ test('the snapshot holds the three base collections and the two Motion collectio
         ['Typography', ['Mode 1']],
         ['Motion Duration', ['Base']],
         ['Motion Easing', ['Base']],
+        ['Z-index', ['Base']],
     ]);
 });
 
-test('the snapshot plus the text styles: 385 variables with the known report', () => {
+test('the snapshot plus the text styles: 391 variables with the known report', () => {
     const plan = planFromSnapshot(BASE_SNAPSHOT);
     const per = {};
     for (const i of plan.items) per[i.collection] = (per[i.collection] || 0) + 1;
-    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127, 'Motion Duration': 3, 'Motion Easing': 3 });
-    assert.equal(plan.items.length, 385);
+    assert.deepEqual(per, { Primitives: 221, Typography: 31, Semantic: 127, 'Motion Duration': 3, 'Motion Easing': 3, 'Z-index': 6 });
+    assert.equal(plan.items.length, 391);
     assert.deepEqual(plan.report.derived.map(d => d.name), [
         'Primitives/transparent',
         'Semantic/controlHeightXL',
@@ -145,7 +146,7 @@ test('the snapshot plan applies and a second run is a no-op', () => {
     const store = { collections: [], items: [] };
     let n = 0;
     const first = applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`);
-    assert.deepEqual(first, { collections: 5, items: 385, modes: 6, aliases: 254 });
+    assert.deepEqual(first, { collections: 6, items: 391, modes: 7, aliases: 254 });
     assert.deepEqual(applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`), { collections: 0, items: 0, modes: 0, aliases: 0 });
 });
 
@@ -159,7 +160,7 @@ test('Generate base on an empty file yields the new tokens', () => {
     const store = { collections: [], items: [] };
     let n = 0;
     applyBasePlan(store, planFromSnapshot(BASE_SNAPSHOT), () => `id${++n}`);
-    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography', 'Motion Duration', 'Motion Easing']);
+    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography', 'Motion Duration', 'Motion Easing', 'Z-index']);
     const has = (coll, name) => {
         const c = store.collections.find(x => x.name === coll);
         return store.items.some(i => i.collectionId === c.id && i.name === name);

@@ -43,6 +43,8 @@ const MOTION_VARIABLES = [
     ['Motion Duration', 'duration-fast'], ['Motion Duration', 'duration-base'], ['Motion Duration', 'duration-slow'],
     ['Motion Easing', 'easing-out'], ['Motion Easing', 'easing-in-out'], ['Motion Easing', 'easing-linear'],
 ];
+/** The z-index layers of the Z-index collection (docs/prioritas-p0-p3.md §3.1), read as :root custom properties (zRootCss) by the rules that stack above the page. */
+const Z_VARIABLES = ['z-dropdown', 'z-popover', 'z-drawer', 'z-modal', 'z-toast', 'z-tooltip'];
 const FOCUS_TRANSITION = 'outline-color var(--motion-duration-base) var(--motion-easing-out), outline-offset var(--motion-duration-base) var(--motion-easing-out)';
 // Wave spread lands at 20% of the 2s opacity leg (0.4s), motionEaseOutCirc; the colour comes from the wave-color token.
 const WAVE_KEYFRAMES = 'midas-wave';
@@ -1048,6 +1050,12 @@ function motionRules(template) {
         const { duration, timing, to } = motion.exit;
         out.push(`.${template.id} {\n  transition: ${Object.keys(to).map(p => `${p} ${duration} ${timing}`).join(', ')};\n}\n`, `.${template.id}[data-dismissed] {\n${Object.entries(to).map(([p, v]) => `  ${p}: ${v};`).join('\n')}\n}\n`);
     }
+    // The entrance of the root: a keyframe from the `from` declarations to the root's own look, played when the root is drawn (an overlay opening, a mount).
+    if (motion.enter) {
+        const { duration, timing, from } = motion.enter;
+        const name = `midas-${template.id}-enter`;
+        out.push(`@keyframes ${name} {\n  from {\n${Object.entries(from).map(([p, v]) => `    ${p}: ${v};`).join('\n')}\n  }\n}\n`, `.${template.id} {\n  animation: ${name} ${duration} ${timing};\n}\n`);
+    }
     const selOf = key => key === 'root' ? `.${template.id}` : `.${template.id}-${key}`;
     for (const t of motion.transitions ?? []) {
         const sel = selOf(t.key);
@@ -1100,7 +1108,7 @@ function pressRules(template) {
 function overflowRules(template) {
     return (template.slots ?? []).filter(s => s.overflow).flatMap(s => [
         `.${template.id}-${s.overflow.layer} { position: relative; cursor: pointer; }`,
-        `.${template.id}-menu { display: none; position: absolute; top: 100%; left: 0; z-index: 1; background: Canvas; color: CanvasText; white-space: nowrap; }`,
+        `.${template.id}-menu { display: none; position: absolute; top: 100%; left: 0; z-index: var(--z-dropdown); background: Canvas; color: CanvasText; white-space: nowrap; }`,
         `.${template.id}[data-overflow-open] .${template.id}-menu { display: block; }`,
         `.${template.id}-menu-item { display: block; padding: 4px 8px; }`,
     ]);
@@ -1116,7 +1124,7 @@ function popupRules(template) {
         return [
             `.${template.id} { position: relative; }`,
             `.${template.id}:not([${attr}]) ${box} { display: none; }`,
-            `${box} { position: absolute; z-index: 10; left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%;'} }`,
+            `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%;'} }`,
         ];
     });
 }
@@ -1188,7 +1196,8 @@ function reducedMotion(template) {
     const dis2 = notDisabledOf(template);
     const motion = template.motion ? [...(template.motion.transitions ?? []).map(t => `\n  ${t.key === 'root' ? sel : `${sel}-${t.key}`} {\n    transition: none;\n  }`),
         ...(template.motion.appearances ?? []).map(a => `\n  ${a.states.map(s => `${sel}[${stateAttributesOf(template).find(x => x.state === s)?.attr}]${dis2} ${sel}-${a.key}`).join(', ')} {\n    animation: none;\n  }`)] : [];
-    return `@media (prefers-reduced-motion: reduce) {\n  ${sel} {\n    transition: none;\n  }${wave}${dismissed}${motion.join('')}\n}\n`;
+    const enter = template.motion?.enter ? '\n    animation: none;' : '';
+    return `@media (prefers-reduced-motion: reduce) {\n  ${sel} {\n    transition: none;${enter}\n  }${wave}${dismissed}${motion.join('')}\n}\n`;
 }
 
 /**
@@ -1533,7 +1542,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
     blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
     if (template.interaction || template.motion) blocks.push(reducedMotion(template));
     const css = blocks.join('\n');
-    return css.includes('var(--motion-') ? `${css}\n${motionRootCss(variables, problems)}` : css;
+    return [css, ...(css.includes('var(--motion-') ? [motionRootCss(variables, problems)] : []), ...(css.includes('var(--z-') ? [zRootCss(variables, problems)] : [])].join('\n');
 }
 
 /**
@@ -1551,6 +1560,24 @@ export function motionRootCss(variables, problems) {
         const value = item && coll.modes?.[0] ? item.values?.[coll.modes[0].id] : undefined;
         if (value === undefined) { problems.push({ reason: 'motion-missing', variable: `${collection}/${name}` }); continue; }
         lines.push(`  --motion-${name}: ${typeof value === 'number' ? `${value}ms` : value};`);
+    }
+    return `:root {\n${lines.join('\n')}\n}\n`;
+}
+
+/**
+ * The :root custom properties of the Z-index collection, read from the document's variables (base mode). A variable the document lacks is a problem: Generate base makes it.
+ * @param {{ collections?: any[], items?: any[] }} variables
+ * @param {any[]} problems
+ */
+export function zRootCss(variables, problems) {
+    const collections = variables?.collections ?? [], items = variables?.items ?? [];
+    const coll = collections.find(c => c.name === 'Z-index');
+    const lines = [];
+    for (const name of Z_VARIABLES) {
+        const item = coll ? items.find(i => i.collectionId === coll.id && i.name === name) : undefined;
+        const value = item && coll.modes?.[0] ? item.values?.[coll.modes[0].id] : undefined;
+        if (value === undefined) { problems.push({ reason: 'z-index-missing', variable: `Z-index/${name}` }); continue; }
+        lines.push(`  --${name}: ${value};`);
     }
     return `:root {\n${lines.join('\n')}\n}\n`;
 }

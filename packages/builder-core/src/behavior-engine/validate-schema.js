@@ -956,6 +956,15 @@ function motionProblems(schema, allTokens) {
         ease(`${where} timing`, t.timing);
         if (t.delay !== undefined) time(`${where} delay`, t.delay);
     }
+    if (motion.enter !== undefined) {
+        const e = motion.enter;
+        if (!isPlainObject(e)) out.push('motion enter must be an object');
+        else {
+            if (!isPlainObject(e.from) || !Object.keys(e.from).length || !Object.entries(e.from).every(([p, v]) => CSS_PROP.test(p) && typeof v === 'string' && v !== '')) out.push('motion enter from must be CSS declarations');
+            time('enter duration', e.duration);
+            ease('enter timing', e.timing);
+        }
+    }
     for (const a of motion.appearances ?? []) {
         const where = `motion appearance "${a?.key ?? '?'}"`;
         if (!isPlainObject(a)) { out.push('motion appearances must be objects'); continue; }

@@ -216,6 +216,8 @@ export interface MotionPress {
 export interface MotionDef {
     /** The exit of a dismissed element (a press with `dismiss`): the properties it takes at the end, over the duration and easing (Play only). */
     exit?: { duration: string, timing: string, to: Record<string, string> };
+    /** The entrance of the root when it is drawn (an overlay opening, a mount): it animates from these declarations to its own look (Play and the export). */
+    enter?: { duration: string, timing: string, from: Record<string, string> };
     transitions?: MotionTransition[];
     appearances?: MotionAppearance[];
     press?: MotionPress;

@@ -679,6 +679,16 @@
             "name": "Base"
           }
         ]
+      },
+      {
+        "id": "mo-c2",
+        "name": "Z-index",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
       }
     ],
     "items": [
@@ -2959,6 +2969,60 @@
         "collectionId": "mo-c1",
         "values": {
           "base": "linear"
+        }
+      },
+      {
+        "id": "mo-z-dropdown",
+        "name": "z-dropdown",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1000
+        }
+      },
+      {
+        "id": "mo-z-popover",
+        "name": "z-popover",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1010
+        }
+      },
+      {
+        "id": "mo-z-drawer",
+        "name": "z-drawer",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1020
+        }
+      },
+      {
+        "id": "mo-z-modal",
+        "name": "z-modal",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1030
+        }
+      },
+      {
+        "id": "mo-z-toast",
+        "name": "z-toast",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1040
+        }
+      },
+      {
+        "id": "mo-z-tooltip",
+        "name": "z-tooltip",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1050
         }
       }
     ]
