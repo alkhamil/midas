@@ -144,7 +144,7 @@ test('a loading Button in Play is blocked and faded, with no state class', () =>
     const { root, styles } = toDomTree({ pages: [{ id: 'p', name: 'Screens', nodes: [buttonMaster, instance] }], variables }, 'i6');
     assert.equal(root.attrs['data-blocked'], true);
     assert.equal(instance.opacity, 0.65, 'the sync writes the loading opacity onto the node, which the canvas draws');
-    assert.match(styles, /\.button\[data-blocked\]:not\(:disabled\) \{\n  background-color: color-mix\(in srgb, var\(--button-bg\) 65%, #ffffff\);\n  border-color: color-mix\(in srgb, var\(--button-border\) 65%, #ffffff\);\n  pointer-events: none;\n\}/);
+    assert.match(styles, /\.button\[data-blocked\]:not\(:disabled\) \{\n  background-color: color-mix\(in srgb, var\(--button-bg\) 65%, #ffffff\);\n  border-color: color-mix\(in srgb, var\(--button-border\) 65%, transparent\);\n  pointer-events: none;\n\}/);
     assert.match(styles, /\.button\[data-blocked\]:not\(:disabled\) > \* \{\n  opacity: 0\.65;\n\}/);
     assert.doesNotMatch(JSON.stringify(root), /hover|active|focus/);
 });

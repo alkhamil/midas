@@ -220,7 +220,7 @@ async function placeholderRects(page, rootId, pad) {
     }, [rootId, pad]);
 }
 
-export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false } = {}) {
+export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false } = {}) {
     await page.evaluate(() => window.midas.select([]));
     await page.mouse.move(2, 2);
     await settle(page, 3);
@@ -234,7 +234,7 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     if (!play) return { failures: [label + ': Play draws no component'] };
     const { rows, unmapped } = compare(canvas, play);
     const ignore = await placeholderRects(page, id, CROP_PAD);
-    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: CROP_PAD * 2, tolerance: COLOUR_TOLERANCE, ignore });
+    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: CROP_PAD * 2, tolerance: COLOUR_TOLERANCE, ignore, maskEdges });
     // The outline is the root's own box: both sides' width and height from the boxes, not the pixel edges of the shots (a half-pixel sub-pixel
     // position moves a pixel edge by up to 0.7px while the boxes agree within 0.02px).
     const boxEdges = { found: true, delta: Math.max(Math.abs(rows[0].canvas.w - rows[0].play.w), Math.abs(rows[0].canvas.h - rows[0].play.h)) };

@@ -109,7 +109,7 @@ test('an export is the same text on every checkout: functions the export embeds 
 test('Button and Input output match their pinned hashes (the Input text part is named value)', () => {
     const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
     assert.equal(hash(buttonFiles['Button.jsx']), '700fbfa68f3b6158', 'untyped .jsx: no TypeScript annotations or struct types (2026-11-17)');
-    assert.equal(hash(buttonFiles['Button.css']), 'fc46821d88016f7f', 'the fill sits under the border (border-box); the focus transition reads the Motion variables (P0, 2026-12-11)');
+    assert.equal(hash(buttonFiles['Button.css']), '53ce996f0af12e86', 'the fill sits under the border (border-box); the focus transition reads the Motion variables (P0, 2026-12-11); the loading border mixes with transparent, not white (2026-12-13)');
     const im = inputModel({ ids: { variant: 'c-input-variant', status: 'c-input-status', size: 'c-input-size', semantic: 'c-input-semantic' }, prefix: 'in-' });
     const input = generateComponent(BUILT_IN_TEMPLATES.get('input'), im.binding, { collections: im.collections, items: im.items }, 'Input', { id: 'm', name: 'Input', type: 'frame', layout: 'horizontal' }, () => []).files;
     assert.equal(hash(input['Input.jsx']), '7c46452bfa29a69e', 'untyped .jsx: no TypeScript annotations or struct types (2026-11-17); the password eye swaps by a local revealed state (2026-12-07: its box is focusable, tabIndex, as a pressable frame is), plus the per-instance Gradient, Pattern and Fill channel (0763638987cfc7bb was recorded from a state the commit does not hold; the delta from b7ac69e36e2a7eeb is that channel only)');

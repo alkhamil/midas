@@ -978,8 +978,10 @@ function blockedRules(template) {
     // The canvas dims the root layer (fill and border) and each child layer on its own. A group opacity would dim the children over the
     // page instead, so the root mixes its own colours with white and each child takes the opacity. Assumes a white page (the Play stage).
     // shortcut: mixes with #ffffff, not the page colour; upgrade when a Play stage has another background.
+    // The border mixes with transparent: a transparent border (a solid Button) must stay clear over the mixed fill, and an opaque one over a white fill lands on the canvas colour.
+    // shortcut: an opaque border over a non-white fill comes out slightly light; upgrade if a variant needs it.
     const mix = `${Math.round(LOADING_OPACITY * 100)}%`;
-    return [`.${template.id}[data-blocked]${enabled} {\n  background-color: color-mix(in srgb, var(${cssVarOf(template.id, 'bg')}) ${mix}, #ffffff);\n  border-color: color-mix(in srgb, var(${cssVarOf(template.id, 'border')}) ${mix}, #ffffff);\n  pointer-events: none;\n}\n`, `.${template.id}[data-blocked]${enabled} > * {\n  opacity: ${LOADING_OPACITY};\n}\n`];
+    return [`.${template.id}[data-blocked]${enabled} {\n  background-color: color-mix(in srgb, var(${cssVarOf(template.id, 'bg')}) ${mix}, #ffffff);\n  border-color: color-mix(in srgb, var(${cssVarOf(template.id, 'border')}) ${mix}, transparent);\n  pointer-events: none;\n}\n`, `.${template.id}[data-blocked]${enabled} > * {\n  opacity: ${LOADING_OPACITY};\n}\n`];
 }
 
 /**

@@ -32,7 +32,7 @@ test('Parity/Button frames: found by id, white, and the instance matches on the 
         assert.equal(frame.name, name);
         assert.deepEqual(frame.fills.map(f => f.color), ['#ffffff'], `${name} is not white`);
         const m = await measurePair(page, browser, `${s.id}-button`, name, `pair-parity-button-${s.state.toLowerCase()}`, {
-            tolerance: STRICT_PX, rootTolerance: STRICT_PX, outline: true, outlineFromBox: true,
+            tolerance: STRICT_PX, rootTolerance: STRICT_PX, outline: true, outlineFromBox: true, maskEdges: true,
         });
         failures.push(...m.failures);
     }

@@ -348,10 +348,10 @@ export async function cornerColour(browser, file) {
     }
 }
 
-export async function pixelDiff(browser, fileA, fileB, fileOut, { tolerance = 16, inset = 0, ignore = [] } = {}) {
+export async function pixelDiff(browser, fileA, fileB, fileOut, { tolerance = 16, inset = 0, ignore = [], maskEdges = false } = {}) {
     const page = await browser.newPage();
     try {
-        const result = await page.evaluate(async ([a, b, tol, inset, ignore]) => {
+        const result = await page.evaluate(async ([a, b, tol, inset, ignore, maskEdges]) => {
             const load = src => new Promise((resolve, reject) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = src; });
             const [ia, ib] = await Promise.all([load(a), load(b)]);
             const w = Math.max(ia.width, ib.width), h = Math.max(ia.height, ib.height);
@@ -375,13 +375,30 @@ export async function pixelDiff(browser, fileA, fileB, fileOut, { tolerance = 16
                 }
                 return out;
             };
-            const la = blurred(da), lb = blurred(db);
+            // maskEdges (docs/parity.md 5.1): glyph edges are anti-aliased pixels, so any pixel whose 3x3 neighbourhood on either side spans more than the
+            // tolerance is left out of the share; the flat pixels (glyph cores, fills) are compared unblurred, so a wrong colour or size still counts.
+            const raw = d => { const o = new Float32Array(w * h); for (let p = 0; p < w * h; p++) o[p] = luma(d, p * 4); return o; };
+            const edgeOf = l => {
+                const o = new Uint8Array(w * h);
+                for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                    let lo = 255, hi = 0;
+                    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+                        const xx = x + ox, yy = y + oy;
+                        if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue;
+                        const v = l[yy * w + xx]; lo = Math.min(lo, v); hi = Math.max(hi, v);
+                    }
+                    o[y * w + x] = hi - lo > tol ? 1 : 0;
+                }
+                return o;
+            };
+            const la = maskEdges ? raw(da) : blurred(da), lb = maskEdges ? raw(db) : blurred(db);
+            const ea = maskEdges ? edgeOf(la) : null, eb = maskEdges ? edgeOf(lb) : null;
             let pixels = 0;
             for (let p = 0; p < w * h; p++) {
                 const x = p % w, y = Math.floor(p / w);
                 const i = p * 4;
                 const inside = x >= inset && y >= inset && x < w - inset && y < h - inset && !ignore.some(r => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h);
-                if (!inside) { out.data.set([da.data[i], da.data[i + 1], da.data[i + 2], 80], i); continue; }
+                if (!inside || (maskEdges && (ea[p] || eb[p]))) { out.data.set([da.data[i], da.data[i + 1], da.data[i + 2], 80], i); continue; }
                 pixels++;
                 const d = Math.abs(la[p] - lb[p]);
                 max = Math.max(max, d);
@@ -390,7 +407,7 @@ export async function pixelDiff(browser, fileA, fileB, fileOut, { tolerance = 16
             }
             const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').putImageData(out, 0, 0);
             return { w, h, sizeA: [ia.width, ia.height], sizeB: [ib.width, ib.height], changed, max, pixels, png: c.toDataURL('image/png') };
-        }, [dataUrlOf(fileA), dataUrlOf(fileB), tolerance, inset, ignore]);
+        }, [dataUrlOf(fileA), dataUrlOf(fileB), tolerance, inset, ignore, maskEdges]);
         writeFileSync(fileOut, Buffer.from(result.png.split(',')[1], 'base64'));
         const { png, ...rest } = result;
         return rest;
