@@ -484,6 +484,8 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
     for (const w of fieldWritersOf(template).filter(w => w.field === 'imageFill')) varPairs.push("'--" + template.id + '-' + w.prop + "-croppos': " + w.prop + "Crop ? `${Math.round(Math.max(0, Math.min(1, " + w.prop + "Crop.x ?? 0.5)) * 10000) / 100}% ${Math.round(Math.max(0, Math.min(1, " + w.prop + "Crop.y ?? 0.5)) * 10000) / 100}%` : undefined");
     for (const w of fieldWritersOf(template).filter(w => w.field === 'imageFill')) varPairs.push("'--" + template.id + '-' + w.prop + "-cropsize': " + w.prop + "Crop ? (((" + w.prop + "Crop.zoom || 1) === 1) ? 'cover' : `${Math.round((" + w.prop + "Crop.zoom || 1) * 10000) / 100}%`) : undefined");
     for (const key of fillSurfaceKeys(template)) varPairs.push(`'--${template.id}-${key}Fill': ${key}Fill ?? undefined`);
+    // The share each ratio layer covers of the rail (ratio.js): the stylesheet takes it of the rail's width less the thumbs.
+    for (const l of template.ratio?.layers ?? []) varPairs.push(`'--${template.id}-ratio-${l.layer}': String(ratioShare(${l.fromIf !== undefined ? `${l.fromIf} ? ${l.from} : ${template.ratio.min}` : template.ratio.min}, ${l.to}, ${template.ratio.min}, ${template.ratio.max}))`);
     for (const key of fillSurfaceKeys(template)) varPairs.push(`'--${template.id}-${key}-gradient': ${key}Gradient ? gradientLayerOf(${key}Gradient) : undefined`);
     for (const key of fillSurfaceKeys(template)) varPairs.push(`'--${template.id}-${key}-pattern': ${key}Pattern ? patternLayerOf(${key}Pattern) : undefined`);
     // A multiline control's rows reach the stylesheet as custom properties (the height is rows x line height + padding, see multilineRules).
@@ -660,6 +662,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         ...(popupPlacementOf(template) ? [`data-popup-placement={${popupPlacementOf(template).prop}}`] : []),
         // A toggle control says its state to assistive technology: true, false, or mixed while the state it clears holds.
         ...(template.toggle ? [`aria-${template.toggle.aria ?? 'checked'}={${template.toggle.clears ? `${template.toggle.clears} ? "mixed" : ` : ''}${template.toggle.prop} ? "true" : "false"}`] : []),
+        ...(template.ratio?.double ? [`data-${kebabCase(template.ratio.double)}={${template.ratio.double} || undefined}`] : []),
         ...fieldWritersOf(template).filter(w => w.field === 'layout').map(w => `data-${w.prop}={${w.prop}}`),
         ...fieldWritersOf(template).filter(w => w.field === 'imageFill').map(w => `data-${w.prop}={${w.prop} ? "" : undefined}`),
         ...imageFitPropsOf(template).flatMap(prop => [`data-${prop}-fit={${prop}Fit}`, `data-${prop}-scale={${prop}Scale}`, `data-${prop}-rotate={${prop}Rotate}`, `data-${prop}-filter={${prop}Filter}`, `data-${prop}-video={${prop}Video}`, `data-${prop}-crop={${prop}Crop ? "" : undefined}`]),
@@ -706,6 +709,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
             '});',
             ...(template.interaction?.wave ? ['', 'function waveDown(el: (HTMLElement & { disabled?: boolean }) | null) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
             ...(needsFilled ? ['', 'function filled(node: ReactNode): boolean {', `  return Array.isArray(node) ? node.some(filled) : node !== undefined && node !== null && typeof node !== 'boolean' && node !== '';`, '}'] : []),
+            ...(template.ratio ? ['', 'function ratioShare(from: number, to: number, min: number, max: number): number {', '  const at = (v: number) => (max - min > 0 && Number.isFinite(v) ? Math.min(1, Math.max(0, (v - min) / (max - min))) : 0);', '  return Math.max(0, at(to) - at(from));', '}'] : []),
             ...(template.popups ?? []).some(popupKeys) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
             '',
             ...fillHelpers(true),
@@ -733,6 +737,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         '}',
         ...subcomponentLines(template, name),
         ...controlOf(template)?.number ? ['', `const commitNumber = ${sourceOf(commitNumber)};`] : [],
+        ...(template.ratio ? ['', 'function ratioShare(from, to, min, max) {', '  const at = (v) => (max - min > 0 && Number.isFinite(v) ? Math.min(1, Math.max(0, (v - min) / (max - min))) : 0);', '  return Math.max(0, at(to) - at(from));', '}'] : []),
         ...(template.press ?? []).some(p => p.resize) ? ['', `const resizeLimits = ${sourceOf(resizeLimits)};`, `const resizeHeight = ${sourceOf(resizeHeight)};`, `const startResizeDrag = ${sourceOf(startResizeDrag)};`] : [],
         ...(template.interaction?.wave ? ['', 'function waveDown(el) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
         '',
@@ -1294,6 +1299,20 @@ function multilineRules(template) {
  * @param {any} template
  * @returns {string[]}
  */
+/**
+ * The width of each ratio layer (ratio.js): its share (a custom property the component writes) of the rail's width less the room the thumbs take, one thumb, or two while
+ * the doubling boolean holds. More specific than the layer's own class, so it wins over the width the master drew.
+ */
+function ratioRules(template) {
+    const r = template.ratio;
+    if (!r) return [];
+    const thumbVar = `var(--${template.id}-${kebabCase(template.display[r.thumb].size)})`;
+    const sel = layer => `.${template.id} .${template.id}-${layer}`;
+    return r.layers.flatMap(l => [
+        `${sel(l.layer)} { width: calc((100% - ${thumbVar}) * var(--${template.id}-ratio-${l.layer})); }`,
+        ...(r.double ? [`.${template.id}[data-${kebabCase(r.double)}] .${template.id}-${l.layer} { width: calc((100% - ${thumbVar} * 2) * var(--${template.id}-ratio-${l.layer})); }`] : []),
+    ]);
+}
 function fieldRules(template, master, childrenOf) {
     // The decoration lines of one layer compose: one rule per line on its own, then one for every pair (more specific, so it wins) with the value the node holds.
     const flagWriters = fieldWritersOf(template).filter(w => w.flag !== undefined);
@@ -1601,7 +1620,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
         blocks.push(`@keyframes ${loopKeyframes(template.id, part.id)} {\n${part.loop.frames.map(f => `  ${f.at}% { ${Object.entries(f.props).map(([p, v]) => `${p}: ${String(v).replaceAll('$travel', travel)};`).join(' ')} }`).join('\n')}\n}\n`);
     }
     if (template.interaction?.wave) blocks.push(waveRules(template));
-    blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
+    blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...ratioRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
     if (template.interaction || template.motion) blocks.push(reducedMotion(template));
     const css = blocks.join('\n');
     return [css, ...(css.includes('var(--motion-') ? [motionRootCss(variables, problems)] : []), ...(css.includes('var(--z-') ? [zRootCss(variables, problems)] : [])].join('\n');

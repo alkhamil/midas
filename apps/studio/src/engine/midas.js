@@ -19,7 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
-import { statusesByIndex } from '@midas/builder-core';
+import { statusesByIndex, filledByValue, ratioPx } from '@midas/builder-core';
 import { gridColumnsOf, colSpanOf, colSpanPatch, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
@@ -11408,19 +11408,20 @@ function syncCount(inst, template) {
 }
 /**
  * A status-driven box (`statusBy`): each item's status prop follows the owner's current index by the item's place (box-status.js): before it completed, at it current, after it
- * upcoming; an item set to error keeps it. Runs inside the edit.
+ * upcoming; an item set to error keeps it. A fill-driven box (`fillBy`): the first `value` items have their boolean prop on (a rating's stars). Runs inside the edit.
  */
 function syncStatuses(inst, template) {
     const values = resolveProps(template, inst.behavior?.props ?? {});
-    for (const def of (template.slots ?? []).filter(x => x.statusBy !== undefined)) {
+    for (const def of (template.slots ?? []).filter(x => x.statusBy !== undefined || x.fillBy !== undefined)) {
         const layer = slotLayerOf(inst, def.id), itemMaster = templateMasterOf(def.seed?.[0]?.template ?? def.accepts?.[0]);
         if (!layer || !itemMaster) continue;
         const items = doc.children(layer.id).filter(c => c.sourceId === itemMaster.id);
-        const own = items.map(item => resolveProps(templateOfInstance(item), item.behavior?.props ?? {})[def.statusBy.prop]);
-        const next = statusesByIndex(values[def.statusBy.current], own);
+        const prop = (def.statusBy ?? def.fillBy).prop;
+        const own = items.map(item => resolveProps(templateOfInstance(item), item.behavior?.props ?? {})[prop]);
+        const next = def.statusBy ? statusesByIndex(values[def.statusBy.current], own) : filledByValue(values[def.fillBy.value], items.length);
         items.forEach((item, i) => {
             if (own[i] === next[i]) return;
-            item.behavior = setInstanceValue(item, componentById(item.sourceId), def.statusBy.prop, next[i]);
+            item.behavior = setInstanceValue(item, componentById(item.sourceId), prop, next[i]);
             doc.touch(item);
             syncInstance(item);
         });
@@ -11838,6 +11839,27 @@ function writeBackCanvasText(n) {
     inst.behavior = { ...inst.behavior, props: { ...(inst.behavior?.props ?? {}), ...writes } };
     doc.touch(inst);
 }
+/**
+ * The layers a template's `ratio` names are as wide as their share of the rail (ratio.js): the rail's width less the room the thumbs take, times the share from one value to the
+ * next. The node model has no percentage width, so the share is written as px each time the props are written; a rail the designer resizes follows at the next write.
+ */
+function applyRatioWidths(inst, template, target, props) {
+    const r = template.ratio, thumb = target[r.thumb];
+    if (!thumb) return;
+    const total = inst.w, reserve = thumb.w * (props[r.double] === true ? 2 : 1);
+    for (const l of r.layers) {
+        const layer = target[l.layer];
+        if (!layer) continue;
+        const from = l.fromIf !== undefined && props[l.fromIf] === true ? props[l.from] : props[r.min];
+        // A share of nothing is a hair, not zero: a zero-wide layer is dropped from the layout.
+        const w = Math.max(0.1, ratioPx({ from, to: props[l.to], min: props[r.min], max: props[r.max], total, reserve }));
+        for (const [name, v] of Object.entries(nodeFieldPatch('width', w, layer.type, layer, doc.data.assets))) {
+            if (layer[name] === v) continue;
+            layer[name] = v;
+            doc.touch(layer);
+        }
+    }
+}
 function applyLiteralFields(inst) {
     const master = componentById(inst.sourceId), binding = master?.behavior;
     const template = binding && 'templateId' in binding ? BEHAVIOR_TEMPLATES.get(binding.templateId) : null;
@@ -11872,6 +11894,7 @@ function applyLiteralFields(inst) {
             doc.touch(layer);
         }
     }
+    if (template.ratio) applyRatioWidths(inst, template, target, props);
     placePinned(inst, template, binding, props);
     // A managed slot that shows while its value is set (the clear icon) is shown or hidden as the value changes.
     for (const layer of managedLayersOf(inst, template)) {
@@ -22291,7 +22314,7 @@ function buildDesignSystemPage(counts) {
     // master, which must be complete first (the backstop refuses one that is not). Only a box with a declared count is touched.
     for (const master of doc.descendants(root.id).filter(n => n.component && n.behavior?.templateId)) {
         const template = BEHAVIOR_TEMPLATES.get(master.behavior.templateId);
-        if (template?.slots?.some(s => s.count !== undefined)) syncCount(master, template);
+        if (template?.slots?.some(s => s.count !== undefined)) { syncCount(master, template); syncStatuses(master, template); }
         if (template?.slots?.some(s => s.mirror !== undefined)) syncMirror(master, template);
     }
     const ids = new Set(doc.nodes.map(n => n.id));

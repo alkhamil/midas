@@ -42,6 +42,9 @@ import { ACCORDION_ITEM } from '../templates/accordion-item.js';
 import { ACCORDION } from '../templates/accordion.js';
 import { STEP } from '../templates/step.js';
 import { STEPPER } from '../templates/stepper.js';
+import { RATING_STAR } from '../templates/rating-star.js';
+import { RATING } from '../templates/rating.js';
+import { SLIDER } from '../templates/slider.js';
 import { RADIO_GROUP } from '../templates/radio-group.js';
 import { PAGINATION } from '../templates/pagination.js';
 import { PAGINATION_ITEM } from '../templates/pagination-item.js';
@@ -76,7 +79,7 @@ export function createTemplateRegistry(schemas) {
 }
 
 /** The templates the engine ships. */
-export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU, TOOLTIP, POPOVER, DRAWER, SEGMENT, SEGMENTED, ACCORDION_ITEM, ACCORDION, STEP, STEPPER]);
+export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU, TOOLTIP, POPOVER, DRAWER, SEGMENT, SEGMENTED, ACCORDION_ITEM, ACCORDION, STEP, STEPPER, RATING_STAR, RATING, SLIDER]);
 
 /**
  * The registry every engine call reads: the built-in templates and the Custom templates of the open document (see custom-templates.js, which fills it).

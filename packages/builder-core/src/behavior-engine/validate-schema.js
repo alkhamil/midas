@@ -251,6 +251,7 @@ export function validateTemplateSchema(schema, { templateIds, schemas } = {}) {
     out.push(...toggleProblems(schema));
     out.push(...pressProblems(schema));
     out.push(...popupProblems(schema));
+    out.push(...ratioProblems(schema));
     out.push(...revealProblems(schema));
     out.push(...nodeProblems(schema));
     out.push(...outlineProblems(schema));
@@ -461,7 +462,7 @@ const RESERVED_WORDS = new Set(['await', 'break', 'case', 'catch', 'class', 'con
 /** The props every generated component has besides its own: `children` is the single slot's, the rest pass through to the root. */
 const GENERATED_PROPS = ['children', 'className', 'style', 'ref', 'key'];
 /** The fields of a content slot definition. They are the names and settings of Figma's slot property, so the generator can write them into it. */
-const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate', 'statusBy'];
+const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate', 'statusBy', 'fillBy'];
 
 /**
  * Problems in the content slots a template declares (`slots`): a frame of the component that instances fill with their own layers. A slot's id
@@ -609,6 +610,12 @@ function slotProblems(schema, templateIds, schemas) {
             if (!isPlainObject(sb) || schema.props?.[sb.current]?.type !== 'number' || schema.props?.[sb.current]?.source !== 'literal') out.push(`${tag} statusBy must name a number prop of the owner as current`);
             if (slot.box === undefined) out.push(`${tag} statusBy needs a box: the status follows the items' place`);
             else if (isPlainObject(sb) && !isName(sb.prop)) out.push(`${tag} statusBy must name the item's status prop`);
+        }
+        // Fill by value: the first `value` items of the box have a boolean prop on (a rating's stars), see box-status.js.
+        if (slot.fillBy !== undefined) {
+            const fb = slot.fillBy;
+            if (!isPlainObject(fb) || schema.props?.[fb.value]?.type !== 'number' || schema.props?.[fb.value]?.source !== 'literal' || !isName(fb.prop)) out.push(`${tag} fillBy must name a number prop of the owner as value and the item's boolean prop`);
+            if (slot.box === undefined) out.push(`${tag} fillBy needs a box: the fill follows the items' place`);
         }
         // Mirror: the owner's text shows the label of the selected item (a Select's trigger); it needs the selection and an anatomy text to write.
         if (slot.mirror !== undefined && (!isName(slot.mirror) || slot.selected === undefined || !(Array.isArray(schema.anatomy) && schema.anatomy.some(s => isPlainObject(s) && s.id === slot.mirror && s.kind === 'text')))) out.push(`${tag} mirror must name an anatomy text of the template, and needs selected`);
@@ -786,6 +793,29 @@ function controlProblems(schema) {
  * @param {any} schema
  * @returns {string[]}
  */
+/**
+ * Problems in the ratio (ratio.js): the number props that give the scale, a thumb layer whose size is the room a thumb takes, a boolean that doubles the thumbs, and the frame layers whose
+ * width is a share of the rail. Each layer names the prop it runs to and, optionally, the prop it runs from while a boolean holds.
+ * @returns {string[]}
+ */
+function ratioProblems(schema) {
+    if (schema.ratio === undefined) return [];
+    const r = schema.ratio, props = isPlainObject(schema.props) ? schema.props : {}, anatomy = Array.isArray(schema.anatomy) ? schema.anatomy : [];
+    if (!isPlainObject(r)) return ['ratio must be an object'];
+    const out = [];
+    const num = name => props[name]?.source === 'literal' && props[name]?.type === 'number';
+    const frame = id => anatomy.some(x => isPlainObject(x) && x.id === id && x.kind === 'frame');
+    for (const key of ['min', 'max']) if (!num(r[key])) out.push(`ratio ${key} must name a number prop`);
+    if (!frame(r.thumb)) out.push('ratio thumb must name a frame of the anatomy');
+    if (r.double !== undefined && !(props[r.double]?.source === 'literal' && props[r.double]?.type === 'boolean')) out.push('ratio double must name a boolean prop');
+    if (!Array.isArray(r.layers) || !r.layers.length) out.push('ratio layers must be a list');
+    else for (const l of r.layers) {
+        if (!isPlainObject(l) || !frame(l.layer) || !num(l.to)) out.push(`ratio layer "${l?.layer}" must be a frame of the anatomy that runs to a number prop`);
+        else if (l.from !== undefined && (!num(l.from) || !(props[l.fromIf]?.type === 'boolean'))) out.push(`ratio layer "${l.layer}" from must be a number prop with a boolean fromIf`);
+    }
+    return out;
+}
+
 /**
  * Problems in the popups: each names a box slot of the template, and the toggleState press that flips the local state which shows the box (a root attribute).
  * @returns {string[]}
