@@ -12,7 +12,7 @@ export const DAY_CELL = {
     name: 'Day Cell',
     primarySlot: 'label',
     sampleProps: { label: '1' },
-    element: { tag: 'div', attrs: { role: 'gridcell' }, disabledState: 'disabled', blockClickProps: [] },
+    element: { tag: 'div', attrs: { role: 'gridcell', 'data-cal-cell': '' }, disabledState: 'disabled', blockClickProps: [] },
     anatomy: [
         { id: 'label', kind: 'text', optional: true, managed: true, typography: 'text', shownWhen: { prop: 'label', empty: false } },
     ],

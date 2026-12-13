@@ -207,6 +207,8 @@ export function pressAttrsOf(template, slot) {
     // A copy press says which text it copies: the class of that slot's element, which Play reads the text from.
     if (entry.copy !== undefined) return { 'data-press': 'copy', 'data-press-copy': `${template.id}-${entry.copy}` };
     if (entry.dismiss) return { 'data-press': 'dismiss' };
+    // A calendar press (an arrow, or the title that switches the view) is read by calendar-play.js.
+    if (entry.calendar !== undefined) return { 'data-press': 'calendar', 'data-press-calendar': entry.calendar };
     // A sort press is read by press.js applySort (the glyph's click sorts the column of its root).
     if (entry.sort) return { 'data-press': 'sort' };
     if (entry.toggleState !== undefined) return { 'data-press': 'toggle', 'data-press-attr': localAttrOf(entry.toggleState) };

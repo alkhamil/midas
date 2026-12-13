@@ -65,6 +65,7 @@ export * from './prototype/toggle.js';
 export * from './prototype/overlay-place.js';
 export * from './prototype/press.js';
 export * from './prototype/popup.js';
+export * from './prototype/calendar-play.js';
 export * from './prototype/window.js';
 export * from './prototype/mirror.js';
 export * from './prototype/viewport.js';

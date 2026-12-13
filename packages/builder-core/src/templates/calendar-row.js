@@ -9,7 +9,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES } from './size-modes.js';
 export const CALENDAR_ROW = {
     id: 'antd-calendar-row',
     name: 'Calendar Row',
-    element: { tag: 'div', attrs: { role: 'row' }, blockClickProps: [] },
+    element: { tag: 'div', attrs: { role: 'row', 'data-cal-row': '' }, blockClickProps: [] },
     anatomy: [
         { id: 'cellsBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
     ],

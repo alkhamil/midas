@@ -1,0 +1,69 @@
+// A calendar in Play: its arrows move the month (or the year, or the block of years), its title switches the view (date, month, year), and a month or a year picked in
+// those views goes back down. The calendar's root says the date it shows (dom-tree.js `data-cal-*`); its rows and cells are marked by their templates (`data-cal-row`,
+// `data-cal-cell`). The cells' labels, values and flags are the same ones the studio writes on the canvas (calendar-grid.js). Element-like objects only.
+import { calendarCells, calendarStep, calendarTitle, VIEW_SHAPE } from '../behavior-engine/calendar-grid.js';
+
+const read = root => ({
+    type: root.getAttribute('data-cal-type'), year: Number(root.getAttribute('data-cal-year')), month: Number(root.getAttribute('data-cal-month')),
+    value: root.getAttribute('data-cal-value') ?? '', today: root.getAttribute('data-cal-today') ?? '', min: root.getAttribute('data-cal-min') ?? '', max: root.getAttribute('data-cal-max') ?? '',
+});
+
+/** Writes a flag attribute: present while it holds. */
+const flag = (el, name, on) => (on ? el.setAttribute(name, '') : el.removeAttribute(name));
+
+/** Draws the view the root's attributes say: the title, the weekday row, and the rows and cells that the view holds, each cell with its label, value and flags. */
+function render(root) {
+    const state = read(root), shape = VIEW_SHAPE[state.type], cells = calendarCells(state.type, state);
+    const title = root.querySelector(`.${root.getAttribute('data-cal-title')}`);
+    if (title) title.textContent = calendarTitle(state.type, state.year, state.month);
+    const weekdays = root.querySelector(`.${root.getAttribute('data-cal-weekdays')}`);
+    if (weekdays) weekdays.style.display = state.type === 'date' ? '' : 'none';
+    root.querySelectorAll('[data-cal-row]').forEach((row, r) => {
+        row.style.display = r < shape.rows ? '' : 'none';
+        row.querySelectorAll('[data-cal-cell]').forEach((el, c) => {
+            el.style.display = c < shape.columns ? '' : 'none';
+            const cell = cells[r * shape.columns + c];
+            if (!cell || c >= shape.columns) return;
+            const label = el.querySelector('span,div') ?? el;
+            label.textContent = cell.label;
+            el.setAttribute('data-value', cell.value);
+            flag(el, 'data-selected', cell.selected);
+            flag(el, 'data-today', cell.today);
+            flag(el, 'data-outside', cell.outside);
+            flag(el, 'aria-disabled', cell.disabled);
+            flag(el, 'disabled', cell.disabled);
+        });
+    });
+}
+
+/**
+ * A click in Play on a calendar: an arrow or the title (a press), or a cell of the month or year view. Returns whether the click moved the view.
+ * @param {any} target the clicked element
+ * @returns {boolean}
+ */
+export function applyCalendar(target) {
+    const root = target.closest?.('[data-cal-type]');
+    if (!root) return false;
+    const state = read(root);
+    const press = target.closest('[data-press="calendar"]');
+    if (press && root.contains(press)) {
+        const action = press.getAttribute('data-press-calendar');
+        if (action === 'view') root.setAttribute('data-cal-type', state.type === 'date' ? 'month' : 'year');
+        else {
+            const next = calendarStep(state.type, state.year, state.month, action === 'next' ? 1 : -1);
+            root.setAttribute('data-cal-year', String(next.year));
+            root.setAttribute('data-cal-month', String(next.month));
+        }
+        render(root);
+        return true;
+    }
+    const cell = target.closest('[data-cal-cell]');
+    if (!cell || !root.contains(cell) || cell.hasAttribute('aria-disabled')) return false;
+    const value = cell.getAttribute('data-value') ?? '';
+    // A day chosen is the calendar's value (the toggle has selected it); a month or a year chosen goes back down a view.
+    if (state.type === 'date') { if (cell.hasAttribute('data-selected')) root.setAttribute('data-cal-value', value); return false; }
+    if (state.type === 'month') { root.setAttribute('data-cal-type', 'date'); root.setAttribute('data-cal-year', value.slice(0, 4)); root.setAttribute('data-cal-month', String(Number(value.slice(5, 7)))); }
+    else { root.setAttribute('data-cal-type', 'month'); root.setAttribute('data-cal-year', value); }
+    render(root);
+    return true;
+}

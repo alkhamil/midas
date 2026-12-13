@@ -369,6 +369,11 @@ function renderTemplate(n, template, parent, scope) {
         if (entry.initial !== undefined && props[entry.initial] === true) attrs[localAttrOf(entry.toggleState)] = true;
         if (entry.exclusive !== undefined && props[entry.exclusive] === true) attrs['data-press-exclusive'] = localAttrOf(entry.toggleState);
     }
+    // A calendar: the root says the date it shows and the classes Play finds its title and weekday row by; its rows and cells are marked by their own templates (calendar-play.js).
+    if (template.calendar) {
+        const cal = template.calendar;
+        Object.assign(attrs, { 'data-cal-type': String(props[cal.type]), 'data-cal-year': String(props[cal.year]), 'data-cal-month': String(props[cal.month]), 'data-cal-value': String(props[cal.value] ?? ''), 'data-cal-today': String(props[cal.today] ?? ''), 'data-cal-min': String(props[cal.min] ?? ''), 'data-cal-max': String(props[cal.max] ?? ''), 'data-cal-title': `${template.id}-${cal.titleSlot}`, 'data-cal-weekdays': `${template.id}-${cal.weekdaysSlot}` });
+    }
     // A popup placed by a prop: the root says where (the stylesheet places the box; `auto` is measured by popup.js).
     const popupPlace = popupPlacementOf(template);
     if (popupPlace) attrs['data-popup-placement'] = String(props[popupPlace.prop]);

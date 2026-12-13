@@ -5,7 +5,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 // Calendar (Modula WDS calendar; antd Calendar structure): a header (an arrow back, the title, an arrow on), the weekday labels (the day view only) and a grid of Calendar Rows
 // of Day Cells. Type is the view: date (6 weeks of 7 days), month (4 rows of 3) or year (4 rows of 3 years); the rows and their columns follow it (derived props). The studio writes the title, and each
 // cell's label, ISO value and flags, from Year, Month, Value (the chosen date), Today and the Min and Max dates (calendar-grid.js). Size sets the cells and the padding.
-// Not built: the arrows and the title do not move or switch the view in Play (they do in the props), and no keyboard navigation.
+// In Play the arrows move the view and the title switches it (date, month, year), picking a month or a year goes back down (calendar-play.js); the export draws the date its props say.
+// Not built: keyboard navigation.
 
 /** The arrows are quiet icons that darken on hover (Play and the export only). */
 const ARROW_TOKENS = { colour: 'fg', disabledColour: 'fg', size: 'iconSize', hoverColour: 'fg-hover' };
@@ -24,9 +25,13 @@ export const CALENDAR = {
     element: { tag: 'div', attrs: { role: 'grid' }, blockClickProps: [] },
     anatomy: [
         { id: 'header', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', fill: true },
-        { id: 'prev', kind: 'icon', parent: 'header', managed: true, alwaysVisible: true },
-        { id: 'title', name: 'Title', kind: 'text', parent: 'header', optional: true, fill: true, managed: true, typography: 'title', shownWhen: { prop: 'title', empty: false } },
-        { id: 'next', kind: 'icon', parent: 'header', managed: true, alwaysVisible: true },
+        // Each arrow is an icon in a box of its own, and the title is a text in one: a press names a frame, so Play can move the view.
+        { id: 'prevBox', kind: 'frame', parent: 'header', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center' },
+        { id: 'prev', kind: 'icon', parent: 'prevBox', managed: true, alwaysVisible: true },
+        { id: 'titleBox', kind: 'frame', parent: 'header', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', fill: true },
+        { id: 'title', name: 'Title', kind: 'text', parent: 'titleBox', optional: true, managed: true, typography: 'title', shownWhen: { prop: 'title', empty: false } },
+        { id: 'nextBox', kind: 'frame', parent: 'header', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center' },
+        { id: 'next', kind: 'icon', parent: 'nextBox', managed: true, alwaysVisible: true },
         // The weekday labels head the day view only.
         { id: 'weekdays', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', managed: true, shownWhen: { prop: 'type', is: 'date' } },
         ...['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].flatMap((d, i) => weekday(i, d)),
@@ -65,7 +70,9 @@ export const CALENDAR = {
         },
     ],
     // The title, the cells' text and flags are written from these.
-    calendar: { type: 'type', year: 'year', month: 'month', value: 'value', today: 'today', min: 'minDate', max: 'maxDate', title: 'title', rows: 'rows' },
+    calendar: { type: 'type', year: 'year', month: 'month', value: 'value', today: 'today', min: 'minDate', max: 'maxDate', title: 'title', rows: 'rows', titleSlot: 'title', weekdaysSlot: 'weekdays' },
+    // The arrows move the view; the title switches it.
+    press: [{ slot: 'prevBox', calendar: 'prev' }, { slot: 'nextBox', calendar: 'next' }, { slot: 'titleBox', calendar: 'view' }],
     tokens: {
         fromSize: ['bg', 'padding', 'gap', 'radius', 'border', 'borderWidth', 'iconSize', 'fg', 'fg-hover', 'fg-weekday', 'titleTypography', 'weekdayTypography', 'cellSize'],
     },
@@ -97,6 +104,8 @@ export const CALENDAR = {
     playOnly: [],
     display: {
         root: { fill: 'bg', stroke: 'border', strokeWidth: 'borderWidth', radius: 'radius', paddingX: 'padding', paddingY: 'padding', gap: 'gap' },
+        prevBox: { size: 'iconSize' },
+        nextBox: { size: 'iconSize' },
         title: { fill: 'fg', typography: 'titleTypography' },
         prev: { size: 'iconSize' },
         next: { size: 'iconSize' },

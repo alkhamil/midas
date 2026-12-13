@@ -154,3 +154,101 @@ test('a Day Cell is exclusive in its grid, and its states mute, ring or fill it'
     assert.equal(cell.persistentStates.today.tokens.border, 'border-today');
     assert.equal(cell.persistentStates.selected.tokens.bg, 'bg-selected');
 });
+
+// ---- Calendar in Play ----
+
+import { applyCalendar } from '../src/prototype/calendar-play.js';
+
+/** A small element tree with the selectors calendar-play.js uses: `.class`, `[attr]`, `[attr="value"]` and `a,b` (a tag list). */
+function fakeEl(tag, attrs = {}, parent = null, cls = '') {
+    const el = {
+        tag, cls, a: { ...attrs }, parentElement: parent, kids: [], style: {}, textContent: '',
+        hasAttribute: n => n in el.a, getAttribute: n => (n in el.a ? el.a[n] : null), setAttribute: (n, v) => { el.a[n] = v; }, removeAttribute: n => { delete el.a[n]; },
+        matches(sel) {
+            if (sel.includes(',')) return sel.split(',').some(s => el.matches(s.trim()));
+            if (sel.startsWith('.')) return el.cls === sel.slice(1);
+            const m = /^\[([^=\]]+)(?:="([^"]*)")?\]$/.exec(sel);
+            return m ? (m[2] === undefined ? m[1] in el.a : el.a[m[1]] === m[2]) : el.tag === sel;
+        },
+        closest(sel) { for (let c = el; c; c = c.parentElement) if (c.matches(sel)) return c; return null; },
+        contains(t) { for (let c = t; c; c = c.parentElement) if (c === el) return true; return false; },
+        querySelectorAll(sel) { const out = []; const walk = n => n.kids.forEach(k => { if (k.matches(sel)) out.push(k); walk(k); }); walk(el); return out; },
+        querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+    };
+    parent?.kids.push(el);
+    return el;
+}
+
+/** A Calendar as Play draws it: the root, a header (title, two arrows), the weekday row and six rows of seven cells. */
+function playCalendar(extra = {}) {
+    const root = fakeEl('div', { 'data-cal-type': 'date', 'data-cal-year': '2026', 'data-cal-month': '12', 'data-cal-value': '2026-12-13', 'data-cal-today': '', 'data-cal-min': '', 'data-cal-max': '', 'data-cal-title': 'cal-title', 'data-cal-weekdays': 'cal-weekdays', ...extra });
+    const prev = fakeEl('div', { 'data-press': 'calendar', 'data-press-calendar': 'prev' }, root);
+    const view = fakeEl('div', { 'data-press': 'calendar', 'data-press-calendar': 'view' }, root);
+    const title = fakeEl('span', {}, view, 'cal-title');
+    const next = fakeEl('div', { 'data-press': 'calendar', 'data-press-calendar': 'next' }, root);
+    const weekdays = fakeEl('div', {}, root, 'cal-weekdays');
+    const rows = Array.from({ length: 6 }, () => { const row = fakeEl('div', { 'data-cal-row': '' }, root); return { row, cells: Array.from({ length: 7 }, () => { const cell = fakeEl('div', { 'data-cal-cell': '' }, row); fakeEl('span', {}, cell); return cell; }) }; });
+    return { root, prev, next, view, title, weekdays, rows };
+}
+
+test('the arrows move the month and re-label the grid; the title switches the view and hides the weekdays and the spare rows and columns', () => {
+    const c = playCalendar();
+    assert.equal(applyCalendar(c.next), true);
+    assert.equal(c.root.getAttribute('data-cal-year'), '2027');
+    assert.equal(c.root.getAttribute('data-cal-month'), '1');
+    assert.equal(c.title.textContent, 'January 2027');
+    assert.equal(c.rows[0].cells[0].getAttribute('data-value'), '2026-12-28');
+    assert.equal(c.rows[0].cells[0].kids[0].textContent, '28');
+    assert.ok(c.rows[0].cells[0].hasAttribute('data-outside'));
+    applyCalendar(c.prev);
+    assert.equal(c.title.textContent, 'December 2026');
+    applyCalendar(c.view);
+    assert.equal(c.root.getAttribute('data-cal-type'), 'month');
+    assert.equal(c.title.textContent, '2026');
+    assert.equal(c.weekdays.style.display, 'none');
+    assert.equal(c.rows[3].row.style.display, '');
+    assert.equal(c.rows[4].row.style.display, 'none');
+    assert.equal(c.rows[0].cells[2].style.display, '');
+    assert.equal(c.rows[0].cells[3].style.display, 'none');
+    assert.equal(c.rows[0].cells[0].kids[0].textContent, 'Jan');
+    assert.ok(c.rows[3].cells[2].hasAttribute('data-selected'), 'December holds the chosen day');
+});
+
+test('a month picked in the month view goes back to its days, a year picked in the year view to its months', () => {
+    const c = playCalendar();
+    applyCalendar(c.view);
+    applyCalendar(c.view);
+    assert.equal(c.root.getAttribute('data-cal-type'), 'year');
+    assert.equal(c.title.textContent, '2016 – 2027');
+    const march = c.rows[0].cells[2];
+    assert.equal(march.getAttribute('data-value'), '2018');
+    assert.equal(applyCalendar(march.kids[0]), true);
+    assert.equal(c.root.getAttribute('data-cal-type'), 'month');
+    assert.equal(c.root.getAttribute('data-cal-year'), '2018');
+    const mar = c.rows[0].cells[2];
+    assert.equal(mar.getAttribute('data-value'), '2018-03');
+    applyCalendar(mar.kids[0]);
+    assert.equal(c.root.getAttribute('data-cal-type'), 'date');
+    assert.equal(c.root.getAttribute('data-cal-month'), '3');
+    assert.equal(c.title.textContent, 'March 2018');
+});
+
+test('a day chosen becomes the calendar value, and a disabled cell or a click outside a calendar does nothing', () => {
+    const c = playCalendar();
+    const cell = c.rows[2].cells[3];
+    cell.setAttribute('data-value', '2026-12-17');
+    cell.setAttribute('data-selected', '');
+    assert.equal(applyCalendar(cell.kids[0]), false);
+    assert.equal(c.root.getAttribute('data-cal-value'), '2026-12-17');
+    applyCalendar(c.view);
+    cell.setAttribute('aria-disabled', 'true');
+    assert.equal(applyCalendar(cell), false);
+    assert.equal(applyCalendar(fakeEl('div')), false);
+});
+
+test('the Calendar press says its arrows and its title, and the export keeps them off its elements', () => {
+    const cal = get('antd-calendar');
+    assert.deepEqual(cal.press, [{ slot: 'prevBox', calendar: 'prev' }, { slot: 'nextBox', calendar: 'next' }, { slot: 'titleBox', calendar: 'view' }]);
+    const { jsx } = exportOf(cal, 'Calendar');
+    assert.doesNotMatch(jsx, /onStep|data-press/);
+});
