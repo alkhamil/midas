@@ -8,6 +8,7 @@
 //   { kind: 'unsupported', nodeId, name, box, reason }                       — tidak di-generate (→ Issue)
 
 import { strokeSideWidths } from '../geometry/shapes.js';
+import { gridColumnsOf, colSpanOf, colSpanPatch } from '../geometry/grid.js';
 
 export const CRUD_ROLES = ['list', 'create', 'edit', 'view'];
 export const ROLE_LABEL = { list: 'List', create: 'Create', edit: 'Edit', view: 'View', custom: 'Custom', dialog: 'Dialog' };
@@ -105,6 +106,15 @@ function sizing(n, parent) {
     const inFlow = parent && isAutoLayout(parent) && n.layoutPositioning !== 'absolute';
     const h = n.layoutSizingH || (n.type === 'text' ? (n.autoW ? 'hug' : 'fixed') : 'fixed');
     const v = n.layoutSizingV || (n.type === 'text' ? 'hug' : 'fixed');
+    // In a grid the span owns the width (a whole row is 1 / -1, true in 12 and in 4 columns) and a fill height stretches over the row.
+    if (inFlow && parent.layout === 'grid') {
+        const cols = gridColumnsOf(parent), k = colSpanPatch(colSpanOf(n, cols), cols);
+        s.gridColumn = k === undefined ? '1 / -1' : `span ${k} / span ${k}`;
+        s.minWidth = 0;
+        if (v === 'fill') s.alignSelf = 'stretch';
+        else if (v === 'fixed') s.height = `${round(n.h)}px`;
+        return s;
+    }
     if (h === 'fixed') s.width = `${round(n.w)}px`;
     if (v === 'fixed') s.height = `${round(n.h)}px`;
     if (inFlow) {
@@ -120,7 +130,14 @@ const ALIGN = { start: 'flex-start', center: 'center', end: 'flex-end', stretch:
 
 function frameStyle(ctx, n, issues) {
     const s = { boxSizing: 'border-box' };
-    if (isAutoLayout(n)) {
+    if (n.layout === 'grid') {
+        const pad = side => n['pad' + side] ?? n.padding ?? 0, gap = n.gap ?? 0;
+        Object.assign(s, {
+            display: 'grid', gridTemplateColumns: `repeat(${gridColumnsOf(n)}, minmax(0, 1fr))`, columnGap: `${gap}px`, rowGap: `${n.gapCross ?? gap}px`,
+            padding: `${pad('T')}px ${pad('R')}px ${pad('B')}px ${pad('L')}px`, alignItems: ALIGN[n.counterAlign || 'start'],
+        });
+    }
+    else if (isAutoLayout(n)) {
         Object.assign(s, {
             display: 'flex', flexDirection: n.layout === 'vertical' ? 'column' : 'row', flexWrap: n.layoutWrap ? 'wrap' : 'nowrap',
             gap: `${n.gap ?? 0}px`, padding: `${n.padT ?? n.padding ?? 0}px ${n.padR ?? n.padding ?? 0}px ${n.padB ?? n.padding ?? 0}px ${n.padL ?? n.padding ?? 0}px`,

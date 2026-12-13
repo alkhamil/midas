@@ -10,7 +10,9 @@ export const TAILWIND_PREFIX = 'mds';
 
 // Static utilities that need no theme value. Anything else is written as an arbitrary property: `[gap:12px]`.
 const STATIC = {
-    display: { flex: 'flex', 'inline-flex': 'inline-flex' },
+    display: { flex: 'flex', 'inline-flex': 'inline-flex', grid: 'grid' },
+    gridTemplateColumns: { 'repeat(12, minmax(0, 1fr))': 'grid-cols-12', 'repeat(4, minmax(0, 1fr))': 'grid-cols-4' },
+    gridColumn: { '1 / -1': 'col-span-full' },
     flexDirection: { row: 'flex-row', column: 'flex-col' },
     flexWrap: { nowrap: 'flex-nowrap', wrap: 'flex-wrap' },
     justifyContent: { 'flex-start': 'justify-start', 'flex-end': 'justify-end', center: 'justify-center', 'space-between': 'justify-between' },
@@ -46,7 +48,10 @@ export function tailwindClasses(style, { colors = new Set() } = {}) {
         const value = String(raw);
         const utility = COLOR_UTILITY[key];
         const token = utility ? tokenOf(value) : null;
-        if (token && colors.has(token)) out.push(`${utility}-${token}`);
+        const span = key === 'gridColumn' ? /^span (\d+) \/ span \1$/.exec(value)?.[1] : null;
+        if (span) out.push(`col-span-${span}`);
+        else if (key === 'columnGap' || key === 'rowGap') out.push(`gap-${key === 'columnGap' ? 'x' : 'y'}-[${arbitrary(value)}]`);
+        else if (token && colors.has(token)) out.push(`${utility}-${token}`);
         else if (STATIC[key]?.[value]) out.push(STATIC[key][value]);
         else out.push(`[${kebab(key)}:${arbitrary(value)}]`);
     }
