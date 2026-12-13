@@ -426,7 +426,8 @@ export function instanceOf(template, master, subtree, props, { id, varModes = {}
     const resolved = resolveProps(template, props);
     const writes = [...literalFields(template, resolved), ...partWrites(template, resolved)];
     const ids = new Map([[master.id, id(master.id)], ...subtree.map(n => [n.id, id(n.id)])]);
-    const copy = (n, parentId) => ({ ...structuredClone(n), id: ids.get(n.id), parentId, sourceId: n.id, component: false, isInstance: n.id === master.id, overrides: {}, version: 0 });
+    // An instance the master holds (a Calendar Row's cells) stays an instance of its own master in the copy; every other layer is a copy of the master's layer.
+    const copy = (n, parentId) => ({ ...structuredClone(n), id: ids.get(n.id), parentId, sourceId: n.isInstance === true && n.id !== master.id ? n.sourceId : n.id, component: false, isInstance: n.id === master.id || n.isInstance === true, overrides: {}, version: 0 });
     const root = { ...copy(master, null), behavior: { version: BEHAVIOR_DATA_VERSION, props: { ...props } }, varModes: { ...varModes } };
     // The fields a prop writes beyond visible and text (a layout, a gap, a width) are the instance's own from the start.
     const fieldWrites = writes.filter(w => !['visible', 'text'].includes(w.field));

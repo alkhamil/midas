@@ -39,7 +39,11 @@ function propProblems(name, def, props) {
         if (def.derived !== undefined) {
             const d = def.derived;
             const readable = n => props[n]?.source === 'literal' && (props[n].type === 'number' || props[n].type === 'string');
-            if (def.type === 'boolean' && isPlainObject(d) && d.when !== undefined) out.push(...conditionProblems(d.when, props, `prop "${name}" derived when`));
+            if (def.type === 'number' && isPlainObject(d) && d.map !== undefined) {
+                const m = d.map;
+                if (!isPlainObject(m) || props[m.prop]?.type !== 'enum' || !isPlainObject(m.values) || !props[m.prop].options.every(o => Number.isInteger(m.values[o]))) out.push(`prop "${name}" derived map must name an enum prop and give a whole number for each of its options`);
+            }
+            else if (def.type === 'boolean' && isPlainObject(d) && d.when !== undefined) out.push(...conditionProblems(d.when, props, `prop "${name}" derived when`));
             // The limit is a number prop, or a literal number (a count that holds at zero).
             else if (def.type !== 'boolean' || !isPlainObject(d) || !readable(d.value) || !(typeof d.limit === 'number' || props[d.limit]?.type === 'number') || !['gte', 'lte'].includes(d.cmp)) out.push(`prop "${name}" derived must be { when } or { value, limit, cmp: gte | lte } on a boolean prop (the second over a text or number prop and a number prop or a literal number)`);
         }

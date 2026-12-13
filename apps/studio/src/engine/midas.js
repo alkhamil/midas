@@ -19,7 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
-import { statusesByIndex, filledByValue, ratioPx } from '@midas/builder-core';
+import { statusesByIndex, filledByValue, ratioPx, calendarCells, calendarTitle } from '@midas/builder-core';
 import { gridColumnsOf, colSpanOf, colSpanPatch, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
@@ -11340,6 +11340,7 @@ function syncSeparators(inst, template) {
     syncBetween(inst, template);
     syncSelected(inst, template);
     syncPropagated(inst, template);
+    syncCalendar(inst, template);
 }
 /** A box whose items select one of them (a Tabs' tabs): the first item is selected when none is; the others stay as the designer set them. */
 function syncSelected(inst, template) {
@@ -11404,6 +11405,41 @@ function syncCount(inst, template) {
             }
             if (changed) { doc.touch(item); syncInstance(item); }
         });
+    }
+}
+/**
+ * A calendar (`calendar`): its title and every cell of its grid are written from the date it shows (calendar-grid.js). The rows hold the view's number of columns by now (the
+ * columns are propagated), so each row makes its cells first, then the cells take the view's labels, ISO values and flags in order. Runs inside the edit, after the propagation.
+ */
+function syncCalendar(inst, template) {
+    const cal = template.calendar;
+    if (!cal) return;
+    const values = resolveProps(template, inst.behavior?.props ?? {});
+    const def = template.slots.find(x => x.id === cal.rows), rowMaster = templateMasterOf(def.seed[0].template), rowsLayer = slotLayerOf(inst, cal.rows);
+    if (!rowMaster || !rowsLayer) return;
+    const write = (item, next) => {
+        const comp = componentById(item.sourceId);
+        let changed = false;
+        for (const [prop, v] of Object.entries(next)) {
+            if (item.behavior?.props?.[prop] === v || (item.behavior?.props?.[prop] === undefined && comp?.behavior && resolveProps(templateOfInstance(item), item.behavior?.props ?? {})[prop] === v)) continue;
+            item.behavior = setInstanceValue(item, comp, prop, v);
+            changed = true;
+        }
+        if (changed) { doc.touch(item); syncInstance(item); }
+    };
+    const type = values[cal.type];
+    write(inst, { [cal.title]: calendarTitle(type, values[cal.year], values[cal.month]) });
+    const cells = calendarCells(type, { year: values[cal.year], month: values[cal.month], value: values[cal.value], today: values[cal.today], min: values[cal.min], max: values[cal.max] });
+    let k = 0;
+    for (const row of doc.children(rowsLayer.id).filter(c => c.sourceId === rowMaster.id)) {
+        const rowTemplate = templateOfInstance(row);
+        syncCount(row, rowTemplate);
+        const cellsDef = rowTemplate.slots[0], cellMaster = templateMasterOf(cellsDef.seed[0].template), cellsLayer = slotLayerOf(row, cellsDef.id);
+        if (!cellMaster || !cellsLayer) continue;
+        for (const item of doc.children(cellsLayer.id).filter(c => c.sourceId === cellMaster.id)) {
+            const c = cells[k++];
+            if (c) write(item, { label: c.label, value: c.value, selected: c.selected, today: c.today, outside: c.outside, disabled: c.disabled });
+        }
     }
 }
 /**

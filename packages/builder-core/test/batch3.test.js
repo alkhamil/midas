@@ -72,3 +72,85 @@ test('the Slider export takes the share of the rail less one thumb, or two in ra
     assert.match(css, /\.antd-slider \.antd-slider-fill \{ width: calc\(\(100% - var\(--antd-slider-thumb-size\)\) \* var\(--antd-slider-ratio-fill\)\); \}/);
     assert.match(css, /\.antd-slider\[data-range\] \.antd-slider-fill \{ width: calc\(\(100% - var\(--antd-slider-thumb-size\) \* 2\) \* var\(--antd-slider-ratio-fill\)\); \}/);
 });
+
+// ---- Calendar ----
+
+import { dayCells, monthCells, yearCells, calendarCells, calendarTitle, calendarStep, isIsoDate, isoOf, yearBlockOf, VIEW_SHAPE } from '../src/behavior-engine/calendar-grid.js';
+import { resolveProps } from '../src/behavior-engine/instance-props.js';
+
+test('the day view is six Monday-first weeks: the days of the neighbouring months are outside, and the chosen day, today and the limits are flagged', () => {
+    const cells = dayCells({ year: 2026, month: 12, value: '2026-12-13', today: '2026-12-14', min: '2026-12-05', max: '2026-12-20' });
+    assert.equal(cells.length, 42);
+    assert.deepEqual(cells.slice(0, 3).map(c => [c.label, c.value, c.outside]), [['30', '2026-11-30', true], ['1', '2026-12-01', false], ['2', '2026-12-02', false]]);
+    assert.equal(cells[41].value, '2027-01-10');
+    assert.deepEqual(cells.filter(c => c.selected).map(c => c.value), ['2026-12-13']);
+    assert.deepEqual(cells.filter(c => c.today).map(c => c.value), ['2026-12-14']);
+    assert.equal(cells.find(c => c.value === '2026-12-04').disabled, true, 'before the minimum');
+    assert.equal(cells.find(c => c.value === '2026-12-05').disabled, false);
+    assert.equal(cells.find(c => c.value === '2026-12-21').disabled, true, 'after the maximum');
+});
+
+test('a month that starts on Monday has no days of the month before, and leap days are real', () => {
+    assert.equal(dayCells({ year: 2025, month: 12 })[0].value, '2025-12-01');
+    assert.ok(dayCells({ year: 2028, month: 2 }).some(c => c.value === '2028-02-29' && !c.outside));
+    assert.ok(!dayCells({ year: 2026, month: 2 }).some(c => c.value === '2026-02-29'));
+});
+
+test('the month and year views hold twelve cells: a month is chosen while the value is in it, and a year block starts on a multiple of twelve', () => {
+    const months = monthCells({ year: 2026, value: '2026-12-13', min: '2026-03-10', max: '2026-11-20' });
+    assert.deepEqual(months.map(c => c.label).slice(0, 3), ['Jan', 'Feb', 'Mar']);
+    assert.deepEqual(months.filter(c => c.selected).map(c => c.value), ['2026-12']);
+    assert.deepEqual(months.filter(c => c.disabled).map(c => c.label), ['Jan', 'Feb', 'Dec']);
+    assert.equal(yearBlockOf(2026), 2016);
+    const years = yearCells({ year: 2026, value: '2026-12-13' });
+    assert.deepEqual([years[0].label, years[11].label], ['2016', '2027']);
+    assert.deepEqual(years.filter(c => c.selected).map(c => c.label), ['2026']);
+    assert.equal(calendarCells('month', { year: 2026 }).length, 12);
+    assert.equal(calendarCells('year', { year: 2026 }).length, 12);
+    assert.equal(calendarCells('date', { year: 2026, month: 1 }).length, 42);
+    assert.deepEqual(VIEW_SHAPE, { date: { columns: 7, rows: 6 }, month: { columns: 3, rows: 4 }, year: { columns: 3, rows: 4 } });
+});
+
+test('the title and the arrows follow the view', () => {
+    assert.equal(calendarTitle('date', 2026, 12), 'December 2026');
+    assert.equal(calendarTitle('month', 2026, 12), '2026');
+    assert.equal(calendarTitle('year', 2026, 12), '2016 – 2027');
+    assert.deepEqual(calendarStep('date', 2026, 12, 1), { year: 2027, month: 1 });
+    assert.deepEqual(calendarStep('date', 2026, 1, -1), { year: 2025, month: 12 });
+    assert.deepEqual(calendarStep('month', 2026, 6, 1), { year: 2027, month: 6 });
+    assert.deepEqual(calendarStep('year', 2026, 6, -1), { year: 2014, month: 6 });
+});
+
+test('ISO dates are checked as real days', () => {
+    assert.ok(isIsoDate('2026-12-13') && isIsoDate('2028-02-29'));
+    assert.ok(!isIsoDate('2026-02-29') && !isIsoDate('2026-13-01') && !isIsoDate('26-1-1') && !isIsoDate(''));
+    assert.equal(isoOf(2026, 12, 32), '2027-01-01');
+});
+
+test('the Calendar reads its rows and columns from the view: six rows of seven, or four of three, and passes the columns to its rows', () => {
+    const cal = get('antd-calendar');
+    for (const id of ['antd-day-cell', 'antd-calendar-row', 'antd-calendar']) assert.deepEqual(validateTemplateSchema(get(id)), [], id);
+    const read = type => { const v = resolveProps(cal, { type }); return [v.weeks, v.columns]; };
+    assert.deepEqual(read('date'), [6, 7]);
+    assert.deepEqual(read('month'), [4, 3]);
+    assert.deepEqual(read('year'), [4, 3]);
+    assert.deepEqual(cal.slots[0].propagate, { columns: 'columns' });
+    assert.equal(cal.slots[0].count, 'weeks');
+    assert.equal(get('antd-calendar-row').slots[0].count, 'columns');
+    assert.deepEqual(templateDependencies(cal, [...TEMPLATES.values()]).sort(), ['antd-calendar-row']);
+    assert.deepEqual(templateDependencies(get('antd-calendar-row'), [...TEMPLATES.values()]), ['antd-day-cell']);
+});
+
+test('the weekday labels are there in the day view only', () => {
+    const cal = get('antd-calendar');
+    assert.ok(layers(cal, { type: 'date' }).includes('weekdays'));
+    assert.ok(!layers(cal, { type: 'month' }).includes('weekdays'));
+});
+
+test('a Day Cell is exclusive in its grid, and its states mute, ring or fill it', () => {
+    const cell = get('antd-day-cell');
+    assert.deepEqual(cell.toggle, { prop: 'selected', once: true, exclusive: true });
+    assert.deepEqual(Object.keys(cell.persistentStates), ['today', 'outside', 'selected', 'disabled']);
+    assert.equal(cell.persistentStates.today.tokens.border, 'border-today');
+    assert.equal(cell.persistentStates.selected.tokens.bg, 'bg-selected');
+});
