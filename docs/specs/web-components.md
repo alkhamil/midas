@@ -167,10 +167,10 @@ Events: `onOpenChange(open)`, `onConfirm`, `onCancel`.
 ### Spinner / LoadingOverlay (P1)
 Props: `size`, `label`, `visible`. Tanpa events.
 
-### Drawer (P2)
+### Drawer (P1)
 Seperti Dialog, plus `side` (left, right). Events sama.
 
-### Popover / Tooltip (P2)
+### Popover / Tooltip (P1)
 Props: `content`, `placement` (top, bottom, left, right), `trigger` (hover, click, focus), `open`, `delay`. Events: `onOpenChange`.
 
 ### DropdownMenu (P2)

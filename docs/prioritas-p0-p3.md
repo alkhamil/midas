@@ -194,6 +194,18 @@ Urutan di dalam P1 juga penting: statis dulu, baru perilaku, baru yang kompleks 
 | Layout | Kerangka halaman: header, sider, content, footer | P0, Menu |
 | DropdownMenu | Aksi di Table row, header, Card | P0, Button |
 
+**Batch P1-D: Overlay kecil, diserap dari Modula (2026-12-13)**
+
+Modula (`modula.rrgroup46.my.id`) akan membuat modul CMS dari design system Midas lewat API, jadi komponen WDS yang belum ada di Midas diserap ke Midas, bukan dibuat dua kali. Strukturnya dan prop-nya dari halaman Modula; nilainya tetap dari variabel Midas (Primitives, Semantic), tidak disalin dari token WDS. Tiga komponen ini naik dari P2 ke P1 karena CMS (form, filter, aksi di Table) memakainya tiap halaman.
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Tooltip | Hint di icon button, header Table, field form | P0 |
+| Popover | Info tambahan dan filter kecil di Table Toolbar | P0, Button, Motion P0 |
+| Drawer | Form tambah/ubah dan filter CMS di samping Table | P0, Button, Motion P0 |
+
+Status (2026-12-13): template dan tes unit ada, browser parity belum. Tooltip: bubble saja (teks, ikon depan, Size); tampil saat hover atau fokus, placement (sisi, sudut, auto) dan panah belum, karena engine belum punya popup yang dibuka hover. Popover: trigger Button dan panel (judul, deskripsi, slot isi, aksi) lewat popup generik Dropdown Menu; placement hanya di bawah atau di atas trigger. Drawer: statis seperti Dialog (lebar 400 milik node, slide dari kanan, tutup lewat ikon atau Escape; buka, backdrop dan klik di luar milik overlay Prototype).
+
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 
 Karena frekuensi dan ketergantungan menang atas kompleksitas.
@@ -221,9 +233,6 @@ P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
 
 | Komponen | Kenapa P2, bukan P1 | Tergantung ke |
 |---|---|---|
-| Drawer | Mirip Modal, tapi frekuensi lebih rendah dari Modal | P0, Modal, Button, Motion P0 |
-| Popover | Dipakai untuk info tambahan, tidak tiap halaman | P0, Button, Motion P0 |
-| Tooltip | Info kecil saat hover, frekuensi menengah | P0 |
 | Toast / Message / Notification | Feedback setelah aksi, tidak tiap halaman | P0, Button, Motion P0 |
 | Dropdown lanjutan: Cascader | Form khusus, tidak tiap form | P0, Select, Input |
 
@@ -279,6 +288,7 @@ Jangan masukin P3 ke Generate awal. Generate awal yang kebanyakan P3 akan lama, 
 | Tour / Onboarding | Walkthrough produk, jarang dipakai setelah onboarding | P0, Popover, Button |
 | Splitter | Layout 2 panel yang bisa di-resize, kasus khusus | P0 |
 | Anchor | Navigasi dalam halaman panjang, kasus khusus | P0 |
+| API design system untuk Modula | Modula membaca komponen DS Midas lewat API untuk membuat modul CMS (keputusan 2026-12-13: P3, bukan P1). Bentuknya belum didesain; dikerjakan setelah komponen yang dibutuhkan CMS ada | P0, P1, P2 |
 
 ### 6.2 Aturan P3
 

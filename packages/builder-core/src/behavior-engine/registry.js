@@ -33,6 +33,9 @@ import { CONTENT } from '../templates/content.js';
 import { FOOTER } from '../templates/footer.js';
 import { LAYOUT } from '../templates/layout.js';
 import { DROPDOWN_MENU } from '../templates/dropdown-menu.js';
+import { TOOLTIP } from '../templates/tooltip.js';
+import { POPOVER } from '../templates/popover.js';
+import { DRAWER } from '../templates/drawer.js';
 import { RADIO_GROUP } from '../templates/radio-group.js';
 import { PAGINATION } from '../templates/pagination.js';
 import { PAGINATION_ITEM } from '../templates/pagination-item.js';
@@ -67,7 +70,7 @@ export function createTemplateRegistry(schemas) {
 }
 
 /** The templates the engine ships. */
-export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU]);
+export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU, TOOLTIP, POPOVER, DRAWER]);
 
 /**
  * The registry every engine call reads: the built-in templates and the Custom templates of the open document (see custom-templates.js, which fills it).
