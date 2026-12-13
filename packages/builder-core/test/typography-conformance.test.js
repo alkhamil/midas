@@ -51,7 +51,7 @@ test('Auto Fix on every registered template creates typography variables aliasin
         applyAutoFix(store, binding, planAutoFix({ template, binding, variables: store, layers: [] }), uid);
         const doc = { variables: store, pages: [{ name: 'p', nodes: [{ id: 'm', name: 'M', component: true, behavior: binding }] }] };
         assert.deepEqual(diagnoseDocument(doc).filter(f => f.severity === 'error'), [], template.id);
-        const typography = store.items.filter(i => i.type === 'typography' && store.collections.find(c => c.id === i.collectionId)?.name.endsWith(' Size') || store.collections.find(c => c.id === i.collectionId)?.name.endsWith(' Level'));
+        const typography = store.items.filter(i => i.type === 'typography' && (store.collections.find(c => c.id === i.collectionId)?.name.endsWith(' Size') || store.collections.find(c => c.id === i.collectionId)?.name.endsWith(' Level')));
         assert.equal(typography.length, Object.values(template.tokenKinds).filter(k => k === 'typography').length, `${template.id} typography variables`);
         for (const item of typography) {
             for (const value of Object.values(item.values)) {

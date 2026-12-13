@@ -239,6 +239,18 @@ Status (2026-12-13, keputusan user untuk lebar persen: rasio di sync): template 
 - Time Panel: kolom jam, menit, detik berisi Time Option bernomor (00 sampai 23 dan 59), tinggi kolom tetap dan dapat digulir; Now dan OK; di Play pilihan menulis `HH:mm:ss` ke field, kolom digulir ke pilihannya saat dibuka atau Now, Now memilih jam sekarang, OK menutup.
 - Date Picker dan Time Picker: trigger (teks, ikon) yang membuka popup berisi Calendar atau Time Panel; tanggal, rentang ("a – b") dan jam ditulis ke teks trigger di Play, Time Panel di sebelah Calendar menambah jam (showTime). Status default | error, Appearance box | underline (underline hanya sisi bawah, tanpa radius dan fill), tombol clear (Clearable; mengosongkan tanggal, jam, dan pilihan kalender, placeholder kembali; export melaporkan `onClear`), Disabled, Read only. Belum: Min dan Max pada picker (milik Calendar), label dan hint (milik FormItem).
 
+**Batch P1-G: Progress, Timeline, Tree, diserap dari Modula (2026-12-13)**
+
+Naik dari P2 dengan alasan P1-D: bilah kemajuan, riwayat aktivitas, dan hirarki dipakai di modul CMS.
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Progress | Kemajuan form, unggah, status proses | P0 |
+| Timeline (+ Timeline Item) | Riwayat dan aktivitas | P0 |
+| Tree (+ Tree Node) | Hirarki, struktur organisasi | P0, Checkbox |
+
+Status (2026-12-13): template dan tes unit ada (`batch4.test.js`), browser parity belum. Progress: rel dengan bagian terisi selebar bagian dari nilainya (`ratio` Slider tanpa thumb: `thumb` opsional, seluruh rel adalah ruangnya), Status normal | success | error mewarnai isi, Size tinggi rel; tanpa teks info. Timeline: kolom Timeline Item (tiga di awal, Plus menambah), tiap item titik berwarna (Color default | success | error), konektor ke item berikutnya (matikan di item terakhir), judul dan deskripsi. Tree: kolom Tree Node (empat di awal, yang pertama terpilih, eksklusif), Level l1 sampai l4 menggeser baris (indent), chevron saat punya anak. Belum: Tree tidak melipat (turunan adalah baris di bawahnya), tidak ada checkbox di node, kolom Progress tidak punya teks persen atau tipe lingkaran.
+
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 
 Karena frekuensi dan ketergantungan menang atas kompleksitas.
@@ -282,10 +294,8 @@ P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
 
 | Komponen | Kenapa P2 | Tergantung ke |
 |---|---|---|
-| Progress | Loading, upload, form progress | P0, Motion P0 |
 | ListItem / List | List custom, bukan Table | P0, Avatar, Button |
 | Statistic | Angka besar di dashboard | P0 |
-| Timeline | Riwayat, aktivitas | P0 |
 
 ### 5.2 Aturan P2
 

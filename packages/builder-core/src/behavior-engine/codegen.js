@@ -1315,7 +1315,8 @@ function multilineRules(template) {
 function ratioRules(template) {
     const r = template.ratio;
     if (!r) return [];
-    const thumbVar = `var(--${template.id}-${kebabCase(template.display[r.thumb].size)})`;
+    // No thumb: the whole rail is the room.
+    const thumbVar = r.thumb === undefined ? '0px' : `var(--${template.id}-${kebabCase(template.display[r.thumb].size)})`;
     const sel = layer => `.${template.id} .${template.id}-${layer}`;
     return r.layers.flatMap(l => [
         `${sel(l.layer)} { width: calc((100% - ${thumbVar}) * var(--${template.id}-ratio-${l.layer})); }`,

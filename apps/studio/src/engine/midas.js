@@ -11890,9 +11890,9 @@ function writeBackCanvasText(n) {
  * next. The node model has no percentage width, so the share is written as px each time the props are written; a rail the designer resizes follows at the next write.
  */
 function applyRatioWidths(inst, template, target, props) {
-    const r = template.ratio, thumb = target[r.thumb];
-    if (!thumb) return;
-    const total = inst.w, reserve = thumb.w * (props[r.double] === true ? 2 : 1);
+    const r = template.ratio, thumb = r.thumb === undefined ? null : target[r.thumb];
+    if (r.thumb !== undefined && !thumb) return;
+    const total = inst.w, reserve = thumb ? thumb.w * (props[r.double] === true ? 2 : 1) : 0;
     for (const l of r.layers) {
         const layer = target[l.layer];
         if (!layer) continue;

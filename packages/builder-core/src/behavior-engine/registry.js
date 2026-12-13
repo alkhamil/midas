@@ -42,6 +42,11 @@ import { ACCORDION_ITEM } from '../templates/accordion-item.js';
 import { ACCORDION } from '../templates/accordion.js';
 import { STEP } from '../templates/step.js';
 import { STEPPER } from '../templates/stepper.js';
+import { PROGRESS } from '../templates/progress.js';
+import { TIMELINE_ITEM } from '../templates/timeline-item.js';
+import { TIMELINE } from '../templates/timeline.js';
+import { TREE_NODE } from '../templates/tree-node.js';
+import { TREE } from '../templates/tree.js';
 import { RATING_STAR } from '../templates/rating-star.js';
 import { RATING } from '../templates/rating.js';
 import { SLIDER } from '../templates/slider.js';
@@ -86,7 +91,7 @@ export function createTemplateRegistry(schemas) {
 }
 
 /** The templates the engine ships. */
-export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU, TOOLTIP, POPOVER, DRAWER, SEGMENT, SEGMENTED, ACCORDION_ITEM, ACCORDION, STEP, STEPPER, RATING_STAR, RATING, SLIDER, DAY_CELL, CALENDAR_ROW, CALENDAR, TIME_OPTION, TIME_PANEL, DATE_PICKER, TIME_PICKER]);
+export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU, HEADER, CONTENT, FOOTER, LAYOUT, DROPDOWN_MENU, TOOLTIP, POPOVER, DRAWER, SEGMENT, SEGMENTED, ACCORDION_ITEM, ACCORDION, STEP, STEPPER, RATING_STAR, RATING, SLIDER, DAY_CELL, CALENDAR_ROW, CALENDAR, TIME_OPTION, TIME_PANEL, DATE_PICKER, TIME_PICKER, PROGRESS, TIMELINE_ITEM, TIMELINE, TREE_NODE, TREE]);
 
 /**
  * The registry every engine call reads: the built-in templates and the Custom templates of the open document (see custom-templates.js, which fills it).

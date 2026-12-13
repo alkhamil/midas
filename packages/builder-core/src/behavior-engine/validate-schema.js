@@ -814,7 +814,7 @@ function ratioProblems(schema) {
     const num = name => props[name]?.source === 'literal' && props[name]?.type === 'number';
     const frame = id => anatomy.some(x => isPlainObject(x) && x.id === id && x.kind === 'frame');
     for (const key of ['min', 'max']) if (!num(r[key])) out.push(`ratio ${key} must name a number prop`);
-    if (!frame(r.thumb)) out.push('ratio thumb must name a frame of the anatomy');
+    if (r.thumb !== undefined && !frame(r.thumb)) out.push('ratio thumb must name a frame of the anatomy');
     if (r.double !== undefined && !(props[r.double]?.source === 'literal' && props[r.double]?.type === 'boolean')) out.push('ratio double must name a boolean prop');
     if (!Array.isArray(r.layers) || !r.layers.length) out.push('ratio layers must be a list');
     else for (const l of r.layers) {
