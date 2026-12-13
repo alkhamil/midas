@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -606,6 +606,11 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         if (e.key === 'Shift') overlay.classList.remove('hotspots-held');
     }
 
+    // A hover popup (a Tooltip's bubble) shows while the pointer or the focus is inside its root (see hoverPopup).
+    overlay.addEventListener('pointerover', e => hoverPopup(e.target, e.relatedTarget, true));
+    overlay.addEventListener('pointerout', e => hoverPopup(e.target, e.relatedTarget, false));
+    overlay.addEventListener('focusin', e => hoverPopup(e.target, e.relatedTarget, true));
+    overlay.addEventListener('focusout', e => hoverPopup(e.target, e.relatedTarget, false));
     overlay.addEventListener('pointerdown', onPointerDown, true);
     overlay.addEventListener('pointerup', onPointerUp);
     overlay.addEventListener('click', e => {

@@ -182,7 +182,7 @@ export const attrOfProp = (template, prop) => stateAttributesOf(template).find(a
 export const localAttrOf = name => `data-${kebabOf(name)}`;
 
 /** The local interaction states of a template, in press order: the toggleState names of its press entries. */
-export const toggleStatesOf = template => [...new Set((template.press ?? []).filter(p => p.toggleState).map(p => p.toggleState))];
+export const toggleStatesOf = template => [...new Set([...(template.press ?? []).filter(p => p.toggleState).map(p => p.toggleState), ...(template.popups ?? []).filter(p => p.openOn).map(p => p.state)])];
 
 /**
  * What unmasks a masked control: a boolean prop, or a local interaction state of the template.
@@ -239,7 +239,13 @@ export function popupBoxOf(template, popup) {
 export function popupAttrsOf(template, box) {
     const popup = (template.popups ?? []).find(p => popupBoxOf(template, p) === box);
     if (!popup) return {};
-    return { 'data-popup': localAttrOf(popup.state), ...(popup.closeOnPick ? { 'data-popup-pick': 'close' } : {}) };
+    return { 'data-popup': localAttrOf(popup.state), ...(popup.closeOnPick ? { 'data-popup-pick': 'close' } : {}), ...(popup.openOn ? { 'data-popup-hover': '' } : {}) };
+}
+
+/** The popup that is placed by an enum prop (`placement`): the prop's name and its options, or null. The root carries the value as `data-popup-placement`; the stylesheet and Play place the box from it. */
+export function popupPlacementOf(template) {
+    const popup = (template.popups ?? []).find(p => p.placement !== undefined);
+    return popup ? { prop: popup.placement, options: template.props[popup.placement].options, layer: popup.layer ?? 'dropdown' } : null;
 }
 
 /**

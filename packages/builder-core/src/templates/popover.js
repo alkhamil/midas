@@ -4,8 +4,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 
 // Popover (Modula WDS popover; antd Popover structure): a trigger (a Button) and a floating panel with a title, a description, a content slot and an actions row.
 // The panel is the Dropdown Menu's generic popup: a press on the trigger flips `open`, the panel sits under the trigger (above it when there is no room), and an outside
-// click or Escape closes it. The canvas draws the panel always. Size sets the panel's padding, gap, radius and typography. Placement by side, corner or auto is not built
-// (popup.js places below or above only).
+// click or Escape closes it. The canvas draws the panel always. Size sets the panel's padding, gap, radius and typography. Placement is a prop: a side, a corner (the
+// panel's edge lines up with the trigger's) or `auto` (below, above when there is no room): the stylesheet places it, popup.js measures `auto`.
 
 /** @type {TemplateSchema} */
 export const POPOVER = {
@@ -27,6 +27,7 @@ export const POPOVER = {
     primarySlot: 'title',
     props: {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
+        placement: { source: 'literal', type: 'enum', options: ['top', 'top-left', 'top-right', 'bottom', 'bottom-left', 'bottom-right', 'left', 'right', 'auto'], default: 'bottom' },
         title: { source: 'literal', type: 'string', default: 'Popover title', node: { key: 'title', field: 'text' } },
         description: { source: 'literal', type: 'string', default: 'Supporting text for this popover.', node: { key: 'description', field: 'text' } },
         actionsShown: { source: 'literal', type: 'boolean', default: true },
@@ -74,8 +75,8 @@ export const POPOVER = {
         title: { fill: 'fg', typography: 'titleTypography' },
         description: { fill: 'fgSecondary', typography: 'bodyTypography' },
     },
-    // The trigger's press flips the local `open` state; the panel box is the popup it shows. Z-index is the popup's (`z-dropdown` in the stylesheet), not this template's.
+    // The trigger's press flips the local `open` state; the panel box is the popup it shows. Its layer is `z-popover`.
     press: [{ slot: 'trigger', toggleState: 'open' }],
-    popups: [{ slot: 'body', state: 'open' }],
+    popups: [{ slot: 'body', state: 'open', placement: 'placement', layer: 'popover' }],
     events: [],
 };

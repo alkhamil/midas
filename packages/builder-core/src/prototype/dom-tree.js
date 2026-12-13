@@ -24,7 +24,7 @@ import { componentNameOf, generateComponent, loopAnimation, pulseAnimation, scal
 import { controlOf, iconDefOn, placementsOfDef, primarySlotOf, slotDefsOf, swapDefsOf } from '../behavior-engine/anatomy.js';
 import { flexOf, flowSizing, rootLayoutOf, instanceLayoutOf, labelLayoutOf, overlapMarginOf, rootClassWidth } from '../behavior-engine/layout.js';
 import { labelEntryOf } from '../behavior-engine/layers.js';
-import { attrOfProp, dismissKeyOf, elementTagOf, maskedOn, localAttrOf, maskUnlessOf, multilineOf, pressAttrsOf, groupPressAttrsOf, popupAttrsOf, ariaCheckedOf, canvasPartsOf, conditionHolds, fieldStyleOf, fieldWritersOf, placeholderPartOf, stateAttributesOf, stateOn, toggleOf } from '../behavior-engine/display.js';
+import { attrOfProp, dismissKeyOf, elementTagOf, maskedOn, localAttrOf, maskUnlessOf, multilineOf, pressAttrsOf, groupPressAttrsOf, popupAttrsOf, popupPlacementOf, ariaCheckedOf, canvasPartsOf, conditionHolds, fieldStyleOf, fieldWritersOf, placeholderPartOf, stateAttributesOf, stateOn, toggleOf } from '../behavior-engine/display.js';
 import { arcActive, cornerRadii, hasRadii, strokeDashArray, strokeIsOn, strokeMiterLimit, strokeSideWidths, strokeSidesUniform, svgShapeEl, svgStrokeAttrs } from '../geometry/shapes.js';
 import { strokeAreaSourceOf, svgStrokeExtra } from '../geometry/stroke-area.js';
 import { cssBackgroundOf, displayFills, getFills, hasVideoFill, imageFillCss, imageFillStyleOf, imageSvgLayer, isGradientFill, patternLonghands, topColorOf, topOpacityOf, videoObjectFit, videoObjectPosition, videoPosterOf } from '../geometry/fills.js';
@@ -362,7 +362,10 @@ function renderTemplate(n, template, parent, scope) {
     const toggle = toggleOf(template);
     if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });
     // A template with pressable glyphs marks its root, so a click finds the control it acts on (see press.js).
-    if (template.press?.length || (template.slots ?? []).some(s => s.overflow)) attrs['data-press-root'] = '';
+    if (template.press?.length || template.popups?.length || (template.slots ?? []).some(s => s.overflow)) attrs['data-press-root'] = '';
+    // A popup placed by a prop: the root says where (the stylesheet places the box; `auto` is measured by popup.js).
+    const popupPlace = popupPlacementOf(template);
+    if (popupPlace) attrs['data-popup-placement'] = String(props[popupPlace.prop]);
     // A dismiss key the prop turns on: Play dismisses this root on that key (see dismissByKey).
     const dismissKey = dismissKeyOf(template);
     if (dismissKey && props[dismissKey.prop] === true) attrs[dismissKey.attr] = dismissKey.key;

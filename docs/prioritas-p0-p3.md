@@ -204,7 +204,7 @@ Modula (`modula.rrgroup46.my.id`) akan membuat modul CMS dari design system Mida
 | Popover | Info tambahan dan filter kecil di Table Toolbar | P0, Button, Motion P0 |
 | Drawer | Form tambah/ubah dan filter CMS di samping Table | P0, Button, Motion P0 |
 
-Status (2026-12-13): template dan tes unit ada, browser parity belum. Tooltip: bubble saja (teks, ikon depan, Size); tampil saat hover atau fokus, placement (sisi, sudut, auto) dan panah belum, karena engine belum punya popup yang dibuka hover. Popover: trigger Button dan panel (judul, deskripsi, slot isi, aksi) lewat popup generik Dropdown Menu; placement hanya di bawah atau di atas trigger. Drawer: statis seperti Dialog (lebar 400 milik node, slide dari kanan, tutup lewat ikon atau Escape; buka, backdrop dan klik di luar milik overlay Prototype).
+Status (2026-12-13): template dan tes unit ada, browser parity belum. Tooltip: trigger (slot isi, Button di awal) dan bubble (teks, ikon depan, Size) yang tampil saat pointer atau fokus ada di root dan hilang saat keluar atau Escape; placement (atas, bawah, kiri, kanan, empat sudut, auto) adalah prop; panah belum (engine tidak menggambar kotak yang diputar). Popover: trigger Button dan panel (judul, deskripsi, slot isi, aksi) lewat popup generik Dropdown Menu, dengan prop placement yang sama. Drawer: statis seperti Dialog (lebar 400 milik node, slide dari kanan, tutup lewat ikon atau Escape; buka, backdrop dan klik di luar milik overlay Prototype).
 
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 

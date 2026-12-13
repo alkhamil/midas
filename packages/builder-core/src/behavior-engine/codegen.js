@@ -6,7 +6,7 @@ import { getFills, gradientCss, imageAdjustFilter, imageFillLayout, imageRotatio
 import { variableProps } from './registry.js';
 import { emptySlotFloor, slotHolderLayout } from './content-slots.js';
 import { resolveProps } from './instance-props.js';
-import { popupBoxOf, NODE_FIELDS, NODE_PROPERTIES, LOADING_OPACITY, dismissKeyOf, elementTagOf, textDecorationOf, alignValuesOf, enumAttrOf, canvasPartsOf, fieldWritersOf, localAttrOf, maskUnlessOf, placeholderPartOf, stateAttributesOf, targetKindOf, toggleStatesOf } from './display.js';
+import { popupBoxOf, popupPlacementOf, NODE_FIELDS, NODE_PROPERTIES, LOADING_OPACITY, dismissKeyOf, elementTagOf, textDecorationOf, alignValuesOf, enumAttrOf, canvasPartsOf, fieldWritersOf, localAttrOf, maskUnlessOf, placeholderPartOf, stateAttributesOf, targetKindOf, toggleStatesOf } from './display.js';
 import { pathCommands, svgPathD } from '../geometry/shapes.js';
 import { boxesOf, controlOf, iconDefsOf, placementsOfDef, slotDefsOf, swapDefsOf } from './anatomy.js';
 import { cssVarOf, splitColor, tokenValueOf } from './tokens.js';
@@ -262,9 +262,9 @@ const typeOfProp = def => def.source === 'variable' ? 'string' : def.type === 'e
 /** The React hooks an export calls: a local state (a dismiss press, a toggle state) and a key listener (a dismiss key). Order as the import lists them. */
 function reactHooksOf(template) {
     const hooks = [];
-    if ((template.press ?? []).some(p => p.dismiss || p.toggleState) || dismissKeyOf(template)) hooks.push('useState');
+    if ((template.press ?? []).some(p => p.dismiss || p.toggleState) || toggleStatesOf(template).length || dismissKeyOf(template)) hooks.push('useState');
     if (dismissKeyOf(template) || (template.popups ?? []).length) hooks.push('useEffect');
-    if ((template.popups ?? []).length) hooks.push('useRef');
+    if ((template.popups ?? []).some(p => !p.openOn)) hooks.push('useRef');
     return hooks;
 }
 
@@ -276,10 +276,15 @@ function reactHooksOf(template) {
 function popupLinesOf(template) {
     const popups = template.popups ?? [];
     if (!popups.length) return [];
-    const lines = ['  const rootRef = useRef(null);'];
+    const lines = popups.some(p => !p.openOn) ? ['  const rootRef = useRef(null);'] : [];
     for (const popup of popups) {
         const state = popup.state;
         const setter = `set${state[0].toUpperCase()}${state.slice(1)}`;
+        // A hover popup (a Tooltip's bubble) is shown by the root's pointer and focus handlers; only Escape closes it here.
+        if (popup.openOn) {
+            lines.push('  useEffect(() => {', `    if (!${state}) return;`, `    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ${setter}(false); };`, '    document.addEventListener("keydown", onKey);', '    return () => document.removeEventListener("keydown", onKey);', `  }, [${state}]);`);
+            continue;
+        }
         const box = popupBoxSelector(template, popup);
         // The trigger that opens the box: focus returns to it when the box closes by a key or a pick.
         const trigger = `.${template.id}-${(template.press ?? []).find(p => p.toggleState === state).slot}`;
@@ -623,7 +628,10 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         ...stateAttributesOf(template).map(({ attr, prop }) => `${attr}={${prop} || undefined}`),
         // A local interaction state is the root's own: written from the local, absent while false, so the stylesheet can follow it.
         ...toggleStatesOf(template).map(state => `${localAttrOf(state)}={${state} || undefined}`),
-        ...((template.popups ?? []).length ? ['ref={rootRef}'] : []),
+        ...((template.popups ?? []).some(p => !p.openOn) ? ['ref={rootRef}'] : []),
+        // A hover popup opens on the pointer or the focus inside its root and closes when both leave.
+        ...(template.popups ?? []).filter(p => p.openOn).flatMap(p => { const set = `set${p.state[0].toUpperCase()}${p.state.slice(1)}`; return [`onMouseEnter={() => ${set}(true)}`, `onMouseLeave={() => ${set}(false)}`, `onFocus={() => ${set}(true)}`, `onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) ${set}(false); }}`]; }),
+        ...(popupPlacementOf(template) ? [`data-popup-placement={${popupPlacementOf(template).prop}}`] : []),
         // A toggle control says its state to assistive technology: true, false, or mixed while the state it clears holds.
         ...(template.toggle ? [`aria-${template.toggle.aria ?? 'checked'}={${template.toggle.clears ? `${template.toggle.clears} ? "mixed" : ` : ''}${template.toggle.prop} ? "true" : "false"}`] : []),
         ...fieldWritersOf(template).filter(w => w.field === 'layout').map(w => `data-${w.prop}={${w.prop}}`),
@@ -672,7 +680,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
             '});',
             ...(template.interaction?.wave ? ['', 'function waveDown(el: (HTMLElement & { disabled?: boolean }) | null) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
             ...(needsFilled ? ['', 'function filled(node: ReactNode): boolean {', `  return Array.isArray(node) ? node.some(filled) : node !== undefined && node !== null && typeof node !== 'boolean' && node !== '';`, '}'] : []),
-            ...(template.popups ?? []).length ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
+            ...(template.popups ?? []).some(p => !p.openOn) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
             '',
             ...fillHelpers(true),
         ].join('\n');
@@ -1121,11 +1129,17 @@ function popupRules(template) {
     return (template.popups ?? []).flatMap(popup => {
         const attr = localAttrOf(popup.state);
         const box = popupBoxSelector(template, popup);
-        return [
+        const rules = [
             `.${template.id} { position: relative; }`,
             `.${template.id}:not([${attr}]) ${box} { display: none; }`,
-            `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%; width: max-content;'} }`,
         ];
+        // A popup placed by a prop: one rule per option on the root's data attribute (the corners line the box's edge up with the trigger's), `auto` is measured by popup.js.
+        if (popup.placement !== undefined) {
+            const sel = option => `.${template.id}[data-popup-placement="${option}"] ${box}`;
+            const at = { top: 'bottom: 100%; left: 50%; transform: translateX(-50%);', bottom: 'top: 100%; left: 50%; transform: translateX(-50%);', left: 'right: 100%; top: 50%; transform: translateY(-50%);', right: 'left: 100%; top: 50%; transform: translateY(-50%);', 'top-left': 'bottom: 100%; left: 0;', 'top-right': 'bottom: 100%; right: 0;', 'bottom-left': 'top: 100%; left: 0;', 'bottom-right': 'top: 100%; right: 0;', auto: 'top: 100%; left: 0;' };
+            return [...rules, `${box} { position: absolute; z-index: var(--z-${popup.layer ?? 'dropdown'}); width: max-content; }`, ...popupPlacementOf(template).options.map(o => `${sel(o)} { ${at[o]} }`)];
+        }
+        return [...rules, `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%; width: max-content;'} }`];
     });
 }
 /**

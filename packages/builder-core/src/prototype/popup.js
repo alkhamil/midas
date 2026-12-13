@@ -68,6 +68,9 @@ export function focusOnOpen(box) {
  * @param {any} box its popup box, shown now (it must be laid out to be measured)
  */
 export function placePopup(root, box) {
+    // A popup placed by a prop (`data-popup-placement`) is positioned by the stylesheet; only `auto` is measured here.
+    const placement = root.getAttribute?.('data-popup-placement');
+    if (placement && placement !== 'auto') return;
     const win = root.ownerDocument?.defaultView;
     const rect = root.getBoundingClientRect();
     const height = box.getBoundingClientRect().height;
@@ -124,4 +127,22 @@ export function popupKey(scope, key, active) {
     }
     if (key === 'Enter' && at >= 0 && !options[at].hasAttribute('aria-disabled')) { options[at].click(); return true; }
     return false;
+}
+
+/**
+ * A hover popup (a Tooltip's bubble) opens while the pointer or the focus is inside its root and closes when it leaves. Every press root from the target upward is asked, so a
+ * tooltip around a control that has its own root still opens.
+ * @param {any} target the element the pointer entered or left, or that took or lost focus
+ * @param {any} related the element it came from or went to (null when outside the page)
+ * @param {boolean} on true for enter or focus, false for leave or blur
+ */
+export function hoverPopup(target, related, on) {
+    for (let root = target.closest?.('[data-press-root]'); root; root = root.parentElement?.closest?.('[data-press-root]')) {
+        for (const box of root.querySelectorAll('[data-popup-hover]')) {
+            if (rootOf(box) !== root) continue;
+            const attr = box.getAttribute('data-popup');
+            if (on && !root.hasAttribute(attr)) { root.setAttribute(attr, ''); placePopup(root, box); }
+            else if (!on && !root.contains(related)) root.removeAttribute(attr);
+        }
+    }
 }
