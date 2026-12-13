@@ -1124,7 +1124,7 @@ function popupRules(template) {
         return [
             `.${template.id} { position: relative; }`,
             `.${template.id}:not([${attr}]) ${box} { display: none; }`,
-            `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%;'} }`,
+            `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%; width: max-content;'} }`,
         ];
     });
 }

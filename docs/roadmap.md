@@ -39,7 +39,7 @@ Karena P0 belum selesai, Generate P1 Batch C dan semua P2 belum boleh dianggap b
 |---|---|---|
 | A statis | Button, Tag, Badge, Card, Alert, Avatar, Divider, Text, Title, Paragraph, Link, Empty, Skeleton, Spin | |
 | B form | Input, Checkbox, Radio, Switch, Select (dropdown lewat popup generik), FormItem (schema saja, tanpa validasi) | |
-| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb, Menu (`antd-menu` + `antd-nav-item`, 2026-12-13) | Layout (`antd-layout` + Header, Content, Footer, 2026-12-13), DropdownMenu |
+| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb, Menu (`antd-menu` + `antd-nav-item`, 2026-12-13) | Layout (`antd-layout` + Header, Content, Footer, 2026-12-13), DropdownMenu (`antd-dropdown-menu`, 2026-12-13) |
 
 ## Fase 0: Stabilisasi (sebelum component baru)
 
@@ -80,7 +80,7 @@ Referensi struktur: `D:\antd-ref\components\<nama>` (read-only).
 | A | Radio Group | 🟡 Satu nilai dari Radio eksklusif di kotak opsi (2026-11-26, keputusan user). Klik di Play dan pilihan di canvas mengosongkan yang lain. Browser lulus (`radio-group.browser.test.mjs`). Plus sudah ada (batch `addable`, mulai dengan dua Radio). Belum: prop `options` dan `value` berbasis data, export state pilihan. |
 | 1b | Toast (`antd-toast`, P1) | 🟡 Kode, template, unit test (2026-12-07): Type, Size, judul, deskripsi, aksi (Button), tutup, tanpa border dengan shadow. Penempatan dan durasi auto-close belum (perilaku Play, belum ada di engine). Parity browser belum dijalankan. |
 | 1c | Select dropdown (2026-12-07) | 🟡 Popup generik (`popups`, `prototype/popup.js`): trigger membuka daftar di Play, ditutup klik luar, Escape, pilihan, dan tombol panah. Belum: MultiSelect, ekspor klik luar dan tombol, kontrol Open di panel Behavior. Navigasi keyboard di daftar (panah, Home, End, Enter, Escape). Parity browser belum lulus: tes macet karena stall rAF setelah edit (lihat AGENTS.md, 2026-12-07). |
-| 5+ | Select, Table, dll. | ✅ Select (`antd-select`) dan Table (`antd-table`, parsial) ada. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Belum ada: DropdownMenu (lihat bagian Prioritas di atas). |
+| 5+ | Select, Table, dll. | ✅ Select (`antd-select`) dan Table (`antd-table`, parsial) ada. Dialog ada (`antd-dialog`, parity lulus 2026-11-26). Layout dan DropdownMenu ada (2026-12-13). |
 
 Per component, selesai kalau:
 - [ ] Schema JSON (collections, persistent props, slots, features)
@@ -94,7 +94,7 @@ Per component, selesai kalau:
 
 Catatan: Input (batch 1) memenuhi semua item kode di atas. Item browser tetap terbuka untuk semua component.
 
-**Exit:** semua component P1 menurut `prioritas-p0-p3.md` §4.1 punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: DropdownMenu (P0 selesai 2026-12-13).
+**Exit:** semua component P1 menurut `prioritas-p0-p3.md` §4.1 punya template yang jalan di canvas, Play, dan codegen. Terpenuhi (P0 selesai 2026-12-13, Layout dan DropdownMenu 2026-12-13); parity browser DropdownMenu hanya perilaku Play.
 
 ---
 

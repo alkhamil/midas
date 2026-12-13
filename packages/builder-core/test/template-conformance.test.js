@@ -49,6 +49,7 @@ const MODELS = {
     'antd-content': generated('antd-content'),
     'antd-footer': generated('antd-footer'),
     'antd-layout': generated('antd-layout'),
+    'antd-dropdown-menu': generated('antd-dropdown-menu'),
     'table-toolbar': generated('table-toolbar'),
     'antd-table-cell': generated('antd-table-cell'),
     'antd-table-row': generated('antd-table-row'),
