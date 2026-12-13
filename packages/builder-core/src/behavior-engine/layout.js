@@ -2,6 +2,7 @@
 // exactly as its master does. Gap and padding are token-driven (the codegen writes them from variables); display is set
 // by the surface (flex in Play and on canvas, inline-flex in generated code so a hug-sized component still hugs).
 import { layoutPads, layoutGap, layoutGapCross, ownSizingOf, strokeOutside } from '../geometry/autolayout.js';
+import { gridColumnsOf, colSpanOf } from '../geometry/grid.js';
 /**
  * The width the component's class carries for its root: the master's own width, but only for a fixed master with no width variable (a
  * variable binds the width in every mode, and a hugging or filling master has no width of its own). Play and the export read this one rule;
@@ -25,6 +26,7 @@ export function rootClassWidth(master) {
  * @returns {Record<string, string>}
  */
 export function flowSizing(n, parent, shares = 1) {
+    if (parent.layout === 'grid') return gridChildSizing(n, parent);
     const vertical = parent.layout === 'vertical';
     const mainAxis = vertical ? { sizing: ownSizingOf(n, 'v'), size: 'height', length: n.h, min: 'minHeight' } : { sizing: ownSizingOf(n, 'h'), size: 'width', length: n.w, min: 'minWidth' };
     const crossAxis = vertical ? { sizing: ownSizingOf(n, 'h'), size: 'width', length: n.w } : { sizing: ownSizingOf(n, 'v'), size: 'height', length: n.h };
@@ -54,6 +56,24 @@ export function flowSizing(n, parent, shares = 1) {
 }
 
 /**
+ * A child of a grid frame: it spans its columns and the track gives its width (the span owns it, whatever its sizing says). A fixed
+ * height is kept, a fill height stretches over the row, a hug one is its content's.
+ * @param {any} n
+ * @param {any} parent a grid frame
+ * @returns {Record<string, string>}
+ */
+function gridChildSizing(n, parent) {
+    /** @type {Record<string, string>} */
+    const style = { gridColumn: `span ${colSpanOf(n, gridColumnsOf(parent))}`, minWidth: '0px' };
+    const v = ownSizingOf(n, 'v');
+    if (v === 'fill') style.alignSelf = 'stretch';
+    else if (v !== 'hug' && n.type !== 'text') style.height = `${n.h}px`;
+    const outside = strokeOutside(n, parent);
+    if (outside) style.margin = `${outside}px`;
+    return style;
+}
+
+/**
  * The equal fill shares of a row: when a fixed auto layout frame's flow children all fill its main axis, each takes 1/N of the row
  * (flowSizing), else 1. A hugging parent never shares.
  * @param {any} parent
@@ -68,11 +88,12 @@ export function fillShareCount(parent, children) {
 }
 /**
  * The flex container style of an auto layout frame: the spacing and alignment the canvas layout engine uses (`layoutPads`, the gaps,
- * `gapAuto` for space between, evenly or around, and the alignments). Grid layouts are laid out as a row here.
+ * `gapAuto` for space between, evenly or around, and the alignments). A grid frame is a CSS grid (`gridOf`).
  * @param {any} n
  * @param {number} flowCount the children in the flow
  */
 export function flexOf(n, flowCount) {
+    if (n.layout === 'grid') return gridOf(n);
     const vertical = n.layout === 'vertical';
     // A negative gap is never a flex gap (CSS refuses it): the flow's children take it as a negative margin instead (overlapMarginOf).
     const P = layoutPads(n), gap = layoutGap(n), mainGap = n.gapAuto ? 0 : Math.max(0, gap), crossGap = Math.max(0, layoutGapCross(n, gap));
@@ -97,13 +118,32 @@ export function flexOf(n, flowCount) {
 }
 
 /**
+ * The CSS grid of a grid frame: equal columns (12 or 4), the gap between columns and the row gap, the padding, and the counter alignment
+ * for a child shorter than its row. A negative gap is none (CSS refuses it).
+ * @param {any} n
+ */
+function gridOf(n) {
+    const P = layoutPads(n), gap = layoutGap(n), edge = { start: 'start', center: 'center', end: 'end' };
+    return {
+        display: 'grid',
+        gridTemplateColumns: `repeat(${gridColumnsOf(n)}, minmax(0, 1fr))`,
+        columnGap: `${Math.max(0, gap)}px`,
+        rowGap: `${Math.max(0, layoutGapCross(n, gap))}px`,
+        padding: `${P.t}px ${P.r}px ${P.b}px ${P.l}px`,
+        alignItems: edge[n.counterAlign ?? n.layoutAlign ?? 'start'] ?? 'start',
+        alignContent: 'start',
+        boxSizing: 'border-box',
+    };
+}
+
+/**
  * A negative gap as the margin each flow child after the first takes along the main axis (Play writes it; the export writes the same with min()).
  * Null when the gap is not negative or is auto.
  * @param {any} n
  * @returns {Record<string, string> | null}
  */
 export function overlapMarginOf(n) {
-    if (n.gapAuto || !(layoutGap(n) < 0)) return null;
+    if (n.layout === 'grid' || n.gapAuto || !(layoutGap(n) < 0)) return null;
     return n.layout === 'vertical' ? { marginTop: `${layoutGap(n)}px` } : { marginLeft: `${layoutGap(n)}px` };
 }
 
