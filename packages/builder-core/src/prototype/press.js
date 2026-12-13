@@ -1,4 +1,5 @@
 import { focusOnOpen, placePopup } from './popup.js';
+import { scrollTimePanel } from './time-play.js';
 
 // The press actions of a template (its `press` list): a click on a glyph of the template either turns a state of the root on or off (a password shown) or steps the
 // control's number (a number input's arrows). Pure over element-like objects, so a DOM-less test drives it; Play calls applyPress on a click, and nothing here reads a
@@ -137,6 +138,8 @@ export function applyPress(target) {
         if (on && root.hasAttribute('data-press-exclusive') && root.getAttribute('data-press-exclusive') === attr) for (const sibling of root.parentElement?.children ?? []) if (sibling !== root && sibling.getAttribute?.('data-press-exclusive') === attr) sibling.removeAttribute(attr);
         // A popup the state shows is placed once it is laid out (see popup.js).
         if (on) for (const box of root.querySelectorAll('[data-popup]')) if (box.getAttribute('data-popup') === attr && !box.hasAttribute('data-popup-flow')) { placePopup(root, box); focusOnOpen(box); }
+        // A time panel that opens scrolls its columns to their choice.
+        if (on) for (const panel of root.querySelectorAll('[data-time-panel]')) scrollTimePanel(panel);
         // A masked input shows its text while the state is on.
         for (const el of root.querySelectorAll('[data-mask-unless]')) el.type = root.hasAttribute(el.getAttribute('data-mask-unless')) ? 'text' : 'password';
         return true;

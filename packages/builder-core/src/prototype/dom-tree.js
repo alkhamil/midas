@@ -583,6 +583,8 @@ function renderTemplate(n, template, parent, scope) {
         if (fillSlot && props[fillSlot.fillBy.readOnly] !== true) popupAttrs['data-fill-by'] = `data-${fillSlot.fillBy.prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`;
         if (Object.keys(popupAttrs).length) for (const child of inner) if (child.attrs?.['data-toggle'] !== undefined) child.attrs.tabindex = '-1';
         const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...groupPressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}), ...(mirrored ? mirrorAttrsOf(mirrored) : {}), ...popupAttrs }, style: pic, children: windowed ? indexed(inner) : inner };
+        // A column of a time panel scrolls (its frame is clipped to a few options): the stylesheet of the export says the same (codegen timePanelRules).
+        if (template.timePanel?.columns.includes(slot.id)) el.style.overflowY = 'auto';
         // A container that turns (the Spin's dot holder) turns as a whole in Play: its own spin, so its dots keep their place.
         if (slot.spin) el.style.animation = spinAnimation(slot.spin);
         if (slot.loop && (slot.loop.when === undefined || conditionHolds(slot.loop.when, props))) el.style.animation = loopAnimation(template.id, slot.id, slot.loop);

@@ -18,3 +18,17 @@ export function applyFill(target) {
     items.forEach((item, i) => (i < next ? item.setAttribute(attr, '') : item.removeAttribute(attr)));
     return true;
 }
+
+/**
+ * The pointer over an item of a fill box previews the rating: the items up to it show as filled (`data-fill-preview`, the stylesheet draws it as the filled state) until the pointer
+ * leaves the box.
+ * @param {any} target the element the pointer entered or left
+ * @param {boolean} on true on entering an item, false on leaving the box
+ */
+export function previewFill(target, on) {
+    const box = target.closest?.('[data-fill-by]');
+    if (!box) return;
+    const items = [...box.children];
+    const at = on ? items.findIndex(item => item.contains(target)) : -1;
+    items.forEach((item, i) => (i <= at ? item.setAttribute('data-fill-preview', '') : item.removeAttribute('data-fill-preview')));
+}

@@ -366,7 +366,7 @@ test('Now picks the current time in every column and writes it, and a date and a
 test('the pickers are a trigger and a popup of a calendar and a time panel, and the time panel numbers its three columns', () => {
     const date = get('antd-date-picker'), time = get('antd-time-picker'), panel = get('antd-time-panel');
     for (const id of ['antd-time-option', 'antd-time-panel', 'antd-date-picker', 'antd-time-picker']) assert.deepEqual(validateTemplateSchema(get(id)), [], id);
-    assert.deepEqual(date.press, [{ slot: 'trigger', toggleState: 'open' }]);
+    assert.deepEqual(date.press, [{ slot: 'trigger', toggleState: 'open' }, { slot: 'clearBox', clear: true }]);
     assert.deepEqual(date.popups, [{ slot: 'popupContent', state: 'open' }]);
     assert.deepEqual(date.slots[0].accepts, ['antd-calendar', 'antd-time-panel']);
     assert.deepEqual(time.slots[0].accepts, ['antd-time-panel']);
@@ -540,4 +540,92 @@ test('the keys move the focused cell, carry the view with it, and Enter chooses 
 
 test('a calendar root can take the keys', () => {
     assert.equal(playRootOf(get('antd-calendar'), {}).root.attrs.tabindex, '0');
+});
+
+// ---- scrolling a time column ----
+
+import { scrollTimePanel } from '../src/prototype/time-play.js';
+
+test('a time panel scrolls each column to its choice, and the columns scroll in Play and the export', () => {
+    const t = playTime();
+    t.cols.forEach(({ col, opts }, i) => {
+        col.clientHeight = 200;
+        opts.forEach((o, k) => { o.offsetTop = k * 32; o.offsetHeight = 32; });
+        opts[[9, 5, 0][i]].setAttribute('data-selected', '');
+    });
+    scrollTimePanel(t.panel);
+    assert.equal(t.cols[0].col.scrollTop, 9 * 32 - 84, 'in the middle of the room');
+    assert.equal(t.cols[1].col.scrollTop, 76);
+    assert.equal(t.cols[2].col.scrollTop, 0, 'never above the top');
+    const { css } = exportOf(get('antd-time-panel'), 'TimePanel');
+    assert.match(css, /\.antd-time-panel-hoursBox \{ overflow-y: auto; \}/);
+    assert.match(css, /\.antd-time-panel-secondsBox \{ overflow-y: auto; \}/);
+});
+
+// ---- the pickers' clear button and underline look ----
+
+import { applyClear } from '../src/prototype/picker-play.js';
+
+test('the clear button empties the date, the time and the calendar choice, and the placeholder shows again', () => {
+    const t = playTime();
+    t.field.setAttribute('data-date-text', 'field-text');
+    t.text.textContent = 'Select date';
+    pick(t, 0, 9); pick(t, 1, 5); pick(t, 2, 30);
+    assert.equal(t.text.textContent, '09:05:30');
+    const cal = playCalendar({ 'data-cal-value': '2026-12-17', 'data-cal-end': '2026-12-20' });
+    cal.root.parentElement = t.field;
+    t.field.kids.push(cal.root);
+    const button = fakeEl('div', { 'data-press': 'clear' }, t.field);
+    assert.equal(applyClear(button), true);
+    assert.equal(t.text.textContent, 'Select date');
+    assert.ok(!t.field.hasAttribute('data-time-part'));
+    assert.equal(cal.root.getAttribute('data-cal-value'), '');
+    assert.equal(cal.root.getAttribute('data-cal-end'), '');
+    assert.ok(t.cols.every(c => c.opts.every(o => !o.hasAttribute('data-selected'))));
+});
+
+test('a disabled or read only picker keeps its value, and a click elsewhere clears nothing', () => {
+    const t = playTime();
+    t.text.textContent = 'Select time';
+    pick(t, 0, 1); pick(t, 1, 2); pick(t, 2, 3);
+    const button = fakeEl('div', { 'data-press': 'clear' }, t.field);
+    t.field.setAttribute('aria-disabled', 'true');
+    assert.equal(applyClear(button), false);
+    t.field.removeAttribute('aria-disabled');
+    t.field.setAttribute('readonly', '');
+    assert.equal(applyClear(button), false);
+    assert.equal(t.text.textContent, '01:02:03');
+    assert.equal(applyClear(fakeEl('div')), false);
+});
+
+test('a picker has a clear button while Clearable is on, an Appearance of box or underline, and reports the clear to the host', () => {
+    for (const id of ['antd-date-picker', 'antd-time-picker']) {
+        const picker = get(id);
+        assert.deepEqual(validateTemplateSchema(picker), [], id);
+        assert.ok(layers(picker, { clearable: true }).includes('clearBox'));
+        assert.ok(!layers(picker, { clearable: false }).includes('clearBox'));
+        assert.deepEqual(picker.props.appearance.modes, ['box', 'underline']);
+        assert.deepEqual(picker.tokenRoles.borderLeftWidth, { box: 'border-width', underline: 'border-width-none' });
+        assert.equal(picker.tokenRoles.borderBottomWidth, 'border-width', 'the underline keeps its bottom side');
+        assert.deepEqual(picker.tokenRoles.radius, { box: 'radius', underline: 'radius-none' });
+        assert.deepEqual(picker.tokenRoles.bg, { box: 'bg', underline: 'transparent' });
+    }
+    const { jsx } = exportOf(get('antd-date-picker'), 'DatePicker');
+    assert.match(jsx, /onClear\?: \(\) => void;/);
+    assert.match(jsx, /onClick=\{\(\) => \{ onClear\?\.\(\); \}\}/);
+});
+
+import { previewFill } from '../src/prototype/fill-play.js';
+
+test('the pointer over a star previews the rating up to it, and leaving the box takes the preview away', () => {
+    const box = fakeEl('div', { 'data-fill-by': 'data-filled' });
+    const stars = Array.from({ length: 4 }, () => fakeEl('span', {}, box));
+    previewFill(stars[2], true);
+    assert.deepEqual(stars.map(s => s.hasAttribute('data-fill-preview')), [true, true, true, false]);
+    previewFill(stars[0], true);
+    assert.deepEqual(stars.map(s => s.hasAttribute('data-fill-preview')), [true, false, false, false]);
+    previewFill(stars[0], false);
+    assert.ok(stars.every(s => !s.hasAttribute('data-fill-preview')));
+    previewFill(fakeEl('div'), true);
+    assert.equal(get('antd-rating-star').persistentStates.preview.tokens.fg, 'fg-filled');
 });

@@ -353,6 +353,7 @@ function propsTypeOf(template, name, elementType, attrType) {
     for (const { prop } of slotPropsOf(template)) lines.push(`  ${prop}?: ReactNode;`);
     // The calendar's arrows and title report their action to the host.
     if ((template.press ?? []).some(p => p.calendar !== undefined)) lines.push("  onCalendar?: (action: 'prev' | 'next' | 'view') => void;");
+    if ((template.press ?? []).some(p => p.clear)) lines.push('  onClear?: () => void;');
     for (const prop of imageFitPropsOf(template)) lines.push(`  ${prop}Fit?: 'fill' | 'fit' | 'crop' | 'tile';`);
     for (const prop of imageFitPropsOf(template)) lines.push(`  ${prop}Scale?: number;`);
     for (const prop of imageFitPropsOf(template)) lines.push(`  ${prop}Rotate?: number;`);
@@ -420,6 +421,8 @@ function pressHandlerJsx(template, slot) {
     // A sort is Play only: the export has no sort state, so the glyph takes no handler (shortcut: export sort, when a sort state is wanted in code).
     if (entry.sort) return '';
     // The calendar's arrows and title report their action: the export draws the date its props say, so the host moves it (onCalendar('prev' | 'next' | 'view')).
+    // A clear empties the picker's value: the export reports it to the host (onClear), which owns the value.
+    if (entry.clear) return ` onClick={() => { onClear?.(); }}`;
     if (entry.calendar !== undefined) return ` onClick={() => { onCalendar?.("${entry.calendar}"); }}`;
     if (entry.resize) return ` onPointerDown={(e) => { ${disabled ? `if (${disabled}) return; ` : ''}const drag = startResizeDrag(e.currentTarget.closest("[data-field-box]"), e.clientY, (el) => getComputedStyle(el)); if (!drag) return; e.preventDefault(); const move = (m) => drag.move(m.clientY); const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); }}`;
     return entry.toggle !== undefined ? ` onClick={() => { ${disabled ? `if (!(${disabled})) ` : ''}${toggleCallback(entry.toggle)}?.(!${entry.toggle}); }}` : ` onClick={() => { ${disabled ? `if (!(${disabled})) ` : ''}onStep?.(${entry.step}); }}`;
@@ -455,8 +458,9 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
     }
     // A pressable glyph reports its press: a toggle the next value of its prop, a step its direction.
     if (controlOf(template)?.number) params.push('onCommit');
-    for (const entry of (template.press ?? []).filter(p => !p.resize && p.toggleState === undefined && p.calendar === undefined)) { const name = entry.toggle !== undefined ? toggleCallback(entry.toggle) : entry.dismiss ? 'onClose' : entry.copy !== undefined ? 'onCopy' : 'onStep'; if (!params.includes(name)) params.push(name); }
+    for (const entry of (template.press ?? []).filter(p => !p.resize && p.toggleState === undefined && p.calendar === undefined && !p.clear)) { const name = entry.toggle !== undefined ? toggleCallback(entry.toggle) : entry.dismiss ? 'onClose' : entry.copy !== undefined ? 'onCopy' : 'onStep'; if (!params.includes(name)) params.push(name); }
     if ((template.press ?? []).some(p => p.calendar !== undefined)) params.push('onCalendar');
+    if ((template.press ?? []).some(p => p.clear)) params.push('onClear');
     if (dismissKeyOf(template) && !params.includes('onClose')) params.push('onClose');
     // A derived boolean (the value has reached a limit) is read from the others in the component, never passed in.
     // A `when` rule holds as its condition does; a limit rule reads its value against the limit.
@@ -1318,6 +1322,10 @@ function ratioRules(template) {
         ...(r.double ? [`.${template.id}[data-${kebabCase(r.double)}] .${template.id}-${l.layer} { width: calc((100% - ${thumbVar} * 2) * var(--${template.id}-ratio-${l.layer})); }`] : []),
     ]);
 }
+/** The columns of a time panel scroll: they are clipped to a few options, and the rest is a scroll away. */
+function timePanelRules(template) {
+    return (template.timePanel?.columns ?? []).map(c => `.${template.id}-${c} { overflow-y: auto; }`);
+}
 function fieldRules(template, master, childrenOf) {
     // The decoration lines of one layer compose: one rule per line on its own, then one for every pair (more specific, so it wins) with the value the node holds.
     const flagWriters = fieldWritersOf(template).filter(w => w.flag !== undefined);
@@ -1625,7 +1633,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
         blocks.push(`@keyframes ${loopKeyframes(template.id, part.id)} {\n${part.loop.frames.map(f => `  ${f.at}% { ${Object.entries(f.props).map(([p, v]) => `${p}: ${String(v).replaceAll('$travel', travel)};`).join(' ')} }`).join('\n')}\n}\n`);
     }
     if (template.interaction?.wave) blocks.push(waveRules(template));
-    blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...ratioRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
+    blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...ratioRules(template), ...timePanelRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
     if (template.interaction || template.motion) blocks.push(reducedMotion(template));
     const css = blocks.join('\n');
     return [css, ...(css.includes('var(--motion-') ? [motionRootCss(variables, problems)] : []), ...(css.includes('var(--z-') ? [zRootCss(variables, problems)] : [])].join('\n');

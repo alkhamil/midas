@@ -14,6 +14,18 @@ function timeOf(panel) {
     return parts.length === 3 && parts.every(Boolean) ? parts.map(o => o.getAttribute('data-value') ?? o.textContent).join(':') : '';
 }
 
+/**
+ * Scrolls each column of a panel so its selected option is in the middle of the room the column shows (the top of the column for the first ones). The columns scroll
+ * (overflow-y auto in Play and the export), so a long column shows part of its numbers and the choice is never out of sight.
+ * @param {any} panel the time panel's root
+ */
+export function scrollTimePanel(panel) {
+    for (const col of columnsOf(panel)) {
+        const chosen = [...(col?.children ?? [])].find(o => o.hasAttribute('data-selected'));
+        if (col && chosen) col.scrollTop = Math.max(0, chosen.offsetTop - (col.clientHeight - chosen.offsetHeight) / 2);
+    }
+}
+
 /** Selects the option of each column that stands for a number, and none other. */
 function select(panel, numbers) {
     columnsOf(panel).forEach((col, i) => [...(col?.children ?? [])].forEach((o, k) => { if (k === numbers[i]) o.setAttribute('data-selected', ''); else o.removeAttribute('data-selected'); }));
@@ -33,7 +45,7 @@ export function applyTime(target) {
     if (actions?.contains(target)) {
         const index = [...actions.children].findIndex(b => b.contains(target));
         // Now is the first action, OK the last: any other is the designer's own.
-        if (index === 0) { const now = new Date(); select(panel, [now.getHours(), now.getMinutes(), now.getSeconds()]); }
+        if (index === 0) { const now = new Date(); select(panel, [now.getHours(), now.getMinutes(), now.getSeconds()]); scrollTimePanel(panel); }
         else if (index < 0 || index !== actions.children.length - 1) return false;
         if (field) { field.setAttribute('data-time-part', timeOf(panel)); composeField(field); if (index > 0) closeField(field); }
         return true;

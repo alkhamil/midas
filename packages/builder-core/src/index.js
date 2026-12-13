@@ -69,6 +69,7 @@ export * from './prototype/calendar-play.js';
 export * from './prototype/fill-play.js';
 export * from './prototype/slider-play.js';
 export * from './prototype/date-field.js';
+export * from './prototype/picker-play.js';
 export * from './prototype/time-play.js';
 export * from './prototype/window.js';
 export * from './prototype/mirror.js';

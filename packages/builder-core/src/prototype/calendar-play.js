@@ -54,6 +54,14 @@ function finish(root) {
     if (!field.querySelector('[data-time-panel]')) closeField(field);
 }
 
+/** Empties a calendar's choice (the value and the end of a range) and draws it again. */
+export function clearCalendar(root) {
+    root.setAttribute('data-cal-value', '');
+    root.setAttribute('data-cal-end', '');
+    root.removeAttribute('data-cal-focus');
+    render(root);
+}
+
 /**
  * A click in Play on a calendar: an arrow or the title (a press), or a cell of the month or year view. Returns whether the click moved the view.
  * @param {any} target the clicked element

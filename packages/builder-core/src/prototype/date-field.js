@@ -6,9 +6,11 @@ const textOf = field => (field.hasAttribute('data-date-text') ? field.querySelec
 
 /** Writes the picker's text from its parts. */
 export function composeField(field) {
-    const text = [field.getAttribute('data-date-part') ?? '', field.getAttribute('data-time-part') ?? ''].filter(Boolean).join(' ');
     const el = textOf(field);
     if (!el) return;
+    // The text the trigger starts with is its placeholder: kept before the first write, and shown again while the picker holds nothing.
+    if (!field.hasAttribute('data-date-placeholder')) field.setAttribute('data-date-placeholder', el.value ?? el.textContent ?? '');
+    const text = [field.getAttribute('data-date-part') ?? '', field.getAttribute('data-time-part') ?? ''].filter(Boolean).join(' ') || field.getAttribute('data-date-placeholder');
     if (el.tagName === 'INPUT' || 'value' in el) el.value = text;
     else el.textContent = text;
 }

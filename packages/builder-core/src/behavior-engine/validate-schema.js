@@ -862,7 +862,7 @@ function pressProblems(schema) {
         for (const field of ['hoverFill', 'activeFill']) if (entry[field] !== undefined && !tokens.includes(entry[field])) out.push(`press ${field} "${entry[field]}" on "${entry.slot}" is not a token`);
         if (entry.glyph !== undefined && !(Array.isArray(schema.anatomy) && schema.anatomy.some(s => isPlainObject(s) && s.id === entry.glyph && s.parent === entry.slot))) out.push(`press glyph "${entry.glyph}" is not a slot inside "${entry.slot}"`);
         if (entry.blockedBy !== undefined && !stateAttributesOf(schema).some(a => a.prop === entry.blockedBy)) out.push(`press blockedBy "${entry.blockedBy}" is not a state with an attribute`);
-        const actions = ['toggle', 'toggleState', 'step', 'resize', 'dismiss', 'copy', 'sort', 'calendar'].filter(k => entry[k] !== undefined);
+        const actions = ['toggle', 'toggleState', 'step', 'resize', 'dismiss', 'copy', 'sort', 'calendar', 'clear'].filter(k => entry[k] !== undefined);
         if (entry.calendar !== undefined && (!['prev', 'next', 'view'].includes(entry.calendar) || !schema.calendar)) out.push(`press calendar "${entry.calendar}" on "${entry.slot}" must be prev, next or view, on a template with a calendar`);
         // A press with no action is a hover (or active) fill only: the rule draws it, and a click does nothing.
         const hoverOnly = actions.length === 0 && (entry.hoverFill !== undefined || entry.activeFill !== undefined);

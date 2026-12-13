@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, applyFill, startSliderDrag, sliderKey, calendarKey, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, applyFill, startSliderDrag, sliderKey, calendarKey, applyClear, previewFill, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -615,6 +615,9 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
     overlay.addEventListener('pointerout', e => hoverPopup(e.target, e.relatedTarget, false));
     overlay.addEventListener('focusin', e => hoverPopup(e.target, e.relatedTarget, true));
     overlay.addEventListener('focusout', e => hoverPopup(e.target, e.relatedTarget, false));
+    // The pointer over a star previews the rating a click would give (see fill-play.js).
+    overlay.addEventListener('pointerover', e => previewFill(e.target, true));
+    overlay.addEventListener('pointerout', e => { if (!e.relatedTarget?.closest?.('[data-fill-by]')) previewFill(e.target, false); });
     overlay.addEventListener('pointerdown', onPointerDown, true);
     overlay.addEventListener('pointerup', onPointerUp);
     overlay.addEventListener('click', e => {
@@ -644,6 +647,8 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         applyTime(e.target);
         // A rating's stars fill up to the one clicked (see fill-play.js).
         applyFill(e.target);
+        // A picker's clear button empties it (see picker-play.js).
+        applyClear(e.target);
         // A number of a windowed page list sets the page and re-labels the list (see window.js).
         applyWindowPick(e.target);
         // A click on the padding of a text box focuses its field, so the whole box acts as the field (see forwardFocus).
