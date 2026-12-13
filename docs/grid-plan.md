@@ -1,6 +1,6 @@
 # grid-plan.md: Grid per frame (12 kolom desktop, 4 kolom mobile)
 
-Status: rencana, 2026-12-13. Belum dibangun. Tiga keputusan di bagian 3 menunggu konfirmasi.
+Status: rencana disetujui user 2026-12-13. Belum dibangun. Empat keputusan di bagian 3 sudah final.
 
 Konteks: keputusan 2026-11-25 (AGENTS.md, "Grid layout") menyebut grid sebagai CSS grid 12 kolom dengan kelas gaya Tailwind. Ditunda 2026-11-26 karena belum ada komponen yang butuh. Sekarang dibutuhkan oleh Layout (P1 Batch C) dan isi halaman (form dua kolom, deretan Card, dashboard). Setiap frame bisa memilih grid-nya: desktop 12 kolom, mobile 4 kolom.
 
@@ -45,7 +45,7 @@ Fase 6. Parity browser
 
 Sesudahnya: Layout (Header, Sider dengan Menu, Content sebagai grid, Footer) dibangun di atas grid ini.
 
-## 3. Keputusan (menunggu konfirmasi)
+## 3. Keputusan (disetujui user, 2026-12-13)
 
 1. Grid lama (kolom berdasar konten) diganti, bukan dipertahankan. Alasan: aturan tanpa legacy, dan dua semantik tidak bisa hidup berdampingan sebagai satu mode.
 2. Pilihan 12 atau 4 dipilih manual per frame, tidak otomatis mengikuti lebar frame. Desktop dan mobile adalah dua frame terpisah. Responsif satu komponen (`md:col-span-6`) tidak termasuk.

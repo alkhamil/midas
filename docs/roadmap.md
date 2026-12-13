@@ -39,7 +39,7 @@ Karena P0 belum selesai, Generate P1 Batch C dan semua P2 belum boleh dianggap b
 |---|---|---|
 | A statis | Button, Tag, Badge, Card, Alert, Avatar, Divider, Text, Title, Paragraph, Link, Empty, Skeleton, Spin | |
 | B form | Input, Checkbox, Radio, Switch, Select (dropdown lewat popup generik), FormItem (schema saja, tanpa validasi) | |
-| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb, Menu (`antd-menu` + `antd-nav-item`, 2026-12-13) | Layout, DropdownMenu |
+| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb, Menu (`antd-menu` + `antd-nav-item`, 2026-12-13) | Layout (menunggu grid, `docs/grid-plan.md`), DropdownMenu |
 
 ## Fase 0: Stabilisasi (sebelum component baru)
 

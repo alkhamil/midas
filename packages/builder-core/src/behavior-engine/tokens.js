@@ -67,9 +67,10 @@ export function withOpacity(color, percent) {
  * @param {any} item
  * @param {(collectionId: string) => string | null} modeOf the mode a collection is read in
  * @param {any[]} items
+ * @param {Map<string, any> | null} [byId] items by id, when the caller resolves many tokens (one pass instead of a scan per alias)
  * @returns {{ item: any, value: unknown, opacities: number[] } | { reason: string }}
  */
-export function valueIn(item, modeOf, items) {
+export function valueIn(item, modeOf, items, byId = null) {
     const seen = new Set();
     /** @type {number[]} */
     const opacities = [];
@@ -81,7 +82,7 @@ export function valueIn(item, modeOf, items) {
         if (value === undefined) return { reason: 'no-value-in-mode' };
         if (value && typeof value === 'object' && 'alias' in value) {
             if (typeof value.opacity === 'number' && value.opacity < 100) opacities.push(value.opacity);
-            const next = items.find((/** @type {any} */ i) => i.id === value.alias);
+            const next = byId ? byId.get(value.alias) : items.find((/** @type {any} */ i) => i.id === value.alias);
             if (!next) return { reason: 'alias-missing' };
             current = next;
             continue;
@@ -169,6 +170,15 @@ export function resolveTokens(template, binding, selectedModes, variables) {
     /** @type {{ token: string, dimension: string | null, reason: string }[]} */
     const unresolved = [];
     const props = Object.fromEntries(variableProps(template));
+    // One pass over the items instead of a scan per token (the top hotspot in docs/perf-baseline.md).
+    const byId = new Map(items.map(i => [i.id, i]));
+    /** @type {Map<string, any[]>} */
+    const byName = new Map();
+    for (const i of items) {
+        const k = `${i.collectionId} ${variableKey(i.name)}`;
+        const list = byName.get(k);
+        if (list) list.push(i); else byName.set(k, [i]);
+    }
     // The mode a collection is read in: the instance's mode of the dimension bound to it, else the collection's first mode.
     const modeOf = collectionId => {
         const dimension = Object.keys(binding.variables || {}).find(d => binding.variables[d] === collectionId);
@@ -190,7 +200,7 @@ export function resolveTokens(template, binding, selectedModes, variables) {
             const mode = selectedModes[dimension] ?? null;
             if (mode === null) { miss('no-mode-selected'); continue; }
             if (!collection.modes?.some((/** @type {{ id: string }} */ m) => m.id === mode)) { miss('mode-missing'); continue; }
-            const named = items.filter(i => i.collectionId === collection.id && variableKey(i.name) === variableKey(token));
+            const named = byName.get(`${collection.id} ${variableKey(token)}`) ?? [];
             if (named.length === 0) { miss('no-variable'); continue; }
             if (named.length > 1) { miss('ambiguous'); continue; }
             // A typography token is a whole style: one custom property per member, each in the mode the collection is read in.
@@ -201,7 +211,7 @@ export function resolveTokens(template, binding, selectedModes, variables) {
                 for (const [css, text] of Object.entries(typographyCss(style))) vars[`${cssVarOf(template.id, token)}-${css}`] = text;
                 continue;
             }
-            const found = valueIn(named[0], modeOf, items);
+            const found = valueIn(named[0], modeOf, items, byId);
             if ('reason' in found) { miss(found.reason); continue; }
             const wanted = kind === 'color' ? 'color' : kind === 'effect' ? 'effect' : kind === 'easing' ? 'string' : 'number';
             if (named[0].type !== wanted || found.item.type !== wanted) { miss('type-mismatch'); continue; }
