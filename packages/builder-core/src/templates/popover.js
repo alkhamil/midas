@@ -17,7 +17,7 @@ export const POPOVER = {
         { id: 'panelBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
         { id: 'title', name: 'Title', kind: 'text', parent: 'panelBox', optional: true, managed: true, typography: 'title', shownWhen: { prop: 'title', empty: false } },
         { id: 'description', name: 'Description', kind: 'text', parent: 'panelBox', optional: true, managed: true, typography: 'body', shownWhen: { prop: 'description', empty: false } },
-        { id: 'actions', kind: 'frame', parent: 'panelBox', layout: 'horizontal', primaryAlign: 'end', counterAlign: 'center', fill: true, managed: true, shownWhen: { prop: 'actionsShown', is: true } },
+        { id: 'actions', kind: 'frame', parent: 'panelBox', layout: 'horizontal', primaryAlign: 'end', counterAlign: 'center', fill: true },
     ],
     icons: [],
     rootLayout: 'vertical',
@@ -30,7 +30,6 @@ export const POPOVER = {
         placement: { source: 'literal', type: 'enum', options: ['top', 'top-left', 'top-right', 'bottom', 'bottom-left', 'bottom-right', 'left', 'right', 'auto'], default: 'bottom' },
         title: { source: 'literal', type: 'string', default: 'Popover title', node: { key: 'title', field: 'text' } },
         description: { source: 'literal', type: 'string', default: 'Supporting text for this popover.', node: { key: 'description', field: 'text' } },
-        actionsShown: { source: 'literal', type: 'boolean', default: true },
     },
     slots: [
         // The trigger: one Button, there from the start.

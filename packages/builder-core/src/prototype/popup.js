@@ -71,7 +71,7 @@ export function focusOnOpen(box) {
 export function placePopup(root, box) {
     // A popup placed by a prop (`data-popup-placement`) is positioned by the stylesheet; only `auto` is measured here.
     const placement = root.getAttribute?.('data-popup-placement');
-    if (placement && placement !== 'auto') return;
+    if (placement && placement !== 'auto') { clampPopup(box, root.ownerDocument?.defaultView); return; }
     const win = root.ownerDocument?.defaultView;
     const rect = root.getBoundingClientRect();
     const height = box.getBoundingClientRect().height;
@@ -128,6 +128,26 @@ export function popupKey(scope, key, active) {
     }
     if (key === 'Enter' && at >= 0 && !options[at].hasAttribute('aria-disabled')) { options[at].click(); return true; }
     return false;
+}
+
+/**
+ * The shift that brings a box back inside the window, per axis (0 where it already fits). Pure: the rect and the window's size are given.
+ * @param {{ left: number, right: number, top: number, bottom: number }} rect
+ * @param {{ width: number, height: number }} view
+ * @returns {{ dx: number, dy: number }}
+ */
+export function clampShift(rect, view) {
+    const dx = rect.left < 0 ? -rect.left : rect.right > view.width ? view.width - rect.right : 0;
+    const dy = rect.top < 0 ? -rect.top : rect.bottom > view.height ? view.height - rect.bottom : 0;
+    return { dx, dy };
+}
+
+/** Keeps a placed popup inside the window with the CSS `translate`, which does not meet the `transform` that centres it. */
+function clampPopup(box, win) {
+    if (!win) return;
+    box.style.translate = '';
+    const { dx, dy } = clampShift(box.getBoundingClientRect(), { width: win.innerWidth, height: win.innerHeight });
+    if (dx || dy) box.style.translate = `${dx}px ${dy}px`;
 }
 
 /**

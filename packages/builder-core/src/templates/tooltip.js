@@ -5,7 +5,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 // Tooltip (Modula WDS tooltip; antd Tooltip structure): a trigger (any content: a Button, an icon) and a brand bubble with an optional leading icon and a short text.
 // The bubble is a hover popup: in Play and the export it shows while the pointer or the focus is inside the root and Escape closes it. Placement is a prop (a side, a
 // corner or `auto`), placed by the stylesheet on the `z-tooltip` layer; the canvas draws the bubble always, under the trigger. Size is the five Midas steps (padding,
-// gap, icon, typography). The leading icon is a layer made while its prop is on. No arrow: antd's arrow is a rotated square, which the engine does not draw.
+// gap, icon, typography). The leading icon is a layer made while its prop is on. The arrow is a rotated square of the bubble's fill that the stylesheet draws on the side facing the trigger (`popups[].arrow`, the `arrowSize` token); the canvas bubble has no placement, so it draws none.
 
 /** The leading icon takes the bubble's text colour. */
 const LEADING_TOKENS = { colour: 'fg', disabledColour: 'fg', size: 'iconSize' };
@@ -43,11 +43,11 @@ export const TOOLTIP = {
         { id: 'bubbleBox', name: 'Bubble', description: 'The hint', holds: 'content', min: 0, showEmpty: true, layout: 'horizontal', box: 'bubble' },
     ],
     tokens: {
-        fromSize: ['bg', 'fg', 'paddingX', 'paddingY', 'gap', 'radius', 'iconSize', 'labelTypography'],
+        fromSize: ['bg', 'fg', 'paddingX', 'paddingY', 'gap', 'radius', 'iconSize', 'arrowSize', 'labelTypography'],
     },
     tokenKinds: {
         bg: 'color', fg: 'color',
-        paddingX: 'length', paddingY: 'length', gap: 'length', radius: 'length', iconSize: 'length',
+        paddingX: 'length', paddingY: 'length', gap: 'length', radius: 'length', iconSize: 'length', arrowSize: 'length',
         labelTypography: 'typography',
     },
     // Modula: brand background, on-brand text, padding 12 x 8, gap 8, radius 8. The ladder keeps md at those values.
@@ -59,13 +59,17 @@ export const TOOLTIP = {
         gap: roleLadder(['gap-xs', 'gap-sm', 'gap', 'gap', 'gap-lg']),
         radius: roleLadder(['radius-xs', 'radius-sm', 'radius', 'radius-lg', 'radius-xl']),
         iconSize: roleLadder(['icon-xs', 'icon-sm', 'icon-md', 'icon-lg', 'icon-xl']),
+        // Modula: arrow 8 at md.
+        arrowSize: spaceLadder([6, 6, 8, 10, 10]),
         labelTypography: roleLadder(['text-xs', 'text-sm', 'text-sm', 'text-base', 'text-lg']),
     },
     persistentStates: {},
     previewStates: {},
     statePseudo: { open: '[data-open]' },
     parts: [],
-    playOnly: [],
+    playOnly: [
+        { id: 'arrow', reason: 'the arrow is drawn by the stylesheet from the bubble\'s fill on the side that faces the trigger; the canvas bubble has no placement' },
+    ],
     display: {
         root: { gap: 'gap' },
         bubble: { fill: 'bg', radius: 'radius', paddingX: 'paddingX', paddingY: 'paddingY', gap: 'gap' },
@@ -73,6 +77,6 @@ export const TOOLTIP = {
         leading: { size: 'iconSize' },
     },
     // The bubble shows while the root is hovered or focused; no press opens it.
-    popups: [{ slot: 'bubbleBox', state: 'open', openOn: 'hover', placement: 'placement', layer: 'tooltip' }],
+    popups: [{ slot: 'bubbleBox', state: 'open', openOn: 'hover', placement: 'placement', layer: 'tooltip', arrow: 'arrowSize' }],
     events: [],
 };

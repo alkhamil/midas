@@ -29,6 +29,8 @@ export const SEGMENT = {
         ...ICON_PROPS,
         hasIcon: { source: 'literal', type: 'boolean', default: false },
         iconPlacement: { ...ICON_PROPS.iconPlacement, visibleIf: { prop: 'hasIcon', is: true } },
+        // The track's full width makes each segment fill its share (the track copies it).
+        fill: { source: 'literal', type: 'boolean', default: false, node: { key: 'root', field: 'widthSizing', values: { true: 'fill', false: 'hug' } } },
         selected: { source: 'literal', type: 'boolean', default: false },
         disabled: { source: 'literal', type: 'boolean', default: false },
     },

@@ -6,7 +6,7 @@ import { generateComponent } from '../src/behavior-engine/codegen.js';
 import { validateTemplateSchema } from '../src/behavior-engine/validate-schema.js';
 import { templateDependencies } from '../src/behavior-engine/design-system.js';
 import { popupBoxOf, popupAttrsOf } from '../src/behavior-engine/display.js';
-import { hoverPopup, placePopup } from '../src/prototype/popup.js';
+import { hoverPopup, placePopup, clampShift } from '../src/prototype/popup.js';
 import { modelFor, instanceFor } from './helpers/box-template.js';
 
 const [tooltip, popover, drawer] = ['antd-tooltip', 'antd-popover', 'antd-drawer'].map(id => TEMPLATES.get(id));
@@ -69,7 +69,7 @@ function el(attrs = {}, parent = null) {
 
 test('the Tooltip is a hover popup placed by a prop, with no press', () => {
     assert.equal(tooltip.press, undefined);
-    assert.deepEqual(tooltip.popups, [{ slot: 'bubbleBox', state: 'open', openOn: 'hover', placement: 'placement', layer: 'tooltip' }]);
+    assert.deepEqual(tooltip.popups, [{ slot: 'bubbleBox', state: 'open', openOn: 'hover', placement: 'placement', layer: 'tooltip', arrow: 'arrowSize' }]);
     assert.equal(popupBoxOf(tooltip, tooltip.popups[0]), 'bubble');
     assert.deepEqual(popupAttrsOf(tooltip, 'bubble'), { 'data-popup': 'data-open', 'data-popup-hover': '' });
     assert.equal(tooltip.props.placement.default, 'top');
@@ -103,7 +103,7 @@ test('a popup with a placement other than auto is left to the stylesheet; auto i
     };
     const top = make('top');
     placePopup(top.root, top.box);
-    assert.deepEqual(top.box.style, {}, 'top is the stylesheet\'s');
+    assert.equal(top.box.style.top, undefined, 'top is the stylesheet\'s: no inline position');
     const auto = make('auto');
     placePopup(auto.root, auto.box);
     assert.equal(auto.box.attrs['data-popup-side'], 'above', 'auto flips above when there is no room below');
@@ -117,10 +117,10 @@ test('the export writes the placement on the root and places the box by it, on t
     assert.match(jsx, /data-popup-placement=\{placement\}/);
     assert.match(jsx, /onMouseEnter=\{\(\) => setOpen\(true\)\}/);
     assert.match(jsx, /onBlur=/);
-    assert.doesNotMatch(jsx, /rootRef|nextOption/, 'a hover popup needs no ref and no option keys');
+    assert.doesNotMatch(jsx, /nextOption/, 'a hover popup has no option keys (its ref is for placing the box)');
     const css = out.files['Tooltip.css'];
-    assert.match(css, /\.antd-tooltip\[data-popup-placement="top"\] \.antd-tooltip-bubble \{ bottom: 100%; left: 50%; transform: translateX\(-50%\); \}/);
-    assert.match(css, /\.antd-tooltip\[data-popup-placement="bottom-right"\] \.antd-tooltip-bubble \{ top: 100%; right: 0; \}/);
+    assert.match(css, /\.antd-tooltip\[data-popup-placement="top"\] \.antd-tooltip-bubble \{ bottom: 100%; left: 50%; transform: translateX\(-50%\); margin-bottom: var\(--antd-tooltip-gap\); \}/);
+    assert.match(css, /\.antd-tooltip\[data-popup-placement="bottom-right"\] \.antd-tooltip-bubble \{ top: 100%; right: 0; margin-top: var\(--antd-tooltip-gap\); \}/);
     assert.match(css, /z-index: var\(--z-tooltip\)/);
 });
 
@@ -128,5 +128,35 @@ test('the Popover is placed by its prop on the popover layer', () => {
     const model = modelFor(popover);
     const out = generateComponent(popover, model.binding, model.variables, 'Popover', model.frame, id => model.created.filter(n => n.parentId === id));
     assert.match(out.files['Popover.css'], /z-index: var\(--z-popover\)/);
-    assert.match(out.files['Popover.css'], /\.antd-popover\[data-popup-placement="left"\] \.antd-popover-panelBox \{ right: 100%; top: 50%; transform: translateY\(-50%\); \}/);
+    assert.match(out.files['Popover.css'], /\.antd-popover\[data-popup-placement="left"\] \.antd-popover-panelBox \{ right: 100%; top: 50%; transform: translateY\(-50%\); margin-right: var\(--antd-popover-gap-trigger\); \}/);
+});
+
+test('a placed popup is shifted back into the window: the shift is per axis and zero where the box fits', () => {
+    assert.deepEqual(clampShift({ left: 10, right: 60, top: 10, bottom: 40 }, { width: 100, height: 100 }), { dx: 0, dy: 0 });
+    assert.deepEqual(clampShift({ left: -8, right: 42, top: 10, bottom: 40 }, { width: 100, height: 100 }), { dx: 8, dy: 0 });
+    assert.deepEqual(clampShift({ left: 70, right: 130, top: 80, bottom: 120 }, { width: 100, height: 100 }), { dx: -30, dy: -20 });
+});
+
+test('a placed Play popup is clamped by the CSS translate, which the centring transform does not meet', () => {
+    const win = { innerHeight: 100, innerWidth: 100 };
+    const root = el({ 'data-press-root': '', 'data-popup-placement': 'top' });
+    root.ownerDocument = { defaultView: win };
+    const box = el({ 'data-popup': 'data-open' }, root);
+    box.getBoundingClientRect = () => ({ left: -10, right: 40, top: 5, bottom: 30, width: 50, height: 25 });
+    placePopup(root, box);
+    assert.equal(box.style.translate, '10px 0px');
+});
+
+test('the Tooltip draws an arrow of the arrow token on the side that faces the trigger, and the export clamps and flips an auto popup', () => {
+    const model = modelFor(tooltip);
+    const out = generateComponent(tooltip, model.binding, model.variables, 'Tooltip', model.frame, id => model.created.filter(n => n.parentId === id));
+    const css = out.files['Tooltip.css'];
+    assert.match(css, /\.antd-tooltip-bubble::after \{ content: ""; position: absolute; width: var\(--antd-tooltip-arrow-size\)/);
+    assert.match(css, /data-popup-placement="top"\] \.antd-tooltip-bubble::after \{ top: 100%; margin-top: calc\(var\(--antd-tooltip-arrow-size\) \/ -2\); left: 50%/);
+    assert.match(css, /data-popup-placement="left"\] \.antd-tooltip-bubble::after \{ left: 100%/);
+    assert.match(css, /data-popup-placement="auto"\] \.antd-tooltip-bubble\[data-popup-side="above"\] \{ top: auto; bottom: 100%/);
+    const jsx = out.files['Tooltip.tsx'] ?? out.files['Tooltip.jsx'];
+    assert.match(jsx, /const rootRef = useRef\(null\)/);
+    assert.match(jsx, /placed\.style\.translate = dx/);
+    assert.match(jsx, /data-popup-side/);
 });

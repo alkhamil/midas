@@ -3,8 +3,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Drawer (Modula WDS drawer; antd Drawer structure): a side panel of a header (the title and a close icon), a body (a content slot: anything) and a footer (Buttons in a slot).
-// Size is the five Midas steps (padding, gap, icon, typography). The close and the footer are layers made while their props are on, never hidden. The panel is a node-owned
-// 400 wide (Modula's md); the designer sets another width. Opening and closing it, its backdrop and a click outside are the overlay's (Prototype); Escape is `closeOnEsc`
+// Size is the five Midas steps (padding, gap, icon, typography). The close and the footer are layers made while their props are on, never hidden. The panel is 400 wide
+// (Modula's md); the Width prop sets 320, 400 or 480. Opening and closing it, its backdrop and a click outside are the overlay's (Prototype); Escape is `closeOnEsc`
 // (`dismissKey`), as the Dialog's. It slides in from the right over the Motion tokens.
 
 /** The close is a quiet icon that darkens on hover (Play and the export only). */
@@ -35,11 +35,13 @@ export const DRAWER = {
     rootLayout: 'vertical',
     rootAlign: 'start',
     rootPrimaryAlign: 'start',
-    // 400 on the canvas (Modula's md panel): a node-owned width set once at bind.
+    // 400 on the canvas at bind (Modula's md panel); the width prop sets 320, 400 or 480 after that.
     rootWidth: 400,
     props: {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         title: { source: 'literal', type: 'string', default: 'Drawer title', node: { key: 'title', field: 'text' } },
+        // Modula's panel width: small 320, medium 400, large 480. The prop writes the root's width; the designer may still set any width on the node.
+        width: { source: 'literal', type: 'enum', options: ['sm', 'md', 'lg'], labels: { sm: 'Small', md: 'Medium', lg: 'Large' }, default: 'md', control: 'segmented', node: { key: 'root', field: 'width', values: { sm: 320, md: 400, lg: 480 } } },
         closable: { source: 'literal', type: 'boolean', default: true },
         closeIcon: { source: 'literal', type: 'iconComponent', default: null, visibleIf: { prop: 'closable', is: true }, remembered: true },
         closeOnEsc: { source: 'literal', type: 'boolean', default: true },

@@ -3,8 +3,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Segmented (Modula WDS segmented control; antd Segmented structure): a filled track holding Segment instances, one selected. A new one starts with three, the first
-// selected, and the Plus row adds one. Size sets the track's padding and radius; the segments take their own Size (seeded from the track's). Use it to switch a view,
-// Tabs when it controls panels. Not built: full width (the designer sets Fill on the track and its segments).
+// selected, and the Plus row adds one. Size sets the track's padding and radius; the segments take their own Size (seeded from the track's). Full width makes the track
+// fill its parent and the segments share it equally. Use it to switch a view, Tabs when it controls panels.
 
 /** @type {TemplateSchema} */
 export const SEGMENTED = {
@@ -12,7 +12,7 @@ export const SEGMENTED = {
     name: 'Segmented',
     element: { tag: 'div', attrs: { role: 'radiogroup' }, blockClickProps: [] },
     anatomy: [
-        { id: 'itemsBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
+        { id: 'itemsBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', fill: true },
     ],
     icons: [],
     rootLayout: 'horizontal',
@@ -20,6 +20,7 @@ export const SEGMENTED = {
     rootPrimaryAlign: 'start',
     props: {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
+        fullWidth: { source: 'literal', type: 'boolean', default: false, node: { key: 'root', field: 'widthSizing', values: { true: 'fill', false: 'hug' } } },
     },
     slots: [
         {
@@ -27,6 +28,8 @@ export const SEGMENTED = {
             layout: 'horizontal', box: 'itemsBox', seed: [{ template: 'antd-segment', props: { label: 'Option' }, follow: { size: 'size' } }], start: 3,
             // The first segment is selected at creation, and one stays selected.
             selected: 'selected',
+            // Full width is the segments' own Fill: a change here is copied to every segment (and to a new one).
+            propagate: { fullWidth: 'fill' },
         },
     ],
     tokens: {

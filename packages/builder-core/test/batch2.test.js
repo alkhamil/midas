@@ -36,10 +36,10 @@ test('the Segmented starts with three Segments, keeps one selected, and a Segmen
 
 test('the Accordion Item opens its content in place: a header press, a flow popup, no ref, no key listener, and the content hidden unless open', () => {
     const item = get('antd-accordion-item');
-    assert.deepEqual(item.press, [{ slot: 'header', toggleState: 'open' }]);
+    assert.deepEqual(item.press, [{ slot: 'header', toggleState: 'open', initial: 'defaultOpen', exclusive: 'single' }]);
     assert.deepEqual(popupAttrsOf(item, 'contentBox'), { 'data-popup': 'data-open', 'data-popup-flow': '' });
     const { jsx, css } = exportOf(item, 'AccordionItem');
-    assert.match(jsx, /const \[open, setOpen\] = useState\(false\);/);
+    assert.match(jsx, /const \[open, setOpen\] = useState\(defaultOpen\);/);
     assert.doesNotMatch(jsx, /rootRef|nextOption|addEventListener/);
     assert.match(css, /\.antd-accordion-item:not\(\[data-open\]\) \.antd-accordion-item-contentBox \{ display: none; \}/);
     assert.doesNotMatch(css, /contentBox \{ position: absolute/);
@@ -81,4 +81,95 @@ test('a Step shows its number until it is completed, then a check; the status pi
     assert.equal(step.props.status.default, 'upcoming');
     const off = layers(step, { connector: false });
     assert.ok(!off.includes('connector'));
+});
+
+// ---- the parts that were open after batches 1 and 2 ----
+
+import { statusesByIndex } from '../src/behavior-engine/box-status.js';
+import { applyPress } from '../src/prototype/press.js';
+import { playRootOf } from './helpers/play-root.js';
+
+/** A minimal element for press.js: attributes, a parent and its children. */
+function pel(attrs = {}, parent = null) {
+    const node = {
+        a: { ...attrs }, parentElement: parent, children: [],
+        hasAttribute: n => n in node.a, getAttribute: n => (n in node.a ? node.a[n] : null),
+        setAttribute: (n, v) => { node.a[n] = v; }, removeAttribute: n => { delete node.a[n]; },
+        closest(sel) { for (let c = node; c; c = c.parentElement) if (sel.slice(1, -1) in c.a) return c; return null; },
+        querySelectorAll: () => [], querySelector: () => null,
+    };
+    parent?.children.push(node);
+    return node;
+}
+
+test('the Drawer width is a prop of 320, 400 or 480 that writes the root width', () => {
+    const drawer = get('antd-drawer');
+    assert.deepEqual(drawer.props.width.options, ['sm', 'md', 'lg']);
+    assert.deepEqual(drawer.props.width.node.values, { sm: 320, md: 400, lg: 480 });
+    assert.equal(drawer.props.width.default, 'md');
+});
+
+test('the Segmented full width fills its parent and each Segment fills its share', () => {
+    const seg = get('antd-segmented'), item = get('antd-segment');
+    assert.deepEqual(seg.props.fullWidth.node, { key: 'root', field: 'widthSizing', values: { true: 'fill', false: 'hug' } });
+    assert.deepEqual(seg.slots[0].propagate, { fullWidth: 'fill' });
+    assert.deepEqual(item.props.fill.node, { key: 'root', field: 'widthSizing', values: { true: 'fill', false: 'hug' } });
+    assert.equal(seg.anatomy.find(s => s.id === 'itemsBox').fill, true);
+});
+
+test('the Accordion chevron turns while the item is open, over the Motion tokens, and keeps its turn under reduced motion', () => {
+    const { css } = exportOf(get('antd-accordion-item'), 'AccordionItem');
+    assert.match(css, /\.antd-accordion-item\[data-open\] \.antd-accordion-item-chevronStart, \.antd-accordion-item\[data-open\] \.antd-accordion-item-chevronEnd \{ transform: rotate\(180deg\); \}/);
+    assert.match(css, /transition: transform var\(--motion-duration-slow\) var\(--motion-easing-in-out\)/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^}]*transition: none;/);
+});
+
+test('an Accordion Item starts open when Default open is on, and says it is exclusive when Single open is on', () => {
+    const item = get('antd-accordion-item');
+    const open = playRootOf(item, { defaultOpen: true, single: true }).root.attrs;
+    assert.equal(open['data-open'], true);
+    assert.equal(open['data-press-exclusive'], 'data-open');
+    const closed = playRootOf(item, {}).root.attrs;
+    assert.ok(!('data-open' in closed) && !('data-press-exclusive' in closed));
+    assert.equal(get('antd-accordion').slots[0].propagate.single, 'single');
+});
+
+test('opening an exclusive item closes its exclusive siblings in Play; a plain sibling is left alone', () => {
+    const list = pel();
+    const make = (extra = {}) => { const root = pel({ 'data-press-root': '', 'data-open': '', ...extra }, list); return { root, header: pel({ 'data-press': 'toggle', 'data-press-attr': 'data-open' }, root) }; };
+    const a = make({ 'data-press-exclusive': 'data-open' }), b = make({ 'data-press-exclusive': 'data-open' }), c = make();
+    a.root.removeAttribute('data-open');
+    assert.equal(applyPress(a.header), true);
+    assert.ok(a.root.hasAttribute('data-open'), 'the clicked item opens');
+    assert.ok(!b.root.hasAttribute('data-open'), 'the exclusive sibling closes');
+    assert.ok(c.root.hasAttribute('data-open'), 'a sibling that is not exclusive stays');
+});
+
+test('statuses follow the current index by place, an error step keeps it, and a negative index leaves the steps alone', () => {
+    assert.deepEqual(statusesByIndex(1, ['upcoming', 'upcoming', 'upcoming']), ['completed', 'current', 'upcoming']);
+    assert.deepEqual(statusesByIndex(2, ['completed', 'error', 'upcoming']), ['completed', 'error', 'current']);
+    assert.deepEqual(statusesByIndex(-1, ['error', 'current']), ['error', 'current']);
+    assert.deepEqual(statusesByIndex(NaN, ['current']), ['current']);
+});
+
+test('the Stepper has an orientation that lays out its box and passes vertical to its steps, and a current index that sets their status', () => {
+    const stepper = get('antd-stepper');
+    assert.deepEqual(stepper.props.orientation.node, { key: 'itemsBox', field: 'layout' });
+    assert.deepEqual(stepper.slots[0].propagate, { orientation: { prop: 'vertical', is: 'vertical' } });
+    assert.deepEqual(stepper.slots[0].statusBy, { current: 'current', prop: 'status' });
+    assert.equal(stepper.props.current.default, 0);
+});
+
+test('a Step puts its connector after the text, or under the indicator while vertical, and may carry a badge', () => {
+    const step = get('antd-step');
+    const flat = layers(step, { vertical: false, connector: true });
+    assert.ok(flat.includes('connector') && !flat.includes('connectorV'));
+    const tall = layers(step, { vertical: true, connector: true });
+    assert.ok(tall.includes('connectorV') && !tall.includes('connector'));
+    assert.ok(!layers(step, { connector: false, vertical: true }).includes('connectorV'));
+    assert.ok(!layers(step, { hasBadge: false }).includes('badgeBox'));
+    assert.ok(layers(step, { hasBadge: true }).includes('badgeBox'));
+    assert.deepEqual(step.slots[0].accepts, ['antd-badge']);
+    assert.equal(step.anatomy.find(s => s.id === 'connectorV').parent, 'rail');
+    assert.deepEqual(templateDependencies(step, [...TEMPLATES.values()]), ['antd-badge']);
 });

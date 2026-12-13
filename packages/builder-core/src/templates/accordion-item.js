@@ -4,8 +4,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 
 // Accordion Item (Modula WDS accordion; antd Collapse panel structure): a header (a chevron, an optional leading icon and the title) over a content box. The header is a press
 // that flips `open`; the content box is a flow popup: drawn on the canvas always, and in Play and the export shown only while the item is open, in place. Appearance is box (a
-// bordered card) or underline (a bottom line only). The chevron sits at the end, or at the start with Flip icon. Size is the five Midas steps. Not built: the chevron's turn
-// when open, an item open at the start in Play, single-open groups (items open on their own, as in Modula's default).
+// bordered card) or underline (a bottom line only). The chevron sits at the end, or at the start with Flip icon. Size is the five Midas steps. The chevron turns over
+// while it is open (Play and the export); Default open starts it open; Single open (the Accordion's) closes the other items when one opens (Play only).
 
 /** The chevron is the quiet icon colour and takes the icon size. */
 const CHEVRON_TOKENS = { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' };
@@ -43,6 +43,10 @@ export const ACCORDION_ITEM = {
         content: { source: 'literal', type: 'string', default: 'Accordion content goes here.', node: { key: 'content', field: 'text' } },
         hasIcon: { source: 'literal', type: 'boolean', default: false },
         icon: { source: 'literal', type: 'iconComponent', default: null, visibleIf: { prop: 'hasIcon', is: true }, remembered: true },
+        // Open at the start: Play and the export begin with the item open (the canvas always draws the content).
+        defaultOpen: { source: 'literal', type: 'boolean', default: false },
+        // Single open: opening this item closes the other items of its box (Play; the export keeps each item's own state).
+        single: { source: 'literal', type: 'boolean', default: false },
         chevron: { source: 'literal', type: 'boolean', default: true },
         // Flip icon: the chevron moves to the start of the header.
         chevronPlacement: { source: 'literal', type: 'enum', options: ['start', 'end'], labels: { start: 'Start', end: 'End' }, default: 'end', control: 'segmented', slots: { start: 'chevronStart', end: 'chevronEnd' }, visibleIf: { prop: 'chevron', is: true } },
@@ -98,8 +102,8 @@ export const ACCORDION_ITEM = {
         leading: { size: 'iconSize' },
     },
     // The header's press flips `open`; the content box is the flow popup it shows (in place, never placed).
-    press: [{ slot: 'header', toggleState: 'open' }],
-    popups: [{ slot: 'body', state: 'open', flow: true }],
+    press: [{ slot: 'header', toggleState: 'open', initial: 'defaultOpen', exclusive: 'single' }],
+    popups: [{ slot: 'body', state: 'open', flow: true, turn: ['chevronStart', 'chevronEnd'] }],
     slots: [{ id: 'body', name: 'Content', description: 'The content of the item: anything', holds: 'content', min: 0, showEmpty: true, fill: true, layout: 'vertical', box: 'contentBox' }],
     events: [],
 };

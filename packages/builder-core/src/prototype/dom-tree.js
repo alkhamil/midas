@@ -363,6 +363,12 @@ function renderTemplate(n, template, parent, scope) {
     if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });
     // A template with pressable glyphs marks its root, so a click finds the control it acts on (see press.js).
     if (template.press?.length || template.popups?.length || (template.slots ?? []).some(s => s.overflow)) attrs['data-press-root'] = '';
+    // A toggleState press may start on (a prop) and may turn its siblings' state off (a prop): the root says both (see applyPress).
+    for (const entry of template.press ?? []) {
+        if (entry.toggleState === undefined) continue;
+        if (entry.initial !== undefined && props[entry.initial] === true) attrs[localAttrOf(entry.toggleState)] = true;
+        if (entry.exclusive !== undefined && props[entry.exclusive] === true) attrs['data-press-exclusive'] = localAttrOf(entry.toggleState);
+    }
     // A popup placed by a prop: the root says where (the stylesheet places the box; `auto` is measured by popup.js).
     const popupPlace = popupPlacementOf(template);
     if (popupPlace) attrs['data-popup-placement'] = String(props[popupPlace.prop]);

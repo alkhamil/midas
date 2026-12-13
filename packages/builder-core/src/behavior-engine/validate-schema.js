@@ -461,7 +461,7 @@ const RESERVED_WORDS = new Set(['await', 'break', 'case', 'catch', 'class', 'con
 /** The props every generated component has besides its own: `children` is the single slot's, the rest pass through to the root. */
 const GENERATED_PROPS = ['children', 'className', 'style', 'ref', 'key'];
 /** The fields of a content slot definition. They are the names and settings of Figma's slot property, so the generator can write them into it. */
-const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate'];
+const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate', 'statusBy'];
 
 /**
  * Problems in the content slots a template declares (`slots`): a frame of the component that instances fill with their own layers. A slot's id
@@ -603,6 +603,13 @@ function slotProblems(schema, templateIds, schemas) {
         // Count: the box holds as many items as a number prop says (a box only, no Plus). window: the box shows a window of those pages (see box-window.js):
         // its items take the page's labels, and the page is the number prop named.
         if (slot.count !== undefined && (slot.box === undefined || schema.props?.[slot.count]?.type !== 'number' || schema.props?.[slot.count]?.source !== 'literal')) out.push(`${tag} count must name a number prop, and needs a box`);
+        // Status by index: the items' status prop follows a number prop of the owner (a stepper's current step), see box-status.js.
+        if (slot.statusBy !== undefined) {
+            const sb = slot.statusBy;
+            if (!isPlainObject(sb) || schema.props?.[sb.current]?.type !== 'number' || schema.props?.[sb.current]?.source !== 'literal') out.push(`${tag} statusBy must name a number prop of the owner as current`);
+            if (slot.box === undefined) out.push(`${tag} statusBy needs a box: the status follows the items' place`);
+            else if (isPlainObject(sb) && !isName(sb.prop)) out.push(`${tag} statusBy must name the item's status prop`);
+        }
         // Mirror: the owner's text shows the label of the selected item (a Select's trigger); it needs the selection and an anatomy text to write.
         if (slot.mirror !== undefined && (!isName(slot.mirror) || slot.selected === undefined || !(Array.isArray(schema.anatomy) && schema.anatomy.some(s => isPlainObject(s) && s.id === slot.mirror && s.kind === 'text')))) out.push(`${tag} mirror must name an anatomy text of the template, and needs selected`);
         if (slot.window !== undefined && (slot.count === undefined || slot.current === undefined || !isPlainObject(slot.window) || schema.props?.[slot.window.page]?.type !== 'number')) out.push(`${tag} window must name a number prop as its page, with count and current`);
@@ -795,6 +802,8 @@ function popupProblems(schema) {
         else if (popup.openOn === undefined && !states.includes(popup.state)) out.push(`popup on "${popup.slot}" needs a toggleState press for "${popup.state}"`);
         if (popup.placement !== undefined && (schema.props?.[popup.placement]?.type !== 'enum' || !schema.props[popup.placement].options.includes('auto'))) out.push(`popup on "${popup.slot}" placement must be an enum prop with an "auto" option`);
         if (popup.flow !== undefined && (popup.flow !== true || popup.openOn !== undefined || popup.placement !== undefined)) out.push(`popup on "${popup.slot}" flow must be true, and cannot also be a hover or placed popup`);
+        if (popup.arrow !== undefined && (popup.placement === undefined || schema.tokenKinds?.[popup.arrow] !== 'length')) out.push(`popup on "${popup.slot}" arrow must name a length token and the popup must be placed`);
+        if (popup.turn !== undefined && !(Array.isArray(popup.turn) && popup.turn.every(id => (Array.isArray(schema.anatomy) ? schema.anatomy : []).some(s => isPlainObject(s) && s.id === id && s.kind === 'icon')))) out.push(`popup on "${popup.slot}" turn must list icon slots of the anatomy`);
         if (popup.layer !== undefined && !['dropdown', 'popover', 'tooltip'].includes(popup.layer)) out.push(`popup on "${popup.slot}" layer must be dropdown, popover or tooltip`);
         if (popup.closeOnPick !== undefined && typeof popup.closeOnPick !== 'boolean') out.push(`popup on "${popup.slot}" closeOnPick must be true or false`);
         if (popup.matchTrigger !== undefined && typeof popup.matchTrigger !== 'boolean') out.push(`popup on "${popup.slot}" matchTrigger must be true or false`);
@@ -826,6 +835,8 @@ function pressProblems(schema) {
         // expand: the toggleState `expanded` also lifts the line clamp of the text a prop clamps (maxLines).
         if (entry.expand !== undefined && !(entry.expand === true && entry.toggleState === 'expanded' && Object.values(props).some(p => isPlainObject(p) && (isPlainObject(p.node) && p.node.field === 'maxLines')))) out.push(`press expand on "${entry.slot}" needs toggleState "expanded" and a prop that writes maxLines`);
         if (entry.toggleState !== undefined && !/^[A-Za-z][A-Za-z0-9]*$/.test(entry.toggleState)) out.push(`press toggleState "${entry.toggleState}" on "${entry.slot}" is not a name a local state can be written as`);
+        // initial: the boolean prop that says the local state starts on; exclusive: the boolean prop that makes turning it on turn it off on the root's siblings (Play only).
+        for (const key of ['initial', 'exclusive']) if (entry[key] !== undefined && !(entry.toggleState !== undefined && props[entry[key]]?.source === 'literal' && props[entry[key]]?.type === 'boolean')) out.push(`press ${key} "${entry[key]}" on "${entry.slot}" needs a toggleState press and a boolean prop`);
         if (entry.resize !== undefined && !(entry.resize === true && schema.control?.multiline)) out.push(`press resize on "${entry.slot}" needs a multiline control`);
         if (entry.toggle !== undefined && !(props[entry.toggle]?.source === 'literal' && props[entry.toggle]?.type === 'boolean' && attrs.some(a => a.prop === entry.toggle))) out.push(`press toggle "${entry.toggle}" on "${entry.slot}" is not a boolean prop that a state with an attribute follows`);
         if (entry.step !== undefined) {

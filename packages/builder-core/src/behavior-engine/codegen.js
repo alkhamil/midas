@@ -260,11 +260,16 @@ const typeOfProp = def => def.source === 'variable' ? 'string' : def.type === 'e
 
 /** The props type and the imports of a slotted component (the conventions of play-from-tsx.md 2.1). */
 /** The React hooks an export calls: a local state (a dismiss press, a toggle state) and a key listener (a dismiss key). Order as the import lists them. */
+/** A popup that listens for keys and moves focus through its options (not a hover, not a flow popup). */
+const popupKeys = p => !p.openOn && !p.flow;
+/** A popup whose box the export measures or listens around: it needs the root's ref (a hover popup only when it is placed). */
+const popupRef = p => !p.flow && (!p.openOn || p.placement !== undefined);
+
 function reactHooksOf(template) {
     const hooks = [];
     if ((template.press ?? []).some(p => p.dismiss || p.toggleState) || toggleStatesOf(template).length || dismissKeyOf(template)) hooks.push('useState');
     if (dismissKeyOf(template) || (template.popups ?? []).some(p => !p.flow)) hooks.push('useEffect');
-    if ((template.popups ?? []).some(p => !p.openOn && !p.flow)) hooks.push('useRef');
+    if ((template.popups ?? []).some(popupRef)) hooks.push('useRef');
     return hooks;
 }
 
@@ -273,17 +278,36 @@ function reactHooksOf(template) {
  * pick (a click in the box, when closeOnPick), and moves the focus through the box's children with the arrows and picks with Enter. The same rules as popup.js in
  * Play, read from the schema. Listeners exist only while the popup's state is on.
  */
+/**
+ * The lines that place an open popup box in the export, as popup.js does in Play: `auto` takes the side with room (the box's `data-popup-side`, which the stylesheet reads), and
+ * every placement is shifted back into the window by the CSS `translate` (it does not meet the `transform` that centres the box).
+ */
+function placeLines(template, popup) {
+    const box = popupBoxSelector(template, popup);
+    return [
+        `    const placed = root?.querySelector("${box}") as HTMLElement | null;`,
+        '    if (placed) {',
+        '      if (root?.getAttribute("data-popup-placement") === "auto") { const rr = root.getBoundingClientRect(); const below = window.innerHeight - rr.bottom; placed.setAttribute("data-popup-side", below >= placed.getBoundingClientRect().height || below >= rr.top ? "below" : "above"); }',
+        '      placed.style.translate = "";',
+        '      const r = placed.getBoundingClientRect();',
+        '      const dx = r.left < 0 ? -r.left : r.right > window.innerWidth ? window.innerWidth - r.right : 0;',
+        '      const dy = r.top < 0 ? -r.top : r.bottom > window.innerHeight ? window.innerHeight - r.bottom : 0;',
+        '      if (dx || dy) placed.style.translate = dx + "px " + dy + "px";',
+        '    }',
+    ];
+}
+
 function popupLinesOf(template) {
     const popups = template.popups ?? [];
     if (!popups.length) return [];
-    const lines = popups.some(p => !p.openOn && !p.flow) ? ['  const rootRef = useRef(null);'] : [];
+    const lines = popups.some(popupRef) ? ['  const rootRef = useRef(null);'] : [];
     for (const popup of popups) {
         if (popup.flow) continue;
         const state = popup.state;
         const setter = `set${state[0].toUpperCase()}${state.slice(1)}`;
         // A hover popup (a Tooltip's bubble) is shown by the root's pointer and focus handlers; only Escape closes it here.
         if (popup.openOn) {
-            lines.push('  useEffect(() => {', `    if (!${state}) return;`, `    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ${setter}(false); };`, '    document.addEventListener("keydown", onKey);', '    return () => document.removeEventListener("keydown", onKey);', `  }, [${state}]);`);
+            lines.push('  useEffect(() => {', `    if (!${state}) return;`, ...(popup.placement !== undefined ? ['    const root = rootRef.current;', ...placeLines(template, popup)] : []), `    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") ${setter}(false); };`, '    document.addEventListener("keydown", onKey);', '    return () => document.removeEventListener("keydown", onKey);', `  }, [${state}]);`);
             continue;
         }
         const box = popupBoxSelector(template, popup);
@@ -294,6 +318,7 @@ function popupLinesOf(template) {
             `    if (!${state}) return;`,
             '    const root = rootRef.current;',
             `    const boxEl = () => root?.querySelector("${box}");`,
+            ...(popup.placement !== undefined ? placeLines(template, popup) : []),
             // Options take focus by script, not in the tab order; opening moves the focus to the selected (else the first enabled) option.
             '    const options = [...(boxEl()?.children ?? [])];',
             '    for (const c of options) c.setAttribute("tabindex", "-1");',
@@ -441,7 +466,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
     const keyLines = dismissKeyOf(template) ? [`  useEffect(() => {`, `    const onKey = (e) => { if (e.key === '${dismissKeyOf(template).key}' && ${dismissKeyOf(template).prop} && !dismissed) { setDismissed(true); onClose?.(); } };`, `    document.addEventListener('keydown', onKey);`, `    return () => document.removeEventListener('keydown', onKey);`, `  }, [dismissed, ${dismissKeyOf(template).prop}, onClose]);`] : [];
     // A toggleState press keeps its interaction state local too: false until the click, flipped by it, with no prop and no callback.
     const toggleStates = toggleStatesOf(template);
-    const localLines = [...toggleStates.map(s => `  const [${s}, set${s[0].toUpperCase()}${s.slice(1)}] = useState(false);`), ...popupLinesOf(template)];
+    const localLines = [...toggleStates.map(s => `  const [${s}, set${s[0].toUpperCase()}${s.slice(1)}] = useState(${(template.press ?? []).find(p => p.toggleState === s)?.initial ?? 'false'});`), ...popupLinesOf(template)];
     const bases = tileBases;
     const tileSizeVar = (prop, scale) => { const b = bases.find(x => x.prop === prop); if (!b || b.iw == null) return `${Math.round((scale || 1) * 10000) / 100}%`; return `${Math.round(b.iw * (scale || 1))}px ${Math.round(b.ih * (scale || 1))}px`; };
     const controlLines = controlOf(template)?.multiline?.when ? [`  const Control = ${shownJsx(controlOf(template).multiline.when)} ? "textarea" : "input";`] : [];
@@ -629,7 +654,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         ...stateAttributesOf(template).map(({ attr, prop }) => `${attr}={${prop} || undefined}`),
         // A local interaction state is the root's own: written from the local, absent while false, so the stylesheet can follow it.
         ...toggleStatesOf(template).map(state => `${localAttrOf(state)}={${state} || undefined}`),
-        ...((template.popups ?? []).some(p => !p.openOn && !p.flow) ? ['ref={rootRef}'] : []),
+        ...((template.popups ?? []).some(popupRef) ? ['ref={rootRef}'] : []),
         // A hover popup opens on the pointer or the focus inside its root and closes when both leave.
         ...(template.popups ?? []).filter(p => p.openOn).flatMap(p => { const set = `set${p.state[0].toUpperCase()}${p.state.slice(1)}`; return [`onMouseEnter={() => ${set}(true)}`, `onMouseLeave={() => ${set}(false)}`, `onFocus={() => ${set}(true)}`, `onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) ${set}(false); }}`]; }),
         ...(popupPlacementOf(template) ? [`data-popup-placement={${popupPlacementOf(template).prop}}`] : []),
@@ -681,7 +706,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
             '});',
             ...(template.interaction?.wave ? ['', 'function waveDown(el: (HTMLElement & { disabled?: boolean }) | null) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
             ...(needsFilled ? ['', 'function filled(node: ReactNode): boolean {', `  return Array.isArray(node) ? node.some(filled) : node !== undefined && node !== null && typeof node !== 'boolean' && node !== '';`, '}'] : []),
-            ...(template.popups ?? []).some(p => !p.openOn && !p.flow) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
+            ...(template.popups ?? []).some(popupKeys) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
             '',
             ...fillHelpers(true),
         ].join('\n');
@@ -1134,13 +1159,33 @@ function popupRules(template) {
             `.${template.id} { position: relative; }`,
             `.${template.id}:not([${attr}]) ${box} { display: none; }`,
         ];
+        // Icons that turn over while the popup is shown (an accordion's chevron), over the Motion tokens; reduced motion keeps the turn, not the glide.
+        if (popup.turn?.length) {
+            const turned = popup.turn.map(id => `.${template.id}[${attr}] .${template.id}-${id}`).join(', ');
+            const all = popup.turn.map(id => `.${template.id}-${id}`).join(', ');
+            rules.push(`${all} { transition: transform var(--motion-duration-slow) var(--motion-easing-in-out); }`, `${turned} { transform: rotate(180deg); }`, `@media (prefers-reduced-motion: reduce) { ${all} { transition: none; } }`);
+        }
         // A flow popup (an Accordion's content) stays in the layout: shown or hidden by the root's attribute, never placed.
         if (popup.flow) return rules;
         // A popup placed by a prop: one rule per option on the root's data attribute (the corners line the box's edge up with the trigger's), `auto` is measured by popup.js.
         if (popup.placement !== undefined) {
             const sel = option => `.${template.id}[data-popup-placement="${option}"] ${box}`;
             const at = { top: 'bottom: 100%; left: 50%; transform: translateX(-50%);', bottom: 'top: 100%; left: 50%; transform: translateX(-50%);', left: 'right: 100%; top: 50%; transform: translateY(-50%);', right: 'left: 100%; top: 50%; transform: translateY(-50%);', 'top-left': 'bottom: 100%; left: 0;', 'top-right': 'bottom: 100%; right: 0;', 'bottom-left': 'top: 100%; left: 0;', 'bottom-right': 'top: 100%; right: 0;', auto: 'top: 100%; left: 0;' };
-            return [...rules, `${box} { position: absolute; z-index: var(--z-${popup.layer ?? 'dropdown'}); width: max-content; }`, ...popupPlacementOf(template).options.map(o => `${sel(o)} { ${at[o]} }`)];
+            // The gap to the trigger is the root's own gap token (the canvas draws it between the trigger and the box); the arrow is a rotated square of the bubble's fill.
+            const gapName = template.display?.root?.gap;
+            const off = gapName ? `var(--${template.id}-${kebabCase(gapName)})` : '0px';
+            const sideOf = o => (o.startsWith('top') ? 'top' : o.startsWith('left') ? 'left' : o.startsWith('right') ? 'right' : 'bottom');
+            const margin = { top: 'margin-bottom', bottom: 'margin-top', left: 'margin-right', right: 'margin-left' };
+            const out = [...rules, `${box} { position: absolute; z-index: var(--z-${popup.layer ?? 'dropdown'}); width: max-content; }`, ...popupPlacementOf(template).options.map(o => `${sel(o)} { ${at[o]} ${margin[sideOf(o)]}: ${off}; }`), `${sel('auto')}[data-popup-side="above"] { top: auto; bottom: 100%; margin-top: 0; margin-bottom: ${off}; }`];
+            if (popup.arrow !== undefined) {
+                const s = `var(--${template.id}-${kebabCase(popup.arrow)})`;
+                const arrowAt = { top: `top: 100%; margin-top: calc(${s} / -2); `, bottom: `bottom: 100%; margin-bottom: calc(${s} / -2); `, left: `left: 100%; margin-left: calc(${s} / -2); `, right: `right: 100%; margin-right: calc(${s} / -2); ` };
+                const along = o => (/-left$/.test(o) ? `left: calc(${s} * 1.5); ` : /-right$/.test(o) ? `right: calc(${s} * 1.5); ` : o === 'left' || o === 'right' ? `top: 50%; margin-top: calc(${s} / -2); ` : `left: 50%; margin-left: calc(${s} / -2); `);
+                out.push(`${box}::after { content: ""; position: absolute; width: ${s}; height: ${s}; background: inherit; transform: rotate(45deg); }`);
+                for (const o of popupPlacementOf(template).options) out.push(`${sel(o)}::after { ${arrowAt[sideOf(o)]}${o === 'auto' ? 'left: calc(' + s + ' * 1.5); ' : along(o)}}`);
+                out.push(`${sel('auto')}[data-popup-side="above"]::after { bottom: auto; top: 100%; margin-bottom: 0; margin-top: calc(${s} / -2); }`);
+            }
+            return out;
         }
         return [...rules, `${box} { position: absolute; z-index: var(--z-dropdown); left: 0; ${popup.matchTrigger ? 'right: 0;' : 'min-width: 100%; width: max-content;'} }`];
     });

@@ -133,6 +133,8 @@ export function applyPress(target) {
         const attr = glyph.getAttribute('data-press-attr');
         const on = !root.hasAttribute(attr);
         write(attr, on);
+        // An exclusive press (a single-open accordion) turns the state off on the root's siblings that are exclusive too.
+        if (on && root.hasAttribute('data-press-exclusive') && root.getAttribute('data-press-exclusive') === attr) for (const sibling of root.parentElement?.children ?? []) if (sibling !== root && sibling.getAttribute?.('data-press-exclusive') === attr) sibling.removeAttribute(attr);
         // A popup the state shows is placed once it is laid out (see popup.js).
         if (on) for (const box of root.querySelectorAll('[data-popup]')) if (box.getAttribute('data-popup') === attr && !box.hasAttribute('data-popup-flow')) { placePopup(root, box); focusOnOpen(box); }
         // A masked input shows its text while the state is on.

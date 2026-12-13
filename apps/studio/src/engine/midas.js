@@ -19,6 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
+import { statusesByIndex } from '@midas/builder-core';
 import { gridColumnsOf, colSpanOf, colSpanPatch, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
@@ -11316,6 +11317,7 @@ function slotLayerOf(inst, slotId) {
  */
 function syncSeparators(inst, template) {
     syncCount(inst, template);
+    syncStatuses(inst, template);
     const values = resolveProps(template, inst.behavior?.props ?? {});
     for (const def of (template.slots ?? []).filter(s => s.separator)) {
         const layer = slotLayerOf(inst, def.id), master = templateMasterOf(def.separator.template);
@@ -11401,6 +11403,26 @@ function syncCount(inst, template) {
                 changed = true;
             }
             if (changed) { doc.touch(item); syncInstance(item); }
+        });
+    }
+}
+/**
+ * A status-driven box (`statusBy`): each item's status prop follows the owner's current index by the item's place (box-status.js): before it completed, at it current, after it
+ * upcoming; an item set to error keeps it. Runs inside the edit.
+ */
+function syncStatuses(inst, template) {
+    const values = resolveProps(template, inst.behavior?.props ?? {});
+    for (const def of (template.slots ?? []).filter(x => x.statusBy !== undefined)) {
+        const layer = slotLayerOf(inst, def.id), itemMaster = templateMasterOf(def.seed?.[0]?.template ?? def.accepts?.[0]);
+        if (!layer || !itemMaster) continue;
+        const items = doc.children(layer.id).filter(c => c.sourceId === itemMaster.id);
+        const own = items.map(item => resolveProps(templateOfInstance(item), item.behavior?.props ?? {})[def.statusBy.prop]);
+        const next = statusesByIndex(values[def.statusBy.current], own);
+        items.forEach((item, i) => {
+            if (own[i] === next[i]) return;
+            item.behavior = setInstanceValue(item, componentById(item.sourceId), def.statusBy.prop, next[i]);
+            doc.touch(item);
+            syncInstance(item);
         });
     }
 }
