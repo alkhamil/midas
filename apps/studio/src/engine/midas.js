@@ -643,7 +643,7 @@ function layoutSectionHtml(n) {
     h += `<div class=\"wh-row\">${sizeFieldHtml(n, 'h')}${sizeFieldHtml(n, 'v')}<button class=\"wh-lock ${n.lockRatio ? 'active' : ''}\" data-lock-ratio title=\"${n.lockRatio ? 'Unlock proportions' : 'Lock proportions'}\" aria-label=\"Lock aspect ratio\" aria-pressed=\"${!!n.lockRatio}\">${n.lockRatio ? LY_ICONS.lock : LY_ICONS.unlock}</button></div>`;
     h += minMaxHtml(n);
     if (p?.layout === 'grid' && n.layoutPositioning !== 'absolute')
-        h += `<div class="property-grid">${field('▥', 'colSpan', colSpanOf(n, gridColumnsOf(p)), { min: 1, max: gridColumnsOf(p), title: 'Column span' })}</div>`;
+        h += `<div class="field-label"><span>Column span</span></div><div class="property-grid">${field('▥', 'colSpan', colSpanOf(n, gridColumnsOf(p)), { min: 1, max: gridColumnsOf(p), title: 'Column span' })}</div>`;
     if (n.type === 'frame' && isAutoLayout(n))
         h += `<div class=\"ly-block\">${autoLayoutControls(n)}</div>`;
     if (['frame', 'group'].includes(n.type))
