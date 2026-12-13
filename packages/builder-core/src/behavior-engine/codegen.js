@@ -263,8 +263,8 @@ const typeOfProp = def => def.source === 'variable' ? 'string' : def.type === 'e
 function reactHooksOf(template) {
     const hooks = [];
     if ((template.press ?? []).some(p => p.dismiss || p.toggleState) || toggleStatesOf(template).length || dismissKeyOf(template)) hooks.push('useState');
-    if (dismissKeyOf(template) || (template.popups ?? []).length) hooks.push('useEffect');
-    if ((template.popups ?? []).some(p => !p.openOn)) hooks.push('useRef');
+    if (dismissKeyOf(template) || (template.popups ?? []).some(p => !p.flow)) hooks.push('useEffect');
+    if ((template.popups ?? []).some(p => !p.openOn && !p.flow)) hooks.push('useRef');
     return hooks;
 }
 
@@ -276,8 +276,9 @@ function reactHooksOf(template) {
 function popupLinesOf(template) {
     const popups = template.popups ?? [];
     if (!popups.length) return [];
-    const lines = popups.some(p => !p.openOn) ? ['  const rootRef = useRef(null);'] : [];
+    const lines = popups.some(p => !p.openOn && !p.flow) ? ['  const rootRef = useRef(null);'] : [];
     for (const popup of popups) {
+        if (popup.flow) continue;
         const state = popup.state;
         const setter = `set${state[0].toUpperCase()}${state.slice(1)}`;
         // A hover popup (a Tooltip's bubble) is shown by the root's pointer and focus handlers; only Escape closes it here.
@@ -628,7 +629,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
         ...stateAttributesOf(template).map(({ attr, prop }) => `${attr}={${prop} || undefined}`),
         // A local interaction state is the root's own: written from the local, absent while false, so the stylesheet can follow it.
         ...toggleStatesOf(template).map(state => `${localAttrOf(state)}={${state} || undefined}`),
-        ...((template.popups ?? []).some(p => !p.openOn) ? ['ref={rootRef}'] : []),
+        ...((template.popups ?? []).some(p => !p.openOn && !p.flow) ? ['ref={rootRef}'] : []),
         // A hover popup opens on the pointer or the focus inside its root and closes when both leave.
         ...(template.popups ?? []).filter(p => p.openOn).flatMap(p => { const set = `set${p.state[0].toUpperCase()}${p.state.slice(1)}`; return [`onMouseEnter={() => ${set}(true)}`, `onMouseLeave={() => ${set}(false)}`, `onFocus={() => ${set}(true)}`, `onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) ${set}(false); }}`]; }),
         ...(popupPlacementOf(template) ? [`data-popup-placement={${popupPlacementOf(template).prop}}`] : []),
@@ -680,7 +681,7 @@ function componentSource(template, name, problems, partWidthOf = part => part.ar
             '});',
             ...(template.interaction?.wave ? ['', 'function waveDown(el: (HTMLElement & { disabled?: boolean }) | null) {', "  if (!el || el.disabled) return;", "  el.removeAttribute('data-wave-on');", '  void el.offsetWidth;', "  el.setAttribute('data-wave-on', '');", '}'] : []),
             ...(needsFilled ? ['', 'function filled(node: ReactNode): boolean {', `  return Array.isArray(node) ? node.some(filled) : node !== undefined && node !== null && typeof node !== 'boolean' && node !== '';`, '}'] : []),
-            ...(template.popups ?? []).some(p => !p.openOn) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
+            ...(template.popups ?? []).some(p => !p.openOn && !p.flow) ? ['', sourceOf(nextOption).replace('function nextOption(current, key, enabled) {', 'function nextOption(current: number, key: string, enabled: boolean[]): number {')] : [],
             '',
             ...fillHelpers(true),
         ].join('\n');
@@ -1133,6 +1134,8 @@ function popupRules(template) {
             `.${template.id} { position: relative; }`,
             `.${template.id}:not([${attr}]) ${box} { display: none; }`,
         ];
+        // A flow popup (an Accordion's content) stays in the layout: shown or hidden by the root's attribute, never placed.
+        if (popup.flow) return rules;
         // A popup placed by a prop: one rule per option on the root's data attribute (the corners line the box's edge up with the trigger's), `auto` is measured by popup.js.
         if (popup.placement !== undefined) {
             const sel = option => `.${template.id}[data-popup-placement="${option}"] ${box}`;

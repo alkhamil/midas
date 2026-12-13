@@ -239,7 +239,7 @@ export function popupBoxOf(template, popup) {
 export function popupAttrsOf(template, box) {
     const popup = (template.popups ?? []).find(p => popupBoxOf(template, p) === box);
     if (!popup) return {};
-    return { 'data-popup': localAttrOf(popup.state), ...(popup.closeOnPick ? { 'data-popup-pick': 'close' } : {}), ...(popup.openOn ? { 'data-popup-hover': '' } : {}) };
+    return { 'data-popup': localAttrOf(popup.state), ...(popup.closeOnPick ? { 'data-popup-pick': 'close' } : {}), ...(popup.openOn ? { 'data-popup-hover': '' } : {}), ...(popup.flow ? { 'data-popup-flow': '' } : {}) };
 }
 
 /** The popup that is placed by an enum prop (`placement`): the prop's name and its options, or null. The root carries the value as `data-popup-placement`; the stylesheet and Play place the box from it. */

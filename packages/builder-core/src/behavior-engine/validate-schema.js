@@ -794,6 +794,7 @@ function popupProblems(schema) {
         // A hover popup opens by pointer or focus on its root, so it needs no press; any other popup is opened by a toggleState press.
         else if (popup.openOn === undefined && !states.includes(popup.state)) out.push(`popup on "${popup.slot}" needs a toggleState press for "${popup.state}"`);
         if (popup.placement !== undefined && (schema.props?.[popup.placement]?.type !== 'enum' || !schema.props[popup.placement].options.includes('auto'))) out.push(`popup on "${popup.slot}" placement must be an enum prop with an "auto" option`);
+        if (popup.flow !== undefined && (popup.flow !== true || popup.openOn !== undefined || popup.placement !== undefined)) out.push(`popup on "${popup.slot}" flow must be true, and cannot also be a hover or placed popup`);
         if (popup.layer !== undefined && !['dropdown', 'popover', 'tooltip'].includes(popup.layer)) out.push(`popup on "${popup.slot}" layer must be dropdown, popover or tooltip`);
         if (popup.closeOnPick !== undefined && typeof popup.closeOnPick !== 'boolean') out.push(`popup on "${popup.slot}" closeOnPick must be true or false`);
         if (popup.matchTrigger !== undefined && typeof popup.matchTrigger !== 'boolean') out.push(`popup on "${popup.slot}" matchTrigger must be true or false`);

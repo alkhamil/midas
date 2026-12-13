@@ -206,6 +206,18 @@ Modula (`modula.rrgroup46.my.id`) akan membuat modul CMS dari design system Mida
 
 Status (2026-12-13): template dan tes unit ada, browser parity belum. Tooltip: trigger (slot isi, Button di awal) dan bubble (teks, ikon depan, Size) yang tampil saat pointer atau fokus ada di root dan hilang saat keluar atau Escape; placement (atas, bawah, kiri, kanan, empat sudut, auto) adalah prop; panah belum (engine tidak menggambar kotak yang diputar). Popover: trigger Button dan panel (judul, deskripsi, slot isi, aksi) lewat popup generik Dropdown Menu, dengan prop placement yang sama. Drawer: statis seperti Dialog (lebar 400 milik node, slide dari kanan, tutup lewat ikon atau Escape; buka, backdrop dan klik di luar milik overlay Prototype).
 
+**Batch P1-E: Navigasi dan pilihan kecil, diserap dari Modula (2026-12-13)**
+
+Naik dari P2 ke P1 dengan alasan yang sama dengan P1-D: CMS memakainya tiap modul (filter tampilan, form bertahap, bagian detail yang bisa dilipat).
+
+| Komponen | Kenapa P1 | Tergantung ke |
+|---|---|---|
+| Segmented (+ Segment) | Ganti tampilan, filter kecil di atas Table | P0 |
+| Accordion (+ Accordion Item) | Bagian detail dan FAQ yang bisa dilipat | P0 |
+| Stepper (+ Step) | Form bertahap, wizard modul | P0 |
+
+Status (2026-12-13): template dan tes unit ada, browser parity belum. Segmented: trek berisi Segment (eksklusif, satu terpilih); lebar penuh belum. Accordion: item dengan header (chevron di akhir atau awal, ikon depan), isi dalam satu kotak yang membuka di tempat (popup `flow`: tampil hanya saat item terbuka di Play dan export, canvas menggambarnya selalu), Appearance box atau underline; belum: chevron berputar, item terbuka sejak awal di Play, mode satu-terbuka. Stepper: Step dengan angka atau centang, status upcoming, current, completed, error (warna indikator dan konektor), konektor ke step berikutnya (matikan di step terakhir); belum: badge status, vertikal, `current` sebagai indeks yang mengatur status.
+
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 
 Karena frekuensi dan ketergantungan menang atas kompleksitas.
@@ -246,8 +258,6 @@ P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
 | Upload | Form file, perlu drag, preview, progress | P1 Button, Progress P2 |
 | Autocomplete / Combobox | Input + Dropdown, perilaku keyboard berat | P1 Input, DropdownMenu |
 | Slider untuk form | Form range, frekuensi rendah | P0 |
-| Steps / Stepper | Form multi langkah, wizard | P0, Button |
-| Accordion / Collapse | List yang bisa dibuka tutup | P0 |
 | Tree | Navigasi hirarki, file tree, org tree | P0, Checkbox |
 
 **Lainnya**
@@ -258,7 +268,6 @@ P2 semua nungguin P1. Jangan bikin P2 sebelum P1 lolos parity.
 | ListItem / List | List custom, bukan Table | P0, Avatar, Button |
 | Statistic | Angka besar di dashboard | P0 |
 | Timeline | Riwayat, aktivitas | P0 |
-| Segmented | Pilihan tab kecil, filter | P0, Button |
 
 ### 5.2 Aturan P2
 

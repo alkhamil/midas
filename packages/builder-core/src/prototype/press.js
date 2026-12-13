@@ -134,7 +134,7 @@ export function applyPress(target) {
         const on = !root.hasAttribute(attr);
         write(attr, on);
         // A popup the state shows is placed once it is laid out (see popup.js).
-        if (on) for (const box of root.querySelectorAll('[data-popup]')) if (box.getAttribute('data-popup') === attr) { placePopup(root, box); focusOnOpen(box); }
+        if (on) for (const box of root.querySelectorAll('[data-popup]')) if (box.getAttribute('data-popup') === attr && !box.hasAttribute('data-popup-flow')) { placePopup(root, box); focusOnOpen(box); }
         // A masked input shows its text while the state is on.
         for (const el of root.querySelectorAll('[data-mask-unless]')) el.type = root.hasAttribute(el.getAttribute('data-mask-unless')) ? 'text' : 'password';
         return true;

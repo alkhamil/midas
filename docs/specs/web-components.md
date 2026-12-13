@@ -147,7 +147,7 @@ Props: `icon`, `title`, `description`, `action` (slot), `size`. Tanpa events.
 Props: `title`, `description`, `leading`, `trailing`, `selected`, `disabled`. Events: `onClick`.
 
 ### P2
-DetailCard / Description List, Accordion, Tooltip, Skeleton, Progress dan Stepper.
+DetailCard / Description List, Skeleton dan Progress. Accordion, Tooltip dan Stepper naik ke P1 (2026-12-13).
 
 ### P3
 Chart (bar, line, donut), Timeline / Activity Feed.
@@ -204,7 +204,7 @@ Dibangun sebagai dua template: `antd-tabs` (container) dan `antd-tab` (item). St
 ### Breadcrumbs (P1)
 Props: `items[{label,href}]`, `separator`, `maxItems`. Events: `onNavigate`.
 
-### P2
+### P1 (diserap dari Modula, 2026-12-13)
 Stepper / Wizard (`steps[{label,description}]`, `current`, `orientation`, `status`; `onStepClick`), SegmentedControl (`options`, `value`, `size`, `fullWidth`; `onChange`).
 
 ### P3

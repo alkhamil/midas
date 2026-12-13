@@ -35,7 +35,8 @@ const rootOf = box => box.closest?.('[data-press-root]');
 
 /** The popup boxes shown now: their root carries the state attribute the box names. */
 export function openPopups(scope) {
-    return [...scope.querySelectorAll('[data-popup]')].filter(box => rootOf(box)?.hasAttribute(box.getAttribute('data-popup')));
+    // A flow popup (an Accordion's content) opens in place and is closed by its own press only: no outside click, no Escape, no keys.
+    return [...scope.querySelectorAll('[data-popup]')].filter(box => !box.hasAttribute('data-popup-flow') && rootOf(box)?.hasAttribute(box.getAttribute('data-popup')));
 }
 
 /** The trigger that shows a popup box: the press that flips the box's state attribute. */
