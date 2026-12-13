@@ -52,7 +52,8 @@ test('the export draws the spinner inside the handle and dims plus blocks clicks
     assert.deepEqual(out.problems, []);
     const css = out.files['Switch.css'];
     assert.match(css, /\.switch-spinner \{\s*[^}]*color: var\(--switch-track-bg\);\s*[^}]*width: var\(--switch-icon-size\);\s*[^}]*height: var\(--switch-icon-size\);/s);
-    assert.match(css, new RegExp(`\\.switch\\[data-blocked\\][^{]*\\{[^}]*opacity: ${LOADING_OPACITY};[^}]*pointer-events: none;`));
+    assert.match(css, new RegExp(`\\.switch\\[data-blocked\\][^{]*\\{[^}]*pointer-events: none;`));
+    assert.match(css, new RegExp(`\\.switch\\[data-blocked\\][^{]*> \\* \\{\\n  opacity: ${LOADING_OPACITY};`));
     const jsx = out.files['Switch.jsx'];
     assert.match(jsx, /data-blocked=\{blocked \|\| undefined\}/);
     assert.ok(jsx.indexOf('<div className="switch-handle">') < jsx.indexOf('switch-spinner'), 'spinner inside the handle');
@@ -75,7 +76,8 @@ test('Play shows the spinner and treats loading as disabling the click', () => {
     assert.equal(spinner.el.style.animation, 'midas-spin 1s linear infinite', 'Play spins the arc (the export draws it at rest)');
     assert.equal(spinner.el.attrs.class, 'switch-spinner', 'the part carries the template part class, like the export');
     const css = styles;
-    const track = computed(css, swEl.chain)['background-color'];
+    // The loading root mixes its track with white (codegen blockedRules); the spinner keeps the track colour itself.
+    const track = /--switch-track-bg: ([^;]+);/.exec(css)[1];
     const colour = computed(css, spinner.chain).color;
     assert.equal(colour, track, 'the spinner paints in the track colour, not the root text white');
     assert.ok(isDisabledTarget({ attrs: swEl.el.attrs }, []), 'a loading root is a disabled click target');

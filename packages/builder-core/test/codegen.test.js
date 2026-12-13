@@ -78,7 +78,8 @@ test('the border follows its variable in every combo, and no other state touches
 
 test('a loading Button is faded and inert, and no interaction state applies while it loads', () => {
     const css = generateComponent(button, binding(), variables(), 'Button', master, noKids).files['Button.css'];
-    assert.match(css, /\.button\[data-blocked\]:not\(:disabled\) \{\n  opacity: 0\.65;\n  pointer-events: none;\n\}/);
+    assert.match(css, /\.button\[data-blocked\]:not\(:disabled\) \{\n  background-color: color-mix\(in srgb, var\(--button-bg\) 65%, #ffffff\);\n  border-color: color-mix\(in srgb, var\(--button-border\) 65%, #ffffff\);\n  pointer-events: none;\n\}/);
+    assert.match(css, /\.button\[data-blocked\]:not\(:disabled\) > \* \{\n  opacity: 0\.65;\n\}/);
     assert.match(css, /:hover:not\(:disabled\):not\(\[data-blocked\]\) \{/);
     assert.match(css, /:active:not\(:disabled\):not\(\[data-blocked\]\) \{/);
     assert.match(css, /:focus-visible:not\(:disabled\):not\(\[data-blocked\]\) \{/);
