@@ -47,6 +47,7 @@ function propProblems(name, def, props) {
             // The limit is a number prop, or a literal number (a count that holds at zero).
             else if (def.type !== 'boolean' || !isPlainObject(d) || !readable(d.value) || !(typeof d.limit === 'number' || props[d.limit]?.type === 'number') || !['gte', 'lte'].includes(d.cmp)) out.push(`prop "${name}" derived must be { when } or { value, limit, cmp: gte | lte } on a boolean prop (the second over a text or number prop and a number prop or a literal number)`);
         }
+        if (def.dataAttr !== undefined && (def.dataAttr !== true || def.source !== 'literal' || def.type === 'boolean')) out.push(`prop "${name}" dataAttr must be true on a text or number prop`);
         if (def.defaultMode !== undefined && !(Array.isArray(def.modes) && def.modes.includes(def.defaultMode))) out.push(`prop "${name}" defaultMode "${def.defaultMode}" is not one of its modes`);
         if (def.atMost !== undefined && (def.type !== 'number' || props[def.atMost]?.type !== 'number')) out.push(`prop "${name}" atMost must name a number prop`);
     } else {
@@ -466,7 +467,7 @@ const RESERVED_WORDS = new Set(['await', 'break', 'case', 'catch', 'class', 'con
 /** The props every generated component has besides its own: `children` is the single slot's, the rest pass through to the root. */
 const GENERATED_PROPS = ['children', 'className', 'style', 'ref', 'key'];
 /** The fields of a content slot definition. They are the names and settings of Figma's slot property, so the generator can write them into it. */
-const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate', 'statusBy', 'fillBy'];
+const SLOT_FIELDS = ['id', 'name', 'description', 'min', 'max', 'accepts', 'onlyAccepts', 'showEmpty', 'required', 'fillCounter', 'layout', 'fill', 'shownWhen', 'parent', 'seed', 'holds', 'box', 'separator', 'start', 'between', 'overflow', 'current', 'selected', 'propagate', 'columns', 'count', 'window', 'mirror', 'seedOnCreate', 'statusBy', 'fillBy', 'numbered'];
 
 /**
  * Problems in the content slots a template declares (`slots`): a frame of the component that instances fill with their own layers. A slot's id
@@ -615,6 +616,8 @@ function slotProblems(schema, templateIds, schemas) {
             if (slot.box === undefined) out.push(`${tag} statusBy needs a box: the status follows the items' place`);
             else if (isPlainObject(sb) && !isName(sb.prop)) out.push(`${tag} statusBy must name the item's status prop`);
         }
+        // Numbered: the items of a count box are labelled 00, 01, ... by their place (a time column), in the label and value props.
+        if (slot.numbered !== undefined && (slot.count === undefined || !isPlainObject(slot.numbered) || !Number.isInteger(slot.numbered.pad))) out.push(`${tag} numbered must give a whole pad and needs a count box`);
         // Fill by value: the first `value` items of the box have a boolean prop on (a rating's stars), see box-status.js.
         if (slot.fillBy !== undefined) {
             const fb = slot.fillBy;

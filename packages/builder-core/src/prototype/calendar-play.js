@@ -1,6 +1,7 @@
 // A calendar in Play: its arrows move the month (or the year, or the block of years), its title switches the view (date, month, year), and a month or a year picked in
 // those views goes back down. The calendar's root says the date it shows (dom-tree.js `data-cal-*`); its rows and cells are marked by their templates (`data-cal-row`,
 // `data-cal-cell`). The cells' labels, values and flags are the same ones the studio writes on the canvas (calendar-grid.js). Element-like objects only.
+import { composeField, closeField } from './date-field.js';
 import { calendarCells, calendarStep, calendarTitle, VIEW_SHAPE } from '../behavior-engine/calendar-grid.js';
 
 const read = root => ({
@@ -46,10 +47,10 @@ function finish(root) {
     const field = root.closest?.('[data-date-field]');
     if (!field) return;
     const start = root.getAttribute('data-cal-value') ?? '', end = root.getAttribute('data-cal-end') ?? '';
-    const input = field.querySelector('input');
-    if (input) input.value = root.hasAttribute('data-cal-range') ? `${start} – ${end}` : start;
-    const box = field.querySelector('[data-popup]');
-    if (box) field.removeAttribute(box.getAttribute('data-popup'));
+    field.setAttribute('data-date-part', root.hasAttribute('data-cal-range') ? `${start} – ${end}` : start);
+    composeField(field);
+    // With a time panel beside the calendar the popup stays open for the time; else the date closes it.
+    if (!field.querySelector('[data-time-panel]')) closeField(field);
 }
 
 /**

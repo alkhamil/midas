@@ -11,3 +11,8 @@ export function countPlan(current, wanted) {
     const target = countOf(wanted);
     return { add: Math.max(0, target - current), remove: Math.max(0, current - target) };
 }
+
+/** The zero-padded number an item of a numbered box (a time column) is labelled with: its place from 0, in at least `pad` digits. */
+export function numberedLabel(index, pad = 2) {
+    return String(Math.max(0, Math.floor(index))).padStart(pad, '0');
+}

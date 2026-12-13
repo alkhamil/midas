@@ -24,7 +24,7 @@ export const DAY_CELL = {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         label: { source: 'literal', type: 'string', default: '1', node: { key: 'label', field: 'text' } },
         // The date this cell stands for (an ISO text), written by the Calendar: Play reads it for the field of a Date Picker.
-        value: { source: 'literal', type: 'string', default: '' },
+        value: { source: 'literal', type: 'string', default: '', dataAttr: true },
         selected: { source: 'literal', type: 'boolean', default: false },
         today: { source: 'literal', type: 'boolean', default: false },
         // Between the two ends of a range: the subtle brand fill.

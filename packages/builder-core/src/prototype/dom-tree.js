@@ -363,12 +363,17 @@ function renderTemplate(n, template, parent, scope) {
     if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });
     // A template with pressable glyphs marks its root, so a click finds the control it acts on (see press.js).
     if (template.press?.length || template.popups?.length || (template.slots ?? []).some(s => s.overflow)) attrs['data-press-root'] = '';
+    // A prop flagged `dataAttr` is the root's own data attribute in Play (the date a calendar cell stands for, the number of a time option), while it holds something.
+    for (const [name, def] of Object.entries(template.props)) if (def.dataAttr === true && props[name] !== '' && props[name] != null) attrs[`data-${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`] = String(props[name]);
     // A toggleState press may start on (a prop) and may turn its siblings' state off (a prop): the root says both (see applyPress).
     for (const entry of template.press ?? []) {
         if (entry.toggleState === undefined) continue;
         if (entry.initial !== undefined && props[entry.initial] === true) attrs[localAttrOf(entry.toggleState)] = true;
         if (entry.exclusive !== undefined && props[entry.exclusive] === true) attrs['data-press-exclusive'] = localAttrOf(entry.toggleState);
     }
+    // A picker's trigger text (the class Play writes the chosen date and time into), and a time panel's columns and actions (time-play.js).
+    if (template.dateField) attrs['data-date-text'] = `${template.id}-${template.dateField.text}`;
+    if (template.timePanel) Object.assign(attrs, { 'data-time-cols': template.timePanel.columns.map(c => `${template.id}-${c}`).join(','), 'data-time-actions': `${template.id}-${template.timePanel.actions}` });
     // A calendar: the root says the date it shows and the classes Play finds its title and weekday row by; its rows and cells are marked by their own templates (calendar-play.js).
     if (template.calendar) {
         const cal = template.calendar;

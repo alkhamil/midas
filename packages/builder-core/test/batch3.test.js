@@ -8,6 +8,7 @@ import { templateDependencies } from '../src/behavior-engine/design-system.js';
 import { filledByValue } from '../src/behavior-engine/box-status.js';
 import { shareOf, ratioShare, ratioPx } from '../src/behavior-engine/ratio.js';
 import { modelFor, instanceFor } from './helpers/box-template.js';
+import { playRootOf } from './helpers/play-root.js';
 
 const get = id => TEMPLATES.get(id);
 const layers = (template, props) => instanceFor(modelFor(template), props).slice(1).map(n => n.behavior?.slot ?? n.behavior?.group ?? n.propBind?.slot ?? n.name);
@@ -175,6 +176,7 @@ function fakeEl(tag, attrs = {}, parent = null, cls = '') {
         querySelectorAll(sel) { const out = []; const walk = n => n.kids.forEach(k => { if (k.matches(sel)) out.push(k); walk(k); }); walk(el); return out; },
         querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
     };
+    Object.defineProperty(el, 'children', { get: () => el.kids });
     parent?.kids.push(el);
     return el;
 }
@@ -285,9 +287,9 @@ test('in Play a range takes its start, then its end, and a third click starts ag
     assert.ok(!cell('2026-12-11').hasAttribute('data-in-range'));
 });
 
-test('a calendar in a Date Picker writes its date into the picker\'s input and closes the popup', () => {
-    const field = fakeEl('div', { 'data-date-field': '', 'data-press-root': '', 'data-open': '' });
-    const input = fakeEl('input', {}, field);
+test('a calendar in a Date Picker writes its date into the picker\'s text and closes the popup', () => {
+    const field = fakeEl('div', { 'data-date-field': '', 'data-press-root': '', 'data-open': '', 'data-date-text': 'field-text' });
+    const text = fakeEl('span', {}, field, 'field-text');
     fakeEl('div', { 'data-popup': 'data-open' }, field);
     const c = playCalendar();
     c.root.parentElement = field;
@@ -296,7 +298,7 @@ test('a calendar in a Date Picker writes its date into the picker\'s input and c
     cell.setAttribute('data-value', '2026-12-17');
     cell.setAttribute('data-selected', '');
     applyCalendar(cell.kids[0]);
-    assert.equal(input.value, '2026-12-17');
+    assert.equal(text.textContent, '2026-12-17');
     assert.ok(!field.hasAttribute('data-open'), 'the popup is closed');
     const range = playCalendar({ 'data-cal-range': '', 'data-cal-value': '2026-12-10' });
     range.root.parentElement = field;
@@ -305,5 +307,82 @@ test('a calendar in a Date Picker writes its date into the picker\'s input and c
     const end = range.rows[1].cells[0];
     end.setAttribute('data-value', '2026-12-13');
     applyCalendar(end.kids[0]);
-    assert.equal(input.value, '2026-12-10 – 2026-12-13');
+    assert.equal(text.textContent, '2026-12-10 – 2026-12-13');
+    assert.ok(!field.hasAttribute('data-open'));
+});
+
+// ---- Time Panel and the pickers ----
+
+import { applyTime } from '../src/prototype/time-play.js';
+import { numberedLabel } from '../src/behavior-engine/box-count.js';
+
+/** A time panel in a picker, as Play draws it: three columns of options 00..n and an actions box holding Now and OK. */
+function playTime() {
+    const field = fakeEl('div', { 'data-date-field': '', 'data-open': '', 'data-date-text': 'field-text' });
+    const text = fakeEl('span', {}, field, 'field-text');
+    fakeEl('div', { 'data-popup': 'data-open' }, field);
+    const panel = fakeEl('div', { 'data-time-panel': '', 'data-time-cols': 'h,m,s', 'data-time-actions': 'acts' }, field);
+    const cols = [['h', 24], ['m', 60], ['s', 60]].map(([cls, n]) => { const col = fakeEl('div', {}, panel, cls); const opts = Array.from({ length: n }, (_, i) => fakeEl('div', { 'data-time-option': '', 'data-value': numberedLabel(i) }, col)); return { col, opts }; });
+    const acts = fakeEl('div', {}, panel, 'acts');
+    const now = fakeEl('div', {}, acts), ok = fakeEl('div', {}, acts);
+    return { field, text, panel, cols, now, ok };
+}
+const pick = (t, c, i) => { t.cols[c].opts.forEach(o => o.removeAttribute('data-selected')); t.cols[c].opts[i].setAttribute('data-selected', ''); applyTime(t.cols[c].opts[i]); };
+
+test('numbered boxes label their items by place with a zero pad', () => {
+    assert.equal(numberedLabel(0), '00');
+    assert.equal(numberedLabel(7), '07');
+    assert.equal(numberedLabel(59), '59');
+    assert.equal(numberedLabel(7, 3), '007');
+});
+
+test('a time picked in the three columns is written as HH:mm:ss once every column has one, and OK closes the popup', () => {
+    const t = playTime();
+    pick(t, 0, 9);
+    assert.equal(t.text.textContent, '', 'a column still has none');
+    pick(t, 1, 5);
+    pick(t, 2, 30);
+    assert.equal(t.text.textContent, '09:05:30');
+    assert.ok(t.field.hasAttribute('data-open'));
+    assert.equal(applyTime(t.ok), true);
+    assert.ok(!t.field.hasAttribute('data-open'));
+    assert.equal(applyTime(fakeEl('div')), false);
+});
+
+test('Now picks the current time in every column and writes it, and a date and a time are joined in the field', () => {
+    const t = playTime();
+    applyTime(t.now);
+    const selected = t.cols.map(c => c.opts.findIndex(o => o.hasAttribute('data-selected')));
+    assert.ok(selected.every(i => i >= 0), 'one option selected in each column');
+    assert.equal(t.text.textContent, selected.map(i => numberedLabel(i)).join(':'));
+    assert.ok(t.field.hasAttribute('data-open'), 'Now leaves the popup open');
+    t.field.setAttribute('data-date-part', '2026-12-17');
+    pick(t, 0, 1);
+    assert.equal(t.text.textContent, `2026-12-17 ${numberedLabel(1)}:${numberedLabel(selected[1])}:${numberedLabel(selected[2])}`);
+});
+
+test('the pickers are a trigger and a popup of a calendar and a time panel, and the time panel numbers its three columns', () => {
+    const date = get('antd-date-picker'), time = get('antd-time-picker'), panel = get('antd-time-panel');
+    for (const id of ['antd-time-option', 'antd-time-panel', 'antd-date-picker', 'antd-time-picker']) assert.deepEqual(validateTemplateSchema(get(id)), [], id);
+    assert.deepEqual(date.press, [{ slot: 'trigger', toggleState: 'open' }]);
+    assert.deepEqual(date.popups, [{ slot: 'popupContent', state: 'open' }]);
+    assert.deepEqual(date.slots[0].accepts, ['antd-calendar', 'antd-time-panel']);
+    assert.deepEqual(time.slots[0].accepts, ['antd-time-panel']);
+    assert.equal(date.icons[0].role, 'calendar');
+    assert.equal(time.icons[0].role, 'clock');
+    assert.deepEqual(panel.slots.slice(0, 3).map(x => [x.count, x.numbered.pad]), [['hours', 2], ['minutes', 2], ['seconds', 2]]);
+    assert.deepEqual([panel.props.hours.default, panel.props.minutes.default, panel.props.seconds.default], [24, 60, 60]);
+    assert.deepEqual(templateDependencies(date, [...TEMPLATES.values()]).sort(), ['antd-calendar', 'antd-time-panel']);
+    assert.deepEqual(templateDependencies(panel, [...TEMPLATES.values()]).sort(), ['antd-time-option', 'button']);
+    assert.equal(panel.anatomy.find(x => x.id === 'hoursBox').clip, true);
+});
+
+test('a Date Picker draws its trigger text and the popup for the Play marks', () => {
+    const root = playRootOf(get('antd-date-picker'), {}).root.attrs;
+    assert.equal(root['data-date-text'], 'antd-date-picker-triggerText');
+    const panel = playRootOf(get('antd-time-panel'), {}).root.attrs;
+    assert.equal(panel['data-time-cols'], 'antd-time-panel-hoursBox,antd-time-panel-minutesBox,antd-time-panel-secondsBox');
+    assert.equal(panel['data-time-actions'], 'antd-time-panel-actionsBox');
+    const cell = playRootOf(get('antd-day-cell'), { value: '2026-12-17' }).root.attrs;
+    assert.equal(cell['data-value'], '2026-12-17');
 });

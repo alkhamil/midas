@@ -19,7 +19,7 @@ import { kv, settings as localStore, projectStorage, auth, getSignedInUser, libr
 import { VAR_TYPES } from './varTypes.js';
 import { boot } from '../boot.js';
 import { AtlasPacker, marginFor, planLayer, resolveTileSet, placeInAtlas, tileQuad, fullQuad, hasDrawableArea, snapQuad, edgePadding, rasterMargin, placeQuad } from './atlasPacker.js';
-import { statusesByIndex, filledByValue, ratioPx, calendarCells, calendarTitle } from '@midas/builder-core';
+import { statusesByIndex, filledByValue, ratioPx, calendarCells, calendarTitle, numberedLabel } from '@midas/builder-core';
 import { gridColumnsOf, colSpanOf, colSpanPatch, gridPlacement, gridColumnWidth, gridSpanWidth, GRID_COLUMNS } from '@midas/builder-core';
 import { commitAffectsComponents, layerFlagsOf, snapshotPageOf, isLibraryPage, persistedPages, persistedDocumentOf, libraryVariablesOf, legacyLibraryProblem } from '@midas/builder-core';
 import { boundsIn, descendantsOf, effectBleed, planRasterRoots } from './rasterRoutes.js';
@@ -11391,6 +11391,16 @@ function syncCount(inst, template) {
         const { add, remove } = countPlan(items().length, wanted);
         for (let k = 0; k < add; k++) seedSlot(inst, layer, def);
         for (let k = 0; k < remove; k++) doc.remove([items().at(-1).id]);
+        if (def.numbered !== undefined) items().forEach((item, i) => {
+            const comp = componentById(item.sourceId), text = numberedLabel(i, def.numbered.pad);
+            let changed = false;
+            for (const prop of ['label', 'value']) {
+                if (item.behavior?.props?.[prop] === text) continue;
+                item.behavior = setInstanceValue(item, comp, prop, text);
+                changed = true;
+            }
+            if (changed) { doc.touch(item); syncInstance(item); }
+        });
         if (def.window === undefined) continue;
         const page = clampPage(total, values[def.window.page]), slots = pageWindowOf(total, page);
         items().forEach((item, i) => {
