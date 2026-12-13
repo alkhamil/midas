@@ -4129,6 +4129,36 @@
         ]
       },
       {
+        "id": "mo-c0",
+        "name": "Motion Duration",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
+      },
+      {
+        "id": "mo-c1",
+        "name": "Motion Easing",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
+      },
+      {
+        "id": "mo-c2",
+        "name": "Z-index",
+        "modes": [
+          {
+            "id": "base",
+            "name": "Base"
+          }
+        ]
+      },
+      {
         "id": "c-input-variant",
         "name": "Input Variant",
         "modes": [
@@ -5218,6 +5248,81 @@
         }
       },
       {
+        "id": "tp-text/xs-medium",
+        "name": "text/xs-medium",
+        "type": "typography",
+        "collectionId": "c-primitives",
+        "values": {
+          "base": {
+            "fontFamily": "Inter",
+            "fontSize": 10,
+            "fontWeight": "Medium",
+            "lineHeight": 12,
+            "letterSpacing": 0
+          }
+        }
+      },
+      {
+        "id": "tp-text/sm-medium",
+        "name": "text/sm-medium",
+        "type": "typography",
+        "collectionId": "c-primitives",
+        "values": {
+          "base": {
+            "fontFamily": "Inter",
+            "fontSize": 12,
+            "fontWeight": "Medium",
+            "lineHeight": 16,
+            "letterSpacing": 0
+          }
+        }
+      },
+      {
+        "id": "tp-text/base-medium",
+        "name": "text/base-medium",
+        "type": "typography",
+        "collectionId": "c-primitives",
+        "values": {
+          "base": {
+            "fontFamily": "Inter",
+            "fontSize": 14,
+            "fontWeight": "Medium",
+            "lineHeight": 20,
+            "letterSpacing": 0
+          }
+        }
+      },
+      {
+        "id": "tp-text/lg-medium",
+        "name": "text/lg-medium",
+        "type": "typography",
+        "collectionId": "c-primitives",
+        "values": {
+          "base": {
+            "fontFamily": "Inter",
+            "fontSize": 16,
+            "fontWeight": "Medium",
+            "lineHeight": 24,
+            "letterSpacing": 0
+          }
+        }
+      },
+      {
+        "id": "tp-text/xl-medium",
+        "name": "text/xl-medium",
+        "type": "typography",
+        "collectionId": "c-primitives",
+        "values": {
+          "base": {
+            "fontFamily": "Inter",
+            "fontSize": 20,
+            "fontWeight": "Medium",
+            "lineHeight": 28,
+            "letterSpacing": 0
+          }
+        }
+      },
+      {
         "id": "ts-textXs",
         "name": "textXs",
         "type": "typography",
@@ -5379,6 +5484,61 @@
         "values": {
           "base": {
             "alias": "tp-text/xl-strong"
+          }
+        }
+      },
+      {
+        "id": "ts-textXsMedium",
+        "name": "textXsMedium",
+        "type": "typography",
+        "collectionId": "c-semantic",
+        "values": {
+          "base": {
+            "alias": "tp-text/xs-medium"
+          }
+        }
+      },
+      {
+        "id": "ts-textSmMedium",
+        "name": "textSmMedium",
+        "type": "typography",
+        "collectionId": "c-semantic",
+        "values": {
+          "base": {
+            "alias": "tp-text/sm-medium"
+          }
+        }
+      },
+      {
+        "id": "ts-textBaseMedium",
+        "name": "textBaseMedium",
+        "type": "typography",
+        "collectionId": "c-semantic",
+        "values": {
+          "base": {
+            "alias": "tp-text/base-medium"
+          }
+        }
+      },
+      {
+        "id": "ts-textLgMedium",
+        "name": "textLgMedium",
+        "type": "typography",
+        "collectionId": "c-semantic",
+        "values": {
+          "base": {
+            "alias": "tp-text/lg-medium"
+          }
+        }
+      },
+      {
+        "id": "ts-textXlMedium",
+        "name": "textXlMedium",
+        "type": "typography",
+        "collectionId": "c-semantic",
+        "values": {
+          "base": {
+            "alias": "tp-text/xl-medium"
           }
         }
       },
@@ -6285,6 +6445,114 @@
           "link": {
             "alias": "c-color-text"
           }
+        }
+      },
+      {
+        "id": "mo-duration-fast",
+        "name": "duration-fast",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 100
+        }
+      },
+      {
+        "id": "mo-duration-base",
+        "name": "duration-base",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 200
+        }
+      },
+      {
+        "id": "mo-duration-slow",
+        "name": "duration-slow",
+        "type": "number",
+        "collectionId": "mo-c0",
+        "values": {
+          "base": 300
+        }
+      },
+      {
+        "id": "mo-easing-out",
+        "name": "easing-out",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "cubic-bezier(0.215, 0.61, 0.355, 1)"
+        }
+      },
+      {
+        "id": "mo-easing-in-out",
+        "name": "easing-in-out",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "cubic-bezier(0.645, 0.045, 0.355, 1)"
+        }
+      },
+      {
+        "id": "mo-easing-linear",
+        "name": "easing-linear",
+        "type": "string",
+        "collectionId": "mo-c1",
+        "values": {
+          "base": "linear"
+        }
+      },
+      {
+        "id": "mo-z-dropdown",
+        "name": "z-dropdown",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1000
+        }
+      },
+      {
+        "id": "mo-z-popover",
+        "name": "z-popover",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1010
+        }
+      },
+      {
+        "id": "mo-z-drawer",
+        "name": "z-drawer",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1020
+        }
+      },
+      {
+        "id": "mo-z-modal",
+        "name": "z-modal",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1030
+        }
+      },
+      {
+        "id": "mo-z-toast",
+        "name": "z-toast",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1040
+        }
+      },
+      {
+        "id": "mo-z-tooltip",
+        "name": "z-tooltip",
+        "type": "number",
+        "collectionId": "mo-c2",
+        "values": {
+          "base": 1050
         }
       },
       {

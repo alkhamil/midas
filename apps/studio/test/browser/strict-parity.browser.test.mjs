@@ -44,7 +44,7 @@ test('a created Button and Input measure the same on the canvas and in Play at e
     const report = [];
     const failures = [];
     for (const templateId of ['button', 'input']) {
-        const id = await templateAlone(page, templateId, { name: templateId });
+        const id = await templateAlone(page, templateId, { name: templateId === 'input' ? 'Input' : 'Button' });
         const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
         const sizeColl = master.behavior.variables.size;
         const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);
@@ -58,7 +58,7 @@ test('a created Button and Input measure the same on the canvas and in Play at e
                 const label = `${templateId} ${mode.name} ${state.name}`;
                 const pair = `pair-${templateId}-${mode.name.toLowerCase()}-${state.name.toLowerCase()}`;
                 // An Input's outline is transparent at rest (outline-color is 0% in every mode, AGENTS.md), so there is no outline to find at rest.
-                const m = await measurePair(page, browser, id, label, pair, { tolerance: LOOSE_PX, rootTolerance: LOOSE_PX, outline: templateId !== 'input', outlineFromBox: true });
+                const m = await measurePair(page, browser, id, label, pair, { tolerance: LOOSE_PX, rootTolerance: LOOSE_PX, outline: templateId !== 'input', outlineFromBox: true, playMode: 'actual-size' });
                 failures.push(...m.failures);
                 // The empty Input draws its root and its placeholder, once each: a second placeholder layer is a failure.
                 if (m.rows && state.name === 'placeholder' && m.rows.map(r => r.name).join(',') !== 'Input,placeholder') failures.push(`${label}: the empty input draws ${m.rows.map(r => r.name).join(', ')}, not the root and its placeholder once`);
