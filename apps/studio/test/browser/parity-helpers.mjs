@@ -63,6 +63,33 @@ export async function createFromPanel(page, templateId) {
     }, templateId);
 }
 
+/**
+ * One template's master built alone (a frame made a component, its template applied, Auto Fix until nothing is left, no Generate Design System: that
+ * builds every template and is the slow part of a test), then instantiated. Returns the instance's id.
+ */
+export async function templateAlone(page, templateId, { name = templateId, w = 40, h = 40 } = {}) {
+    const master = await page.evaluate(({ name, w, h }) => { const n = window.midas.createAtCenter('frame', { name, w, h }); window.midas.select([n.id]); return n.id; }, { name, w, h });
+    await page.locator('#inspector-tab-behavior').click();
+    await page.locator('[data-bp="frame-template"]').selectOption(templateId);
+    await page.keyboard.press('Control+Alt+k');
+    await settle(page, 4);
+    for (let run = 0; run < 3; run++) {
+        await page.evaluate(id => window.midas.select([id]), master);
+        await page.locator('#inspector-tab-behavior').click();
+        // Auto Fix is shown only while something is fixable: once nothing is left, the loop ends.
+        if (!(await page.locator('[data-bp-action="auto-fix"]').count())) break;
+        await page.locator('[data-bp-action="auto-fix"]').click();
+        await settle(page, 4);
+        for (let step = 0; step < 2; step++) {
+            const dialog = page.locator('.mc-btn.primary');
+            if (await dialog.count()) { await dialog.first().click(); await settle(page, 4); }
+        }
+    }
+    await page.evaluate(id => window.midas.instantiate(id), master);
+    await settle(page, 4);
+    return page.evaluate(id => window.midas.doc.data.pages.flatMap(p => p.nodes).find(n => n.isInstance && n.sourceId === id)?.id, master);
+}
+
 /** Sets a prop in the Behavior tab: a checkbox for a boolean, a text field for the value. */
 export async function setProp(page, name, value) {
     await page.locator('#inspector-tab-behavior').click();
@@ -115,7 +142,7 @@ export const canvasTree = (page, rootId) => page.evaluate(rootId => {
  * Opens Play on the instance (selected), measures its elements relative to its root, saves a screenshot of the root's Play element to
  * `name`, and closes Play. Animations are read at rest.
  */
-export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff', pad = PAD) {
+export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff', pad = PAD, mode = 'responsive') {
     await page.evaluate(id => window.midas.select([id]), rootId);
     await page.locator('#play').click();
     await page.waitForSelector('.play-overlay');
@@ -128,9 +155,9 @@ export async function playTree(page, rootId, name, clipSize = null, background =
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
     }, background);
-    await page.locator('.play-overlay [data-mode="responsive"]').click();
+    await page.locator(`.play-overlay [data-mode="${mode}"]`).click();
     // The view menu stays open after a choice, and its panel would sit on the shot: Esc closes an open menu first (prototype-spec.md).
-    if (await page.locator('.play-overlay [data-mode="responsive"]').isVisible()) await page.keyboard.press('Escape');
+    if (await page.locator(`.play-overlay [data-mode="${mode}"]`).isVisible()) await page.keyboard.press('Escape');
     // The top bar (the file name) shows over the frame until a click triggers nothing: a click on empty viewport hides it, or it covers the component.
     const centre = await page.locator('.play-overlay .play-viewport').boundingBox();
     await page.mouse.click(centre.x + centre.width / 2, centre.y + centre.height / 2);
@@ -222,7 +249,7 @@ async function placeholderRects(page, rootId, pad) {
     }, [rootId, pad]);
 }
 
-export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false } = {}) {
+export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false, playMode = 'responsive' } = {}) {
     await page.evaluate(() => window.midas.select([]));
     await page.mouse.move(2, 2);
     await settle(page, 3);
@@ -232,7 +259,7 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     // component's ink, not two different backgrounds.
     const background = matchBackdrop ? await cornerColour(browser, canvasShot.file) : '#ffffff';
     // The canvas sets the crop size: both shots are the same size, so a width that rounds across a whole pixel cannot differ between them.
-    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background, CROP_PAD);
+    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background, CROP_PAD, playMode);
     if (!play) return { failures: [label + ': Play draws no component'] };
     const { rows, unmapped } = compare(canvas, play);
     const ignore = await placeholderRects(page, id, CROP_PAD);

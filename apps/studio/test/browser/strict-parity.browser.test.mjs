@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ARTIFACTS, edgeCheck, ensureDevServers, openImportedFile, pixelDiff, shotNode, launchBrowser } from './harness.mjs';
-import { FIXTURE, PAD, createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { FIXTURE, PAD, isolatedStage, measurePair, setProp, templateAlone } from './parity-helpers.mjs';
 
 const LOOSE_PX = 0.5;
 
@@ -44,7 +44,7 @@ test('a created Button and Input measure the same on the canvas and in Play at e
     const report = [];
     const failures = [];
     for (const templateId of ['button', 'input']) {
-        const id = await createFromPanel(page, templateId);
+        const id = await templateAlone(page, templateId, { name: templateId });
         const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
         const sizeColl = master.behavior.variables.size;
         const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);
@@ -61,7 +61,7 @@ test('a created Button and Input measure the same on the canvas and in Play at e
                 const m = await measurePair(page, browser, id, label, pair, { tolerance: LOOSE_PX, rootTolerance: LOOSE_PX, outline: templateId !== 'input', outlineFromBox: true });
                 failures.push(...m.failures);
                 // The empty Input draws its root and its placeholder, once each: a second placeholder layer is a failure.
-                if (state.name === 'placeholder' && m.rows.map(r => r.name).join(',') !== 'Input,placeholder') failures.push(`${label}: the empty input draws ${m.rows.map(r => r.name).join(', ')}, not the root and its placeholder once`);
+                if (m.rows && state.name === 'placeholder' && m.rows.map(r => r.name).join(',') !== 'Input,placeholder') failures.push(`${label}: the empty input draws ${m.rows.map(r => r.name).join(', ')}, not the root and its placeholder once`);
                 if (m.rows) report.push({ label, rows: m.rows, unmapped: m.unmapped, diff: m.diff, edges: m.edges });
             }
             // Back to the rest state before the next Size mode, so each mode starts from the same props.

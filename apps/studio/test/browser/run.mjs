@@ -16,5 +16,7 @@ const files = rest.filter(a => a.endsWith('.mjs')).map(f => resolve(process.cwd(
 const flags = rest.filter(a => !a.endsWith('.mjs'));
 const targets = files.length ? files : readdirSync(here).filter(f => f.endsWith('.browser.test.mjs')).map(f => join(here, f));
 const env = { ...process.env, MIDAS_STUDIO: dev ? 'dev' : 'preview', ...(noBuild ? { MIDAS_SKIP_BUILD: '1' } : {}) };
-const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', `--test-global-setup=${join(here, 'global-setup.mjs')}`, ...flags, ...targets], { stdio: 'inherit', env });
+// A test that waits on a step with no timeout hangs the run: each test gets a limit unless the caller names one.
+const timeout = flags.some(f => f.startsWith('--test-timeout')) ? [] : ['--test-timeout=600000'];
+const r = spawnSync(process.execPath, ['--test', '--test-concurrency=1', ...timeout, `--test-global-setup=${join(here, 'global-setup.mjs')}`, ...flags, ...targets], { stdio: 'inherit', env });
 process.exit(r.status ?? 1);

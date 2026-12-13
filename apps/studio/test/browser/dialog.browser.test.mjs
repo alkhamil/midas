@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { isolatedStage, measurePair, setProp, templateAlone } from './parity-helpers.mjs';
 
 // Play clips the bottom of the frame at the dialog, so the frame gets room below it.
 async function frameWithRoom(page, id, room) {
@@ -16,8 +16,8 @@ async function frameWithRoom(page, id, room) {
     await page.evaluate(fid => window.midas.select([fid]), frameId);
     const h = await page.evaluate(fid => window.midas.doc.get(fid).h, frameId);
     await page.evaluate(v => window.midas.setProperty('h', v), h + room);
-    await page.locator('[data-inspector-tab="prototype"]').click();
-    await page.selectOption('[data-pt-overflow]', 'vertical');
+    // The Scroll behavior control is only drawn for a frame, not an instance: the frame's overflow is written directly.
+    await page.evaluate(fid => { const n = window.midas.doc.get(fid); n.prototype = { ...n.prototype, overflow: 'vertical' }; window.midas.doc.touch(n); }, frameId);
     await settle(page, 4);
     await page.evaluate(id => window.midas.select([id]), id);
 }
@@ -41,7 +41,7 @@ test('a created Dialog measures the same on the canvas and in Play at every Size
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'antd-dialog.midas' }));
 
-    const id = await createFromPanel(page, 'antd-dialog');
+    const id = await templateAlone(page, 'antd-dialog', { name: 'Dialog' });
     await frameWithRoom(page, id, 200);
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
@@ -49,6 +49,7 @@ test('a created Dialog measures the same on the canvas and in Play at every Size
 
     const failures = [];
     for (const states of [STATES, [NO_FOOTER]]) for (const mode of modes) {
+        console.log(`[dialog] ${new Date().toISOString()} size ${mode.name}`);
         await page.locator('[data-inspector-tab="design"]').click();
         await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
         await page.evaluate(() => document.fonts.ready);
@@ -57,7 +58,8 @@ test('a created Dialog measures the same on the canvas and in Play at every Size
             for (const [name, value] of Object.entries(state.props)) await setProp(page, name, value);
             const label = `antd-dialog ${mode.name} ${state.name}`;
             const pair = `pair-antd-dialog-${mode.name.toLowerCase()}-${state.name}`;
-            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true });
+            // Actual size: a top-level frame is the window in Responsive, which stretched the Dialog to 1400 x 900. The Dialog keeps its own size here.
+            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, playMode: 'actual-size' });
             failures.push(...m.failures);
         }
     }
