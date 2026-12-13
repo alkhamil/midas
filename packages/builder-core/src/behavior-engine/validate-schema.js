@@ -622,6 +622,7 @@ function slotProblems(schema, templateIds, schemas) {
         if (slot.fillBy !== undefined) {
             const fb = slot.fillBy;
             if (!isPlainObject(fb) || schema.props?.[fb.value]?.type !== 'number' || schema.props?.[fb.value]?.source !== 'literal' || !isName(fb.prop)) out.push(`${tag} fillBy must name a number prop of the owner as value and the item's boolean prop`);
+            else if (fb.readOnly !== undefined && props[fb.readOnly]?.type !== 'boolean') out.push(`${tag} fillBy readOnly must name a boolean prop`);
             if (slot.box === undefined) out.push(`${tag} fillBy needs a box: the fill follows the items' place`);
         }
         // Mirror: the owner's text shows the label of the selected item (a Select's trigger); it needs the selection and an anatomy text to write.

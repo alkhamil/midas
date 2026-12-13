@@ -371,6 +371,13 @@ function renderTemplate(n, template, parent, scope) {
         if (entry.initial !== undefined && props[entry.initial] === true) attrs[localAttrOf(entry.toggleState)] = true;
         if (entry.exclusive !== undefined && props[entry.exclusive] === true) attrs['data-press-exclusive'] = localAttrOf(entry.toggleState);
     }
+    // A slider: the root says the scale, the values and the classes of its four layers, and is focusable (slider-play.js).
+    if (template.slider) {
+        const sl = template.slider, st = template.slider.parts.map(p => `${template.id}-${p}`);
+        Object.assign(attrs, { 'data-slider': '', 'data-slider-min': String(props[sl.min]), 'data-slider-max': String(props[sl.max]), 'data-slider-step': String(props[sl.step]), 'data-slider-value': String(props[sl.value]), 'data-slider-start': String(props[sl.start]), 'data-slider-parts': st.join(','), 'aria-valuemin': String(props[sl.min]), 'aria-valuemax': String(props[sl.max]), 'aria-valuenow': String(props[sl.value]) });
+        if (props[sl.range] === true) attrs['data-slider-range'] = '';
+        if (!attrs.disabled) attrs.tabindex = '0';
+    }
     // A picker's trigger text (the class Play writes the chosen date and time into), and a time panel's columns and actions (time-play.js).
     if (template.dateField) attrs['data-date-text'] = `${template.id}-${template.dateField.text}`;
     if (template.timePanel) Object.assign(attrs, { 'data-time-cols': template.timePanel.columns.map(c => `${template.id}-${c}`).join(','), 'data-time-actions': `${template.id}-${template.timePanel.actions}` });
@@ -571,6 +578,9 @@ function renderTemplate(n, template, parent, scope) {
         const mirrored = (template.slots ?? []).find(s => s.mirror !== undefined && s.box === slot.id);
         // A popup box's options take focus by script (the arrows), not in the tab order: tabindex -1 (popup.js).
         const popupAttrs = popupAttrsOf(template, slot.id);
+        // A fill box (a rating's stars) says the attribute of its items' filled state while it is not read only: a click fills up to the item (fill-play.js).
+        const fillSlot = (template.slots ?? []).find(s => s.fillBy !== undefined && s.box === slot.id);
+        if (fillSlot && props[fillSlot.fillBy.readOnly] !== true) popupAttrs['data-fill-by'] = `data-${fillSlot.fillBy.prop.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`;
         if (Object.keys(popupAttrs).length) for (const child of inner) if (child.attrs?.['data-toggle'] !== undefined) child.attrs.tabindex = '-1';
         const el = { tag: listBox ? 'ol' : 'div', nodeId: group?.id, attrs: { class: `${template.id}-${slot.id}`, ...groupPressAttrsOf(template, slot.id), ...(windowed ? windowAttrsOf(windowed, props) : {}), ...(mirrored ? mirrorAttrsOf(mirrored) : {}), ...popupAttrs }, style: pic, children: windowed ? indexed(inner) : inner };
         // A container that turns (the Spin's dot holder) turns as a whole in Play: its own spin, so its dots keep their place.

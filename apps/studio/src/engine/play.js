@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, applyFill, startSliderDrag, sliderKey, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -583,6 +583,8 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         e.stopPropagation();
         // A shown popup takes its keys first: Escape closes it, the arrows and Enter move and pick (see popup.js).
         if (popupKey(overlay, e.key, e.target)) { e.preventDefault(); return; }
+        // A focused slider steps with the arrows, Page Up and Down, Home and End.
+        if (sliderKey(e.target, e.key, e.shiftKey)) { e.preventDefault(); return; }
         if (e.key === 'Shift') overlay.classList.add('hotspots-held');
         if (e.key === 'Escape') {
             // An open dialog that takes Escape closes first; Play closes only when nothing was dismissed.
@@ -638,6 +640,8 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         applyCalendar(e.target);
         // A time panel's options and actions write the time into its field (see time-play.js).
         applyTime(e.target);
+        // A rating's stars fill up to the one clicked (see fill-play.js).
+        applyFill(e.target);
         // A number of a windowed page list sets the page and re-labels the list (see window.js).
         applyWindowPick(e.target);
         // A click on the padding of a text box focuses its field, so the whole box acts as the field (see forwardFocus).
@@ -679,6 +683,19 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         if (!drag) return;
         e.preventDefault();
         const move = m => drag.move(m.clientY / k);
+        const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', move);
+        window.addEventListener('pointerup', up);
+    });
+    // A slider's rail drags its value: the rail, the thumbs and the pointer are all measured in client px, so the stage's scale does not matter.
+    overlay.addEventListener('pointerdown', e => {
+        const root = e.target.closest?.('[data-slider]');
+        if (!root) return;
+        const drag = startSliderDrag(e.target, e.clientX);
+        if (!drag) return;
+        e.preventDefault();
+        root.focus?.();
+        const move = m => drag.move(m.clientX);
         const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);

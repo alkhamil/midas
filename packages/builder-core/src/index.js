@@ -66,6 +66,8 @@ export * from './prototype/overlay-place.js';
 export * from './prototype/press.js';
 export * from './prototype/popup.js';
 export * from './prototype/calendar-play.js';
+export * from './prototype/fill-play.js';
+export * from './prototype/slider-play.js';
 export * from './prototype/date-field.js';
 export * from './prototype/time-play.js';
 export * from './prototype/window.js';

@@ -3,7 +3,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder } from './size-modes.js';
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Rating (Modula WDS rating): a row of Rating Star instances, `max` of them (a count box: no Plus), the first `value` filled. Size sets the stars' size and the gap between
-// them; the stars take their own Size from the Rating's (seeded). Play and the export draw the value; clicking a star to set it is not built (a read-only rating).
+// them; the stars take their own Size from the Rating's (seeded). Play draws the value and a click on a star sets it (the last filled star clears it) unless Read only is on (fill-play.js); the export draws the value.
 
 /** @type {TemplateSchema} */
 export const RATING = {
@@ -21,13 +21,15 @@ export const RATING = {
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         value: { source: 'literal', type: 'number', default: 3 },
         max: { source: 'literal', type: 'number', default: 5 },
+        // Read only: the stars show the value and a click does nothing (Modula's rating without onChange).
+        readOnly: { source: 'literal', type: 'boolean', default: false },
     },
     slots: [
         {
             id: 'stars', name: 'Star', description: 'The stars of the row', holds: 'instance', accepts: ['antd-rating-star'], onlyAccepts: true, min: 1, showEmpty: true,
             layout: 'horizontal', box: 'starsBox', seed: [{ template: 'antd-rating-star', follow: { size: 'size' } }], count: 'max',
             // The first `value` stars are filled.
-            fillBy: { value: 'value', prop: 'filled' },
+            fillBy: { value: 'value', prop: 'filled', readOnly: 'readOnly' },
         },
     ],
     tokens: { fromSize: ['gap'] },

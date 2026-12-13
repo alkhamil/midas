@@ -26,7 +26,7 @@ test('every schema of the batch is valid', () => {
 test('the Rating holds `max` stars, the first `value` filled, and depends on the star', () => {
     const [stars] = get('antd-rating').slots;
     assert.equal(stars.count, 'max');
-    assert.deepEqual(stars.fillBy, { value: 'value', prop: 'filled' });
+    assert.deepEqual(stars.fillBy, { value: 'value', prop: 'filled', readOnly: 'readOnly' });
     assert.deepEqual(templateDependencies(get('antd-rating'), [...TEMPLATES.values()]), ['antd-rating-star']);
     assert.deepEqual(filledByValue(3, 5), [true, true, true, false, false]);
     assert.deepEqual(filledByValue(0, 3), [false, false, false]);
@@ -385,4 +385,108 @@ test('a Date Picker draws its trigger text and the popup for the Play marks', ()
     assert.equal(panel['data-time-actions'], 'antd-time-panel-actionsBox');
     const cell = playRootOf(get('antd-day-cell'), { value: '2026-12-17' }).root.attrs;
     assert.equal(cell['data-value'], '2026-12-17');
+});
+
+// ---- the parts that were open: rating clicks, slider drag and keys ----
+
+import { applyFill } from '../src/prototype/fill-play.js';
+import { sliderSnap, sliderValueAt, startSliderDrag, sliderKey } from '../src/prototype/slider-play.js';
+
+test('a click on a star fills the stars up to it, and a click on the last filled star clears them', () => {
+    const box = fakeEl('div', { 'data-fill-by': 'data-filled' });
+    const stars = Array.from({ length: 5 }, (_, i) => fakeEl('span', i < 3 ? { 'data-filled': '' } : {}, box));
+    const filled = () => stars.map(s => (s.hasAttribute('data-filled') ? 'F' : 'e')).join('');
+    assert.equal(applyFill(stars[4]), true);
+    assert.equal(filled(), 'FFFFF');
+    applyFill(stars[1]);
+    assert.equal(filled(), 'FFeee');
+    applyFill(stars[1]);
+    assert.equal(filled(), 'eeeee', 'the last filled star clears');
+    assert.equal(applyFill(fakeEl('div')), false);
+});
+
+test('the Rating is read only when its prop says so: the stars carry no fill attribute then', () => {
+    const on = playRootOf(get('antd-rating'), {}).root;
+    const box = n => (n.children ?? []).find(c => c.attrs?.['data-fill-by'] !== undefined || (c.children ?? []).some(x => x.attrs?.['data-fill-by'] !== undefined));
+    const has = tree => JSON.stringify(tree).includes('data-fill-by');
+    assert.ok(has(on), 'a rating takes a click');
+    assert.ok(!has(playRootOf(get('antd-rating'), { readOnly: true }).root), 'a read only rating does not');
+    assert.ok(box);
+});
+
+test('a slider value snaps to whole steps from the minimum, stays on the scale, and a drag reads the pointer along the room the thumbs leave', () => {
+    const scale = { min: 0, max: 100, step: 5 };
+    assert.equal(sliderSnap(0.42, scale), 40);
+    assert.equal(sliderSnap(0.43, scale), 45);
+    assert.equal(sliderSnap(2, scale), 100);
+    assert.equal(sliderSnap(-1, scale), 0);
+    assert.equal(sliderSnap(0.5, { min: 10, max: 20, step: 4 }), 14, 'steps count from the minimum');
+    assert.equal(sliderSnap(1, { min: 10, max: 19, step: 4 }), 18, 'the last whole step when the step does not divide the span');
+    // A 240 wide rail with a 20 thumb: the room is 220 and the first centre is 10 in.
+    assert.equal(sliderValueAt({ x: 10, left: 0, width: 240, thumb: 20, range: false, second: false, min: 0, max: 100, step: 1 }), 0);
+    assert.equal(sliderValueAt({ x: 120, left: 0, width: 240, thumb: 20, range: false, second: false, min: 0, max: 100, step: 1 }), 50);
+    assert.equal(sliderValueAt({ x: 230, left: 0, width: 240, thumb: 20, range: false, second: false, min: 0, max: 100, step: 1 }), 100);
+    assert.equal(sliderValueAt({ x: 30, left: 0, width: 240, thumb: 20, range: true, second: true, min: 0, max: 100, step: 1 }), 0, 'the second thumb of a range starts a thumb further');
+});
+
+/** A slider as Play draws it: the root with its attributes and four layers, measured by the rects given. */
+function playSlider(attrs = {}) {
+    const root = fakeEl('div', { 'data-slider': '', 'data-slider-min': '0', 'data-slider-max': '100', 'data-slider-step': '1', 'data-slider-value': '40', 'data-slider-start': '20', 'data-slider-parts': 'lead,first,fill,thumb', ...attrs });
+    root.getBoundingClientRect = () => ({ left: 0, width: 240 });
+    const mk = cls => { const el = fakeEl('div', {}, root, cls); el.getBoundingClientRect = () => ({ left: 0, width: 20 }); return el; };
+    return { root, lead: mk('lead'), first: mk('first'), fill: mk('fill'), thumb: mk('thumb') };
+}
+
+test('a drag on a slider sets the value and the fill width, and a disabled slider does not drag', () => {
+    const s = playSlider();
+    const drag = startSliderDrag(s.thumb, 120);
+    assert.equal(s.root.getAttribute('data-slider-value'), '50');
+    assert.equal(s.fill.style.width, '110px');
+    drag.move(230);
+    assert.equal(s.root.getAttribute('data-slider-value'), '100');
+    assert.equal(s.fill.style.width, '220px');
+    assert.equal(s.root.getAttribute('aria-valuenow'), '100');
+    assert.equal(startSliderDrag(playSlider({ 'aria-disabled': 'true' }).thumb, 100), null);
+    assert.equal(startSliderDrag(fakeEl('div'), 100), null);
+});
+
+test('a range drag moves the nearer thumb and never lets the first pass the second', () => {
+    const s = playSlider({ 'data-slider-range': '', 'data-slider-start': '20', 'data-slider-value': '60' });
+    s.first.getBoundingClientRect = () => ({ left: 40, width: 20 });
+    s.thumb.getBoundingClientRect = () => ({ left: 140, width: 20 });
+    const drag = startSliderDrag(s.root, 60);
+    assert.equal(s.root.getAttribute('data-slider-value'), '60', 'the first thumb is the nearer one');
+    assert.notEqual(s.root.getAttribute('data-slider-start'), '20');
+    drag.move(230);
+    assert.equal(s.root.getAttribute('data-slider-start'), '60', 'the first thumb stops at the second');
+});
+
+test('the keys step a slider, and Shift moves the first thumb of a range', () => {
+    const s = playSlider({ 'data-slider-step': '5' });
+    assert.equal(sliderKey(s.root, 'ArrowRight'), true);
+    assert.equal(s.root.getAttribute('data-slider-value'), '45');
+    sliderKey(s.root, 'PageUp');
+    assert.equal(s.root.getAttribute('data-slider-value'), '95');
+    sliderKey(s.root, 'ArrowUp');
+    sliderKey(s.root, 'ArrowUp');
+    assert.equal(s.root.getAttribute('data-slider-value'), '100');
+    sliderKey(s.root, 'Home');
+    assert.equal(s.root.getAttribute('data-slider-value'), '0');
+    sliderKey(s.root, 'End');
+    assert.equal(s.root.getAttribute('data-slider-value'), '100');
+    assert.equal(sliderKey(s.root, 'a'), false);
+    assert.equal(sliderKey(fakeEl('div'), 'ArrowRight'), false);
+    const r = playSlider({ 'data-slider-range': '', 'data-slider-step': '5' });
+    sliderKey(r.root, 'ArrowRight', true);
+    assert.equal(r.root.getAttribute('data-slider-start'), '25');
+    assert.equal(r.root.getAttribute('data-slider-value'), '40');
+});
+
+test('the Slider root says its scale to Play, with a step prop, and is focusable', () => {
+    const attrs = playRootOf(get('antd-slider'), { step: 5, value: 45 }).root.attrs;
+    assert.equal(attrs['data-slider-step'], '5');
+    assert.equal(attrs['data-slider-value'], '45');
+    assert.equal(attrs['data-slider-parts'], 'antd-slider-lead,antd-slider-thumbStart,antd-slider-fill,antd-slider-thumb');
+    assert.equal(attrs.tabindex, '0');
+    assert.ok(!('data-slider-range' in attrs));
 });
