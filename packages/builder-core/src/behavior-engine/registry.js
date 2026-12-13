@@ -26,6 +26,8 @@ import { SKELETON } from '../templates/skeleton.js';
 import { SEARCH } from '../templates/search.js';
 import { STATISTIC } from '../templates/statistic.js';
 import { LIST_ITEM } from '../templates/list-item.js';
+import { NAV_ITEM } from '../templates/nav-item.js';
+import { MENU } from '../templates/menu.js';
 import { RADIO_GROUP } from '../templates/radio-group.js';
 import { PAGINATION } from '../templates/pagination.js';
 import { PAGINATION_ITEM } from '../templates/pagination-item.js';
@@ -60,7 +62,7 @@ export function createTemplateRegistry(schemas) {
 }
 
 /** The templates the engine ships. */
-export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE]);
+export const BUILT_IN_TEMPLATES = createTemplateRegistry([BUTTON, INPUT, FORM_ITEM, LIST, ICON_BUTTON, CHECKBOX, SWITCH, RADIO, INPUTNUMBER, BADGE, TAG, DIVIDER, AVATAR, TEXT, TITLE, PARAGRAPH, LINK, ALERT, TOAST, CARD, DIALOG, SPIN, EMPTY, SEARCH, STATISTIC, LIST_ITEM, RADIO_GROUP, PAGINATION_ITEM, PAGINATION, SELECT_OPTION, SELECT, BREADCRUMB_ITEM, BREADCRUMB, TAB, TABS, TABLE_TOOLBAR, SKELETON, TABLE_CELL, TABLE_ROW, TABLE, NAV_ITEM, MENU]);
 
 /**
  * The registry every engine call reads: the built-in templates and the Custom templates of the open document (see custom-templates.js, which fills it).

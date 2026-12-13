@@ -43,6 +43,8 @@ const MODELS = {
     'antd-breadcrumb': generated('antd-breadcrumb'),
     'antd-tab': generated('antd-tab'),
     'antd-tabs': generated('antd-tabs'),
+    'antd-nav-item': generated('antd-nav-item'),
+    'antd-menu': generated('antd-menu'),
     'table-toolbar': generated('table-toolbar'),
     'antd-table-cell': generated('antd-table-cell'),
     'antd-table-row': generated('antd-table-row'),

@@ -39,7 +39,7 @@ Karena P0 belum selesai, Generate P1 Batch C dan semua P2 belum boleh dianggap b
 |---|---|---|
 | A statis | Button, Tag, Badge, Card, Alert, Avatar, Divider, Text, Title, Paragraph, Link, Empty, Skeleton, Spin | |
 | B form | Input, Checkbox, Radio, Switch, Select (dropdown lewat popup generik), FormItem (schema saja, tanpa validasi) | |
-| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb | Menu/SideNavbar, Layout, DropdownMenu |
+| C struktur | Table (parsial: sort di Play, Col, Size), Pagination, Tabs, Dialog, Breadcrumb, Menu (`antd-menu` + `antd-nav-item`, 2026-12-13) | Layout, DropdownMenu |
 
 ## Fase 0: Stabilisasi (sebelum component baru)
 
@@ -94,7 +94,7 @@ Per component, selesai kalau:
 
 Catatan: Input (batch 1) memenuhi semua item kode di atas. Item browser tetap terbuka untuk semua component.
 
-**Exit:** semua component P1 menurut `prioritas-p0-p3.md` §4.1 punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: Menu/SideNavbar, Layout, DropdownMenu, dan motion P0 (lihat bagian Prioritas di atas).
+**Exit:** semua component P1 menurut `prioritas-p0-p3.md` §4.1 punya template yang jalan di canvas, Play, dan codegen. **Belum terpenuhi**: Layout dan DropdownMenu (P0 selesai 2026-12-13).
 
 ---
 
