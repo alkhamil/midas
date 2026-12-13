@@ -11513,7 +11513,7 @@ function ellipsisLayer(def, template, values, layer) {
 }
 /** The box slots a new instance starts with (a List's first item): each gets its seeds, and its separators follow. Runs inside the edit. */
 function seedBoxes(inst, template) {
-    for (const def of (template.slots ?? []).filter(s => s.box !== undefined && s.seed?.length)) {
+    for (const def of (template.slots ?? []).filter(s => (s.box !== undefined || s.seedOnCreate === true) && s.seed?.length)) {
         const layer = slotLayerOf(inst, def.id);
         if (layer && !doc.children(layer.id).length) for (let k = 0; k < (def.start ?? 1); k++) seedSlot(inst, layer, def);
     }
@@ -11566,9 +11566,9 @@ function seedSlot(owner, layer, def) {
         seedBoxes(copies[0], template);
         syncPropagated(copies[0], template);
         if (def.box !== undefined && def.columns) matchColumns(owner, copies[0], def);
-        // A box that stacks its instances (a List's items) gives each one the box's width: set after the sync, which takes the master's hug.
+        // A box that stacks its instances (a List's items), or a vertical slot that asks (fillCounter), gives each one the holder's width: set after the sync, which takes the master's hug.
         // An override, as the slot's own fill is: the sync from the main component keeps it.
-        if (def.box !== undefined && layer.layout === 'vertical') { copies[0].layoutSizingH = 'fill'; copies[0].overrides = { ...(copies[0].overrides || {}), layoutSizingH: 'fill' }; doc.touch(copies[0]); }
+        if ((def.box !== undefined || def.fillCounter === true) && layer.layout === 'vertical') { copies[0].layoutSizingH = 'fill'; copies[0].overrides = { ...(copies[0].overrides || {}), layoutSizingH: 'fill' }; doc.touch(copies[0]); }
         // A content-share box (a Table Row's cells) fills its items: each takes its content and the free width in equal parts (see naturalOn).
         if (layer.contentShare === true) { copies[0].layoutSizingH = 'fill'; copies[0].overrides = { ...(copies[0].overrides || {}), layoutSizingH: 'fill' }; doc.touch(copies[0]); }
         // The instance now decides what this slot holds: a sync from the main component keeps what was put there.

@@ -43,7 +43,7 @@ Fase 5. Export (codegen)
 Fase 6. Parity browser
 - `grid-parity.browser.test.mjs`: canvas dan Play untuk frame 12 dan 4 kolom dengan span campuran, gerbang geometri 0,5px, `maskEdges` untuk teks.
 
-Sesudahnya: Layout (Header, Sider dengan Menu, Content sebagai grid, Footer) dibangun di atas grid ini.
+Sesudahnya: Layout (Header, Sider dengan Menu, Content sebagai grid, Footer) dibangun di atas grid ini (selesai 2026-12-13: `antd-layout` sebagai shell empat slot, `antd-header`, `antd-content` dengan kotak grid 12 kolom, `antd-footer`).
 
 ## 3. Keputusan (disetujui user, 2026-12-13)
 
