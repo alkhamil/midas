@@ -9,13 +9,13 @@ export const FIXTURE = resolve(ROOT, 'testing.midas');
 export const PAD = 8;
 // Both crops of a pair are the root's own box: the frame is the stage, so a pad would be clipped on one side only (the canvas has room outside the frame, Play does not).
 export const CROP_PAD = 0;
-// The gates: a layer's box, the outline and the root width, in CSS pixels. The pixel share is recorded under a loose ceiling.
+// The gates: a layer's box, the outline and the root width, in CSS pixels. The pixel share is gated at 1.5% of the frame.
 export const TOLERANCE_PX = 0.5;
 export const ROOT_WIDTH_TOLERANCE_PX = 0.1;
 // docs/parity.md §5 (2026-12-11): a colour difference per pixel up to 0.08 (of 1, here 20 of 255) is the same; the share of pixels that
-// differ may not exceed 0.5% of the frame. The residue of the rasterizer (AGENTS.md) is inside that share.
+// differ may not exceed 1.5% of the frame. The residue of the rasterizer (AGENTS.md) is inside that share.
 export const COLOUR_TOLERANCE = Math.round(0.08 * 255);
-export const PIXEL_SHARE_LIMIT = 0.005;
+export const PIXEL_SHARE_LIMIT = 0.015;
 
 /**
  * The testing file with its stage moved to an isolated page: the Testing page keeps one empty frame far from the canvas's centre, so

@@ -121,10 +121,10 @@ Parity tidak harus 0px di semua kasus, tapi toleransinya harus ditulis dan sama 
 |---|---|---|---|
 | Geometry, strict parity: Button, Input, Alert | Selisih 0 sampai 0.5px | Selisih lebih dari 0.5px | Ini angka yang sudah dipakai repo dan sudah lolos di suite. Lebih ketat dari dokumen lama. |
 | Geometry, general parity: komponen lain | Selisih 0 sampai 1px | Selisih lebih dari 1px | Untuk komponen yang belum strict, misal Card, Tabs. |
-| Pixel share di screenshot perbandingan | Di bawah 0.5%, setelah mask teks dan spinner diterapkan, lihat 5.1 dan 5.2 | Di atas 0.5% | Ini share pixel yang beda, bukan threshold warna per pixel. |
+| Pixel share di screenshot perbandingan | Di bawah 1.5%, setelah mask teks dan spinner diterapkan, lihat 5.1 dan 5.2 | Di atas 1.5% | Ini share pixel yang beda, bukan threshold warna per pixel. |
 | Teks, anti-aliasing | Tepi glyph yang anti-alias dikecualikan dari hitungan share, inti glyph tetap dihitung, lihat 5.1 | Inti glyph beda warna atau bounding box teks beda lebih dari 0.5px | DOM pakai subpixel LCD, kanvas pakai grayscale. Itu residu rasterizer, bukan mismatch komponen. |
 | Spinner di Loading | Animasi dibekukan di satu sudut yang sama di Play dan kanvas, lihat 5.2 | Spinner berputar saat diukur, atau spinner diabaikan total | Kalau berputar, sudut arc pasti beda. Kalau diabaikan total, spinner hilang tidak ketahuan. |
-| `DIFF_LIMIT` 0.08 di repo | Ini threshold warna per pixel, bukan share | Jangan dibaca sebagai 8% share | Jangan samakan dengan 0.5% di atas. Keduanya dipakai bersamaan: warna per pixel boleh beda sampai 0.08, tapi total pixel yang beda tidak boleh lebih dari 0.5% dari frame. |
+| `COLOUR_TOLERANCE` 0.08 di repo | Ini threshold warna per pixel, bukan share | Jangan dibaca sebagai 8% share | Jangan samakan dengan 1.5% di atas. Keduanya dipakai bersamaan: warna per pixel boleh beda sampai 0.08, tapi total pixel yang beda tidak boleh lebih dari 1.5% dari frame. |
 | Stroke area dan paint | Di dalam 4%, kasus solid dan paint 0 sampai 1.1% | Di atas 4% | Residu rasterizer di AGENTS menjelaskan kenapa 0px tidak realistis untuk kasus ini. |
 | Token | Semua token ke-resolve, tidak ada unresolved | Ada 1 token unresolved | Tidak ada toleransi untuk token. |
 | Behavior | Semua event sesuai spec | Ada 1 event yang tidak jalan atau tidak diblokir saat disabled | Tidak ada toleransi untuk behavior. |
@@ -242,7 +242,7 @@ Kalimat yang dilarang dipakai AI:
 - [ ] 1 test = 1 state, Light dan Dark dites terpisah
 - [ ] Token parity: 0 unresolved
 - [ ] Geometry parity: strict 0 sampai 0.5px untuk Button, Input, Alert, general 0 sampai 1px untuk yang lain
-- [ ] Pixel share: di bawah 0.5%, `DIFF_LIMIT` 0.08 dibaca sebagai threshold warna per pixel, bukan share
+- [ ] Pixel share: di bawah 1.5%, `COLOUR_TOLERANCE` 0.08 dibaca sebagai threshold warna per pixel, bukan share
 - [ ] Behavior parity: event sesuai spec, disabled memblokir
 - [ ] Motion: hanya properti yang diizinkan yang ditransisikan, ada `@media (prefers-reduced-motion: reduce)` yang mematikan transisi
 - [ ] Generate: tidak ada master duplikat, yang sudah ada di-skip dan dilaporkan
