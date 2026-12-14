@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
-import { ARTIFACTS, ROOT, ensureDevServers, openImportedFile, launchBrowser } from './harness.mjs';
-import { canvasTree, createFromPanel, isolatedStage, playTree, setProp, TOLERANCE_PX } from './parity-helpers.mjs';
+import { ARTIFACTS, ROOT, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
+import { canvasTree, isolatedStage, playTree, setProp, TOLERANCE_PX, templateAlone } from './parity-helpers.mjs';
 import { generateComponent } from '../../../../packages/builder-core/src/behavior-engine/codegen.js';
 import { resolveProps } from '../../../../packages/builder-core/src/behavior-engine/instance-props.js';
 import { TEMPLATES } from '../../../../packages/builder-core/src/behavior-engine/registry.js';
@@ -33,17 +33,21 @@ const masterData = (page, id) => page.evaluate(id => {
     const master = window.midas.doc.get(window.midas.doc.get(id).sourceId);
     const nodes = window.midas.doc.descendants(master.id);
     const instance = window.midas.doc.get(id);
-    return { master, nodes, variables: window.midas.doc.data.variables, binding: master.behavior, instanceModes: instance.varModes, instanceProps: instance.behavior.props };
+    // A mode the instance does not store is its collection's first mode (the canvas and Play read it the same way).
+    const first = Object.fromEntries(window.midas.doc.data.variables.collections.map(c => [c.id, c.modes[0]?.id]));
+    return { master, nodes, variables: window.midas.doc.data.variables, binding: master.behavior, instanceModes: { ...first, ...instance.varModes }, instanceProps: instance.behavior.props };
 }, id);
 
 /** Compiles the export's component and a small entry that renders it, into one browser script. */
-async function bundleExport(jsx, name) {
+async function bundleExport(jsx, name, ext = 'jsx') {
     mkdirSync(EXPORT_DIR, { recursive: true });
-    writeFileSync(resolve(EXPORT_DIR, `${name}.jsx`), jsx);
-    writeFileSync(resolve(EXPORT_DIR, 'entry.jsx'), `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { ${name} } from './${name}.jsx';\nwindow.renderExport = (props, host) => { createRoot(host).render(React.createElement(${name}, props)); };\n`);
+    writeFileSync(resolve(EXPORT_DIR, `${name}.${ext}`), jsx);
+    // A typed export imports its stylesheet; the test injects that stylesheet itself, so the import is an empty file here.
+    writeFileSync(resolve(EXPORT_DIR, `${name}.css`), '');
+    writeFileSync(resolve(EXPORT_DIR, 'entry.jsx'), `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { ${name} } from './${name}.${ext}';\nwindow.renderExport = (props, host) => { createRoot(host).render(React.createElement(${name}, props)); };\n`);
     const out = await build({
         entryPoints: [resolve(EXPORT_DIR, 'entry.jsx')],
-        bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic', loader: { '.jsx': 'jsx' },
+        bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic', loader: { '.jsx': 'jsx', '.tsx': 'tsx', '.css': 'empty' },
         define: { 'process.env.NODE_ENV': '"production"' }, absWorkingDir: ROOT,
     });
     return out.outputFiles[0].text;
@@ -79,11 +83,12 @@ test('the exported Input renders its input, clear and counter where Play draws t
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage());
-    const id = await createFromPanel(page, 'input');
+    const id = await templateAlone(page, 'input', { name: 'Input' });
     const data = await masterData(page, id);
     const template = TEMPLATES.get('input');
     const exported = generateComponent(template, data.binding, data.variables, 'Input', data.master, parent => data.nodes.filter(n => n.parentId === parent));
     assert.equal(exported.problems.length, 0, 'the Input exports without problems');
+    assert.match(exported.files['Input.css'], /@media \(prefers-reduced-motion: reduce\)[^]*transition: none/, 'the Input export turns its motion off under reduced motion');
     await page.addStyleTag({ content: exported.files['Input.css'] });
     await page.addScriptTag({ content: await bundleExport(exported.files['Input.jsx'], 'Input') });
 
@@ -99,7 +104,7 @@ test('the exported Input renders its input, clear and counter where Play draws t
             // Each state sets both limits (null when it has none), so one state's limits do not stay for the next.
             for (const [name, value] of Object.entries({ minLength: null, maxLength: null, ...state.props })) await setProp(page, name, value);
             const canvas = await canvasTree(page, id);
-            const play = await playTree(page, id, `export-${mode.name.toLowerCase()}-${state.name}`);
+            const play = await playTree(page, id, `export-${mode.name.toLowerCase()}-${state.name}`, null, '#ffffff', 0, 'actual-size');
             const ids = Object.fromEntries(canvas.map(n => [n.name, n]));
             // Play's single input carries the id of the layer it covers: the value layer while there is a value (a managed layer, made only then), else the
             // placeholder's (the empty state sets a placeholder text, so the placeholder layer shows and the input has a node to cover).
@@ -172,7 +177,7 @@ test('the exported Button draws its spinner, icon slots and label where Play dra
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage());
-    const id = await createFromPanel(page, 'button');
+    const id = await templateAlone(page, 'button', { name: 'Button' });
     const data = await masterData(page, id);
     const template = TEMPLATES.get('button');
     const exported = generateComponent(template, data.binding, data.variables, 'Button', data.master, parent => data.nodes.filter(n => n.parentId === parent));
@@ -192,7 +197,7 @@ test('the exported Button draws its spinner, icon slots and label where Play dra
             for (const [name, value] of Object.entries(state.props)) if (name !== 'iconPlacement') await setProp(page, name, value);
             await page.locator('[data-bp-prop="iconPlacement"]').first().selectOption(state.props.iconPlacement).catch(() => {});
             const canvas = await canvasTree(page, id);
-            const play = await playTree(page, id, `export-button-${mode.name.toLowerCase()}-${state.name}`);
+            const play = await playTree(page, id, `export-button-${mode.name.toLowerCase()}-${state.name}`, null, '#ffffff', 0, 'actual-size');
             const shown = Object.fromEntries(canvas.filter(n => n.shown).map(n => [n.name, n]));
             const label = `button ${mode.name} ${state.name}`;
             const props = {
@@ -220,4 +225,107 @@ test('the exported Button draws its spinner, icon slots and label where Play dra
     writeFileSync(resolve(ARTIFACTS, 'export-parity.json'), JSON.stringify(report, null, 2));
     assert.deepEqual(errors, [], 'console errors while rendering the export');
     assert.deepEqual(failures, [], 'the exported Button and Play differ');
+});
+
+// The Dialog: its exported component (typed, it has a slot) renders its header, title, close, description and footer where Play draws them.
+const DIALOG_STATES = [
+    { name: 'full', props: { title: 'Dialog title', closable: true, description: true, footer: true } },
+    { name: 'no-close', props: { title: 'Dialog title', closable: false, description: true, footer: true } },
+    { name: 'no-description', props: { title: 'Dialog title', closable: true, description: false, footer: true } },
+    { name: 'no-title', props: { title: '', closable: true, description: true, footer: true } },
+];
+
+/** The Dialog and its footer's Button, one browser script: the footer's children are the Button the instance holds (the export takes its content as children). */
+async function bundleDialogWithButton(dialogFile, buttonFile) {
+    mkdirSync(EXPORT_DIR, { recursive: true });
+    writeFileSync(resolve(EXPORT_DIR, 'Dialog.tsx'), dialogFile);
+    writeFileSync(resolve(EXPORT_DIR, 'Button.jsx'), buttonFile);
+    // Both stylesheets are injected by the test, so their imports are empty files here.
+    writeFileSync(resolve(EXPORT_DIR, 'Dialog.css'), '');
+    writeFileSync(resolve(EXPORT_DIR, 'Button.css'), '');
+    writeFileSync(resolve(EXPORT_DIR, 'entry.jsx'), `import React from 'react';\nimport { createRoot } from 'react-dom/client';\nimport { Dialog } from './Dialog.tsx';\nimport { Button } from './Button.jsx';\nwindow.renderExport = (props, host) => { createRoot(host).render(React.createElement(Dialog, props, React.createElement(Button, { label: 'OK', size: props.buttonSize, variant: props.buttonVariant, color: props.buttonColor }))); };\n`);
+    const out = await build({
+        entryPoints: [resolve(EXPORT_DIR, 'entry.jsx')],
+        bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic', loader: { '.jsx': 'jsx', '.tsx': 'tsx', '.css': 'empty' },
+        define: { 'process.env.NODE_ENV': '"production"' }, absWorkingDir: ROOT,
+    });
+    return out.outputFiles[0].text;
+}
+
+/** The Dialog's export, rendered: its root and the boxes of its parts, relative to the root (CSS px). */
+const renderDialogExport = (page, props) => page.evaluate(props => {
+    document.getElementById('export-host')?.remove();
+    const host = document.createElement('div');
+    host.id = 'export-host';
+    Object.assign(host.style, { position: 'fixed', left: '40px', top: '40px', zIndex: '10000', background: '#ffffff', padding: '0' });
+    document.body.append(host);
+    window.renderExport(props, host);
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => {
+        // The entrance (motion.enter) scales the root as it plays: its animations are finished first, as playTree does for Play.
+        document.getAnimations().forEach(anim => anim.cancel());
+        const root = host.querySelector('.antd-dialog');
+        const r0 = root.getBoundingClientRect();
+        const box = sel => { const el = root.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x - r0.x, y: r.y - r0.y, w: r.width, h: r.height }; };
+        resolve({ root: { w: r0.width, h: r0.height }, title: box('.antd-dialog-title'), close: box('.antd-dialog-close'), description: box('.antd-dialog-description'), footer: box('.antd-dialog-footer') });
+    })));
+}, props);
+
+test('the exported Dialog draws its title, close, description and footer where Play draws them, at every Size mode and state, within 0.5px', async t => {
+    const stop = await ensureDevServers();
+    t.after(stop);
+    const browser = await launchBrowser();
+    t.after(() => browser.close());
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'export-dialog.midas' }));
+    const id = await templateAlone(page, 'antd-dialog', { name: 'Dialog' });
+    // Play clips the bottom of the frame at the dialog: the frame gets room, its overflow is written directly (the Scroll control is a frame's only).
+    await page.evaluate(id => { let n = window.midas.doc.get(id); while (n.parentId) n = window.midas.doc.get(n.parentId); n.prototype = { ...n.prototype, overflow: 'vertical' }; window.midas.doc.touch(n); }, id);
+    const data = await masterData(page, id);
+    const template = TEMPLATES.get('antd-dialog');
+    const exported = generateComponent(template, data.binding, data.variables, 'Dialog', data.master, parent => data.nodes.filter(n => n.parentId === parent));
+    assert.equal(exported.problems.length, 0, 'the Dialog exports without problems');
+    assert.match(exported.files['Dialog.css'], /@media \(prefers-reduced-motion: reduce\)[^]*transition: none/, 'the Dialog export turns its motion off under reduced motion');
+    // The footer's Button: the master of the Button in the file (the one the Dialog's footer seeds), exported the same way.
+    const buttonId = await page.evaluate(() => window.midas.doc.data.pages.flatMap(p => p.nodes).find(n => n.component && n.behavior?.templateId === 'button')?.id);
+    assert.ok(buttonId, 'the file has a Button master for the footer');
+    const button = await page.evaluate(id => { const nodes = window.midas.doc.data.pages.flatMap(p => p.nodes); return { master: nodes.find(n => n.id === id), nodes, variables: window.midas.doc.data.variables }; }, buttonId);
+    const buttonExport = generateComponent(TEMPLATES.get('button'), button.master.behavior, button.variables, 'Button', button.master, parent => button.nodes.filter(n => n.parentId === parent));
+    assert.equal(buttonExport.problems.length, 0, 'the Button exports without problems');
+    assert.match(buttonExport.files['Button.css'], /@media \(prefers-reduced-motion: reduce\)[^]*transition: none/, 'the Button export turns its motion off under reduced motion');
+    await page.addStyleTag({ content: exported.files['Dialog.css'] });
+    await page.addStyleTag({ content: buttonExport.files['Button.css'] });
+    await page.addScriptTag({ content: await bundleDialogWithButton(exported.files['Dialog.tsx'], buttonExport.files['Button.jsx']) });
+    // The Button the footer holds: its own modes (the canvas and Play draw it at the Size it holds, not the Dialog's), else the collection's first.
+    const footerButton = await page.evaluate(buttonId => window.midas.doc.data.pages.flatMap(p => p.nodes).find(n => n.isInstance && n.sourceId === buttonId)?.varModes ?? {}, buttonId);
+    const buttonFirst = coll => button.variables.collections.find(c => c.id === coll)?.modes[0]?.id;
+    const buttonMode = coll => footerButton[coll] ?? buttonFirst(coll);
+
+    const sizeColl = data.binding.variables.size;
+    const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);
+    const failures = [];
+    for (const mode of modes) {
+        await page.locator('[data-inspector-tab="design"]').click();
+        await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
+        await settle(page, 6);
+        for (const state of DIALOG_STATES) {
+            for (const [name, value] of Object.entries(state.props)) await setProp(page, name, value);
+            const canvas = await canvasTree(page, id);
+            const play = await playTree(page, id, `export-dialog-${mode.name.toLowerCase()}-${state.name}`, null, '#ffffff', 0, 'actual-size');
+            const ids = Object.fromEntries(canvas.map(n => [n.name, n]));
+            const got = await renderDialogExport(page, { ...resolveProps(template, { ...data.instanceProps, ...state.props }), size: mode.id, buttonSize: buttonMode(button.master.behavior.variables.size), buttonVariant: buttonMode(button.master.behavior.variables.variant), buttonColor: buttonMode(button.master.behavior.variables.color) });
+            const label = `Dialog ${mode.name} ${state.name}`;
+            const rootDelta = Math.max(Math.abs(got.root.w - play.rootWidth), Math.abs(got.root.h - play.rootHeight));
+            if (rootDelta > TOLERANCE_PX) failures.push(`${label}: the exported root is ${rootDelta.toFixed(2)} px from Play's`);
+            const shown = { title: state.props.title !== '', close: state.props.closable, description: state.props.description, footer: state.props.footer };
+            for (const part of ['title', 'close', 'description', 'footer']) {
+                const p = ids[part] && play.boxes[ids[part].id];
+                const e = got[part];
+                if (!shown[part]) { if (e || p) failures.push(`${label}: ${part} is drawn while it is off`); continue; }
+                if (!p || !e) { failures.push(`${label}: ${part} is not on both`); continue; }
+                const d = Math.max(...['x', 'y', 'w', 'h'].map(k => Math.abs(e[k] - { x: p.dx, y: p.dy, w: p.w, h: p.h }[k])));
+                if (d > TOLERANCE_PX) failures.push(`${label}: the exported ${part} is ${d.toFixed(2)} px from Play's box`);
+            }
+        }
+    }
+    assert.deepEqual(errors, [], 'console errors while rendering the export');
+    assert.deepEqual(failures, [], 'the exported Dialog and Play differ');
 });
