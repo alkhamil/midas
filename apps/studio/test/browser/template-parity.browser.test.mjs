@@ -5,12 +5,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
-import { isolatedStage, measurePair, templateAlone } from './parity-helpers.mjs';
+import { isolatedStage, measurePair, setProp, templateAlone } from './parity-helpers.mjs';
 
 /** The components: the template, its name, and the masters it seeds (built first, so the seed finds them). */
 const CASES = [
-    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'], hover: true },
-    { name: 'Popover', id: 'antd-popover', deps: ['button'] },
+    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'], open: 'hover' },
+    { name: 'Popover', id: 'antd-popover', deps: ['button'], open: 'press', props: { placement: 'top' } },
     { name: 'Drawer', id: 'antd-drawer', deps: ['button'] },
     { name: 'Segmented', id: 'antd-segmented', deps: ['antd-segment'] },
     { name: 'Accordion', id: 'antd-accordion', deps: ['antd-accordion-item'] },
@@ -44,10 +44,15 @@ for (const c of CASES) {
         // The component sits in the middle of its frame, so Play's header does not cover it when the screenshot is taken.
         await page.evaluate(id => window.midas.transaction('Frame the component', () => {
             const doc = window.midas.doc; const inst = doc.get(id);
-            const w = Math.max(480, Math.round(inst.w) + 160), h = Math.max(360, Math.round(inst.h) + 160);
+            const w = Math.max(480, Math.round(inst.w) + 160), h = Math.max(360, Math.round(inst.h) + 480);
             const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false, visible: true });
             inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.refresh(); doc.touch(inst); // rebuilds the child index, as instantiate does
         }), id);
+        await settle(page, 4);
+        for (const [name, value] of Object.entries(c.props ?? {})) {
+            await page.evaluate(id => window.midas.select([id]), id);
+            await setProp(page, name, value);
+        }
         await settle(page, 4);
 
         const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
@@ -64,7 +69,7 @@ for (const c of CASES) {
             }
             const label = `${c.id} ${mode?.name ?? 'default'}`;
             const pair = `pair-${c.id}-${(mode?.name ?? 'default').toLowerCase()}`;
-            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, hover: c.hover === true });
+            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, open: c.open ?? null });
             failures.push(...m.failures);
         }
         assert.deepEqual(errors, [], 'console errors while measuring');

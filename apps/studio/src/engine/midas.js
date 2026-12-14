@@ -96,8 +96,9 @@ function placePopupBoxes(d) {
             if (!layer) continue;
             const placement = root.behavior.props?.[popup.placement] ?? template.props[popup.placement]?.default;
             const at = popupOffsetOf(placement, { w: root.w, h: root.h }, { w: layer.w, h: layer.h }, root.gap ?? 0);
-            if (at && (layer.layoutPositioning !== 'absolute' || layer.x !== at.x || layer.y !== at.y)) {
-                Object.assign(layer, { layoutPositioning: 'absolute', x: at.x, y: at.y });
+            // Out of the flow a box keeps its own size: a fill would have no parent to fill, so it hugs its content, as the popup does in Play.
+            if (at && (layer.layoutPositioning !== 'absolute' || layer.x !== at.x || layer.y !== at.y || layer.layoutSizingH !== 'hug' || layer.layoutSizingV !== 'hug')) {
+                Object.assign(layer, { layoutPositioning: 'absolute', x: at.x, y: at.y, layoutSizingH: 'hug', layoutSizingV: 'hug' });
                 d.touch(layer);
             }
             else if (!at && layer.layoutPositioning === 'absolute') {
