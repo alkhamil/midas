@@ -1075,7 +1075,8 @@ function listResetRules(template) {
     const reset = selector => `${selector} {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n`;
     // A root that is a list (Timeline, Stepper, Tree) keeps the browser's list indent (40px) unless reset: the canvas has none.
     const root = ['ol', 'ul'].includes(template.element?.tag) ? [reset(`.${template.id}`)] : [];
-    return [...root, ...(template.slots ?? []).filter(s => s.between && s.box !== undefined).map(s => reset(`.${template.id}-${s.box}`))];
+    // A list item is a flex box, so the browser's line strut (the inherited line height) does not make it taller than the layer inside it, as the canvas has it.
+    return [...root, ...(template.slots ?? []).filter(s => s.between && s.box !== undefined).flatMap(s => [reset(`.${template.id}-${s.box}`), `.${template.id}-${s.box} > li {\n  display: flex;\n}\n`])];
 }
 
 function cursorRules(template) {
