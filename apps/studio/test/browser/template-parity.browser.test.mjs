@@ -45,8 +45,8 @@ for (const c of CASES) {
         await page.evaluate(id => window.midas.transaction('Frame the component', () => {
             const doc = window.midas.doc; const inst = doc.get(id);
             const w = Math.max(480, Math.round(inst.w) + 160), h = Math.max(360, Math.round(inst.h) + 160);
-            const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false });
-            inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.touch(inst);
+            const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false, visible: true });
+            inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.refresh(); doc.touch(inst); // rebuilds the child index, as instantiate does
         }), id);
         await settle(page, 4);
 

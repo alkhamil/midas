@@ -1068,7 +1068,10 @@ function waveRules(template) {
  * @param {any} template
  */
 function listResetRules(template) {
-    return (template.slots ?? []).filter(s => s.between && s.box !== undefined).map(s => `.${template.id}-${s.box} {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n`);
+    const reset = selector => `${selector} {\n  list-style: none;\n  margin: 0;\n  padding: 0;\n}\n`;
+    // A root that is a list (Timeline, Stepper, Tree) keeps the browser's list indent (40px) unless reset: the canvas has none.
+    const root = ['ol', 'ul'].includes(template.element?.tag) ? [reset(`.${template.id}`)] : [];
+    return [...root, ...(template.slots ?? []).filter(s => s.between && s.box !== undefined).map(s => reset(`.${template.id}-${s.box}`))];
 }
 
 function cursorRules(template) {
