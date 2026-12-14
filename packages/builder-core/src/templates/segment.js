@@ -63,7 +63,8 @@ export const SEGMENT = {
     previewStates: {},
     statePseudo: { selected: '[data-selected]', disabled: ':disabled' },
     // A click selects this segment and deselects the others in its box.
-    toggle: { prop: 'selected', once: true, exclusive: true },
+    // glideFill: the raised fill travels from the segment it left to the one clicked (Play only).
+    toggle: { prop: 'selected', once: true, exclusive: true, glideFill: true },
     cursor: [{ value: 'pointer' }],
     parts: [],
     playOnly: [],

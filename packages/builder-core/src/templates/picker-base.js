@@ -30,7 +30,7 @@ export function pickerSchema({ id, name, placeholder, iconRole, iconLabel, accep
             { id: 'clearBox', kind: 'frame', parent: 'trigger', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', managed: true, shownWhen: { prop: 'clearable', is: true } },
             { id: 'clear', kind: 'icon', parent: 'clearBox', optional: true, managed: true },
             { id: 'icon', kind: 'icon', parent: 'trigger', managed: true, alwaysVisible: true },
-            { id: 'popupBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'start' },
+            { id: 'popupBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'start', startHidden: true },
         ],
         icons: [
             { slot: 'icon', component: 'icon', label: iconLabel, role: iconRole, tokens: ICON },
@@ -98,7 +98,6 @@ export function pickerSchema({ id, name, placeholder, iconRole, iconLabel, accep
         parts: [],
         playOnly: [],
         display: {
-            root: { gap: 'gap' },
             trigger: {
                 fill: 'bg', stroke: 'trigger-border', strokeWidth: 'borderWidth', strokeLeftWidth: 'borderLeftWidth', strokeTopWidth: 'borderTopWidth', strokeRightWidth: 'borderRightWidth', strokeBottomWidth: 'borderBottomWidth',
                 radius: 'radius', paddingX: 'paddingX', paddingY: 'paddingY', gap: 'gap',

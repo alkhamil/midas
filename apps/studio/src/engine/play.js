@@ -3,7 +3,7 @@
 // through the player, so the history stays consistent. Play reads the document and never writes it: the view settings live in the
 // browser (localStorage), not in the document. The chrome (top bar, bottom controls) hides on a click that triggers nothing, and
 // Ctrl+\ pins it hidden.
-import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, applyFill, startSliderDrag, sliderKey, calendarKey, applyClear, previewFill, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
+import { counterLabel, toDomTree, createPlayer, arrivalEffects, respond, playContext, eventFromDom, isDisabledTarget, transitionCss, timersFor, viewportLayout, chromeVisibility, stepFrame, counterText, resolveScalingMode, nextScalingMode, SCALING_MODES, showWave, flipToggle, applyPress, applyWindowPick, applyPageStep, applyMirror, dismissByKey, closeOnPick, closeOutsidePopups, hoverPopup, applyCalendar, applyTime, applyFill, startSliderDrag, sliderKey, calendarKey, applyClear, previewFill, popupKey, blurNumber, forwardFocus, startResizeDrag, strokeAreaAtSize, paintLayerOf, gradientRaster, overlayPlacement } from '@midas/builder-core';
 import { applyStyle } from './styleApply.js';
 
 /** Data URLs of the gradient rasters of angular and diamond strokes, by paint and size: the same paint at the same size is drawn once. */
@@ -303,7 +303,19 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         const key = `${frameId}|${JSON.stringify(state.overlays)}`;
         if (key === renderedOverlays) return;
         renderedOverlays = key;
-        for (const el of stage.querySelectorAll(':scope > .play-overlay-frame')) el.remove();
+        // An overlay the state no longer holds leaves with its exit when it holds a template that has one (a Dialog, a Drawer; a plain frame goes at once): the template roots that have it (`data-exit`) play it and the frame fades, then it is removed.
+        const stillOpen = new Set(state.overlays.map(o => o.frameId));
+        const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        for (const el of stage.querySelectorAll(':scope > .play-overlay-frame')) {
+            if (el.dataset.leaving) continue;
+            if (reduced || stillOpen.has(el.dataset.frame) || !el.querySelector('[data-exit]')) { el.remove(); continue; }
+            el.dataset.leaving = 'true';
+            el.style.pointerEvents = 'none';
+            for (const root of el.querySelectorAll('[data-exit]')) root.setAttribute('data-dismissed', '');
+            el.style.transition = 'opacity var(--motion-duration-slow, 300ms) var(--motion-easing-out, ease)';
+            requestAnimationFrame(() => { el.style.opacity = '0'; });
+            setTimeout(() => el.remove(), 320);
+        }
         const styles = [baseStyles];
         const stageRect = stage.getBoundingClientRect();
         const scale = stage.offsetWidth ? stageRect.width / stage.offsetWidth : 1;
@@ -651,6 +663,7 @@ export function openPlay({ data, startFrameId, name = 'Prototype', flows = [], p
         applyClear(e.target);
         // A number of a windowed page list sets the page and re-labels the list (see window.js).
         applyWindowPick(e.target);
+        applyPageStep(e.target);
         // A click on the padding of a text box focuses its field, so the whole box acts as the field (see forwardFocus).
         forwardFocus(e.target);
         const clear = e.target.closest?.('[data-role="clear"]');

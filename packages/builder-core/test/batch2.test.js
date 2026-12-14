@@ -31,7 +31,7 @@ test('the Segmented starts with three Segments, keeps one selected, and a Segmen
     assert.equal(items.start, 3);
     assert.equal(items.selected, 'selected');
     assert.deepEqual(items.accepts, ['antd-segment']);
-    assert.deepEqual(get('antd-segment').toggle, { prop: 'selected', once: true, exclusive: true });
+    assert.deepEqual(get('antd-segment').toggle, { prop: 'selected', once: true, exclusive: true, glideFill: true });
 });
 
 test('the Accordion Item opens its content in place: a header press, a flow popup, no ref, no key listener, and the content hidden unless open', () => {
@@ -41,7 +41,7 @@ test('the Accordion Item opens its content in place: a header press, a flow popu
     const { jsx, css } = exportOf(item, 'AccordionItem');
     assert.match(jsx, /const \[open, setOpen\] = useState\(defaultOpen\);/);
     assert.doesNotMatch(jsx, /rootRef|nextOption|addEventListener/);
-    assert.match(css, /\.antd-accordion-item:not\(\[data-open\]\) \.antd-accordion-item-contentBox \{ display: none; \}/);
+    assert.match(css, /\.antd-accordion-item:not\(\[data-open\]\) \.antd-accordion-item-contentBox \{ display: none; opacity: 0;/);
     assert.doesNotMatch(css, /contentBox \{ position: absolute/);
 });
 

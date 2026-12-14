@@ -73,7 +73,8 @@ export function flipToggle(root) {
     const kids = Array.from(root.children ?? []);
     // A slide (a Tabs' ink bar): the element that moved from the sibling the click turns off, read before the flip.
     const slideClass = root.getAttribute('data-toggle-slide'), toggleAttr = root.getAttribute('data-toggle');
-    const leaving = slideClass && root.parentElement ? Array.from(root.parentElement.children ?? []).find(s => s !== root && s.hasAttribute?.(toggleAttr)) : undefined;
+    const glideFill = root.hasAttribute('data-toggle-glide-fill');
+    const leaving = (slideClass || glideFill) && root.parentElement ? Array.from(root.parentElement.children ?? []).find(s => s !== root && s.hasAttribute?.(toggleAttr)) : undefined;
     // Play scales its stage (a fit mode is a CSS scale), so a client rect is in screen px while the animation is in the element's own px: divide by the scale,
     // read as the root's client width over its layout width.
     const rootRect = root.getBoundingClientRect?.();
@@ -82,9 +83,11 @@ export function flipToggle(root) {
     const before = new Map(kids.map(el => [el, rectOf(el)]));
     const leavingEl = leaving?.querySelector?.(`.${slideClass}`);
     const slideFrom = leavingEl ? rectOf(leavingEl) : undefined;
+    const fillFrom = glideFill && leaving ? boxIn(leaving, root.parentElement, k) : undefined;
     if (!applyToggle(root)) return false;
     if (root.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return true;
     glideSlide(root, slideClass, slideFrom, rectOf);
+    if (fillFrom) glideFillOf(root, fillFrom, k);
     const anchoredEnd = root.style.justifyContent === 'flex-end';
     for (const [el, from] of before) {
         // The end layout, measured with the child's own transition suspended so a width still easing back from the press does not count.
@@ -102,6 +105,39 @@ export function flipToggle(root) {
         el.animate([first, last], { duration: 200, easing: 'ease-in-out' });
     }
     return true;
+}
+
+/** An element's box inside its holder's padding box, in the element's own px (k is the stage scale). */
+function boxIn(el, holder, k) {
+    const r = el.getBoundingClientRect?.(), h = holder.getBoundingClientRect?.();
+    if (!r || !h) return undefined;
+    return { left: (r.left - h.left) / k - (holder.clientLeft ?? 0), top: (r.top - h.top) / k - (holder.clientTop ?? 0), width: r.width / k, height: r.height / k };
+}
+
+/**
+ * The glide of a selected fill (a Segmented's thumb): the fill the click turned on travels from the place of the segment it left, as one shape behind the labels. The
+ * segment's own fill waits (transparent) while the shape travels, then takes over; the shape is a temporary element of the holder, never a layer.
+ */
+function glideFillOf(root, from, k) {
+    const holder = root.parentElement, doc = root.ownerDocument;
+    const view = doc?.defaultView;
+    if (!holder || typeof doc?.createElement !== 'function' || typeof view?.getComputedStyle !== 'function') return;
+    const to = boxIn(root, holder, k);
+    const fill = view.getComputedStyle(root);
+    if (!to || (from.left === to.left && from.width === to.width && from.top === to.top)) return;
+    const thumb = doc.createElement('div');
+    Object.assign(thumb.style, { position: 'absolute', zIndex: '-1', pointerEvents: 'none', left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px`, background: fill.backgroundColor, borderRadius: fill.borderRadius });
+    const held = { background: root.style.backgroundColor, transition: root.style.transition, position: holder.style.position, isolation: holder.style.isolation };
+    root.style.transition = 'none';
+    root.style.backgroundColor = 'transparent';
+    if (view.getComputedStyle(holder).position === 'static') holder.style.position = 'relative';
+    holder.style.isolation = 'isolate';
+    holder.appendChild(thumb);
+    const done = () => { thumb.remove(); root.style.backgroundColor = held.background; root.style.transition = held.transition; holder.style.position = held.position; holder.style.isolation = held.isolation; };
+    if (typeof thumb.animate !== 'function') return done();
+    const run = thumb.animate([{ left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` }, { left: `${to.left}px`, top: `${to.top}px`, width: `${to.width}px`, height: `${to.height}px` }], { duration: 200, easing: 'cubic-bezier(0.645, 0.045, 0.355, 1)' });
+    run.onfinish = done;
+    run.oncancel = done;
 }
 
 /**

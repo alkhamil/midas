@@ -2,7 +2,7 @@
 // Element-like objects stand in for the DOM (the attributes and the label text are all that is read).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyWindowPick } from '../src/prototype/window.js';
+import { applyWindowPick, applyPageStep } from '../src/prototype/window.js';
 
 function el(attrs = {}, extra = {}) {
     const a = { ...attrs };
@@ -47,4 +47,24 @@ test('an ellipsis does nothing, and the current page does nothing', () => {
     assert.equal(applyWindowPick(box.items[5]), false, 'an ellipsis');
     assert.equal(box.getAttribute('data-window-page'), '1');
     assert.equal(applyWindowPick(box.items[0]), false, 'the current page');
+});
+
+// The arrows of the list's root: each moves the page by its step (held within the pages) and the root says where the page is (the states the arrows are muted by).
+test('an arrow steps the page and the root says whether it is at the start or the end', () => {
+    const box = listOnPage(1);
+    const root = el({ 'data-press-root': '', 'data-at-start': '' });
+    box.closest = sel => (sel === '[data-press-root]' ? root : null);
+    root.querySelector = () => box;
+    const arrow = step => { const a = el({ 'data-press': 'page', 'data-press-page': step }); a.closest = sel => (sel === '[data-press="page"]' ? a : root); return a; };
+    assert.equal(applyPageStep(arrow('prev')), false, 'previous on page 1 stays');
+    assert.equal(applyPageStep(arrow('next')), true);
+    assert.equal(box.getAttribute('data-window-page'), '2');
+    assert.equal(root.hasAttribute('data-at-start'), false);
+    assert.equal(applyPageStep(arrow('last')), true);
+    assert.equal(box.getAttribute('data-window-page'), '100');
+    assert.equal(root.hasAttribute('data-at-end'), true);
+    assert.equal(applyPageStep(arrow('next')), false, 'next on the last page stays');
+    assert.equal(applyPageStep(arrow('first')), true);
+    assert.equal(root.hasAttribute('data-at-start'), true);
+    assert.equal(root.hasAttribute('data-at-end'), false);
 });

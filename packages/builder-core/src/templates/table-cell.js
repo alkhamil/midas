@@ -48,13 +48,15 @@ export const TABLE_CELL = {
     },
     tokens: {
         ...base.tokens,
-        fromType: [...base.tokens.fromType, 'bg-header', 'borderRow', 'borderWidthRow'],
+        fromType: [...base.tokens.fromType, 'bg-header', 'bg-hover', 'borderRow', 'borderWidthRow'],
         fromSize: [...base.tokens.fromSize, 'caretWidth', 'caretHeight', 'caretGap', 'cellPaddingX', 'cellPaddingY', 'cellGap'],
     },
-    tokenKinds: { ...base.tokenKinds, 'bg-header': 'color', borderRow: 'color', borderWidthRow: 'length', caretWidth: 'length', caretHeight: 'length', caretGap: 'length', cellPaddingX: 'length', cellPaddingY: 'length', cellGap: 'length' },
+    tokenKinds: { ...base.tokenKinds, 'bg-header': 'color', 'bg-hover': 'color', borderRow: 'color', borderWidthRow: 'length', caretWidth: 'length', caretHeight: 'length', caretGap: 'length', cellPaddingX: 'length', cellPaddingY: 'length', cellGap: 'length' },
     tokenRoles: {
         ...base.tokenRoles,
         'bg-header': 'bg-subtle',
+        // antd's row hover: every cell of the hovered row takes it (the header's cells keep their own fill).
+        'bg-hover': 'bg-subtle',
         // A body cell is a white container (antd's table body), so it reads on any page; the header takes the subtle fill above.
         bg: 'bg',
         // antd's row split: a 1px secondary border under every cell (the header's too).
@@ -75,12 +77,14 @@ export const TABLE_CELL = {
         // The header row's cells: a fill of their own, and the strong text style.
         header: { prop: 'header', tokens: { bg: 'bg-header', labelTypography: 'strongTypography' }, marker: true },
     },
-    previewStates: {},
-    statePseudo: { ...base.statePseudo, header: '[data-header]' },
+    previewStates: { hover: { bg: 'bg-hover' } },
+    // Hover is the ROW's: a cell is hovered while the row it sits in is (the stylesheet's :is() reads the row's class).
+    statePseudo: { ...base.statePseudo, header: '[data-header]', hover: ':is(.antd-table-row:hover *)' },
+    motion: { transitions: [{ key: 'root', props: ['background-color'], duration: 'var(--motion-duration-base)', timing: 'var(--motion-easing-out)' }] },
     // A click on the indicator sorts the column (Play only: the canvas keeps its row order). The glyphs say which one a direction lights.
     press: [{ slot: 'sortBox', sort: { asc: 'sortUp', desc: 'sortDown' } }],
     parts: [],
-    playOnly: [],
+    playOnly: [{ id: 'hover', reason: 'pointer state of the row; the canvas shows the rest state and the Preview panel shows hover' }],
     display: {
         ...base.display,
         root: { ...base.display.root, paddingX: 'cellPaddingX', paddingY: 'cellPaddingY', gap: 'cellGap', strokeBottom: 'borderRow', bottomBorder: 'borderWidthRow' },

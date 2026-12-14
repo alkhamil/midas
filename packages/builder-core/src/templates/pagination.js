@@ -5,7 +5,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder } from './size-modes.js';
 // Pagination (antd Pagination): an optional Selection item (the rows-per-page Compact Select and the "Showing" text) and the Navigation: first, previous,
 // the page numbers, next, last. The page numbers are a box of Pagination Items: `pageCount` says how many pages there are, and the box shows a window of
 // at most 7 of them with ellipses (box-window.js); `page` is the current one (its item takes the active state). Prev and next are icon slots. Size sets
-// the cell, the icons, the text and the gaps. Dimming at the ends is not built yet (see docs/list-pattern.md).
+// the cell, the icons, the text and the gaps. The arrows step the page in Play (`pageStep`), and the ones that go back (first, previous) are muted on page 1, the ones that go forward (next, last) on the last page (derived atStart / atEnd, as InputNumber's limits).
 
 /** @type {TemplateSchema} */
 export const PAGINATION = {
@@ -37,10 +37,10 @@ export const PAGINATION = {
     ],
     icons: [
         { slot: 'selectIcon', component: 'selectIcon', label: 'Rows icon', role: 'chevronDown', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
-        { slot: 'first', component: 'firstIcon', label: 'First icon', role: 'chevronsLeft', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
-        { slot: 'prev', component: 'prevIcon', label: 'Previous icon', role: 'chevronLeft', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
-        { slot: 'next', component: 'nextIcon', label: 'Next icon', role: 'chevronRight', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
-        { slot: 'last', component: 'lastIcon', label: 'Last icon', role: 'chevronsRight', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
+        { slot: 'first', component: 'firstIcon', label: 'First icon', role: 'chevronsLeft', tokens: { colour: 'nav-start-fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
+        { slot: 'prev', component: 'prevIcon', label: 'Previous icon', role: 'chevronLeft', tokens: { colour: 'nav-start-fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
+        { slot: 'next', component: 'nextIcon', label: 'Next icon', role: 'chevronRight', tokens: { colour: 'nav-end-fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
+        { slot: 'last', component: 'lastIcon', label: 'Last icon', role: 'chevronsRight', tokens: { colour: 'nav-end-fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
     ],
     rootLayout: 'horizontal',
     rootAlign: 'center',
@@ -61,6 +61,9 @@ export const PAGINATION = {
         prevIcon: { source: 'literal', type: 'iconComponent', default: null },
         nextIcon: { source: 'literal', type: 'iconComponent', default: null },
         lastIcon: { source: 'literal', type: 'iconComponent', default: null },
+        // True on page 1 and on the last page: read from page and pageCount (never stored), they mute the arrows that cannot move.
+        atStart: { source: 'literal', type: 'boolean', default: false, derived: { value: 'page', limit: 1, cmp: 'lte' } },
+        atEnd: { source: 'literal', type: 'boolean', default: false, derived: { value: 'page', limit: 'pageCount', cmp: 'gte' } },
     },
     slots: [
         // The page numbers: one Pagination Item per page (`pageCount`), the current one active (`page`). Not Plus: the count decides.
@@ -71,12 +74,12 @@ export const PAGINATION = {
         },
     ],
     tokens: {
-        fromSize: ['cell', 'iconSize', 'radius', 'gap', 'gapSmall', 'paddingX', 'paddingY', 'borderWidth', 'textTypography', 'bg', 'fg', 'fg-disabled', 'border', 'page-hover'],
+        fromSize: ['cell', 'iconSize', 'radius', 'gap', 'gapSmall', 'paddingX', 'paddingY', 'borderWidth', 'textTypography', 'bg', 'fg', 'fg-disabled', 'border', 'page-hover', 'nav-start-fg', 'nav-end-fg'],
     },
     tokenKinds: {
         cell: 'length', iconSize: 'length', radius: 'length', gap: 'length', gapSmall: 'length', paddingX: 'length', paddingY: 'length', borderWidth: 'length',
         textTypography: 'typography',
-        bg: 'color', fg: 'color', 'fg-disabled': 'color', border: 'color', 'page-hover': 'color',
+        bg: 'color', fg: 'color', 'fg-disabled': 'color', border: 'color', 'page-hover': 'color', 'nav-start-fg': 'color', 'nav-end-fg': 'color',
     },
     tokenRoles: {
         cell: roleLadder(['height-xs', 'height-sm', 'height', 'height-lg', 'height-xl']),
@@ -93,16 +96,22 @@ export const PAGINATION = {
         'fg-disabled': 'fg-disabled',
         border: 'border',
         'page-hover': 'bg-subtle',
+        'nav-start-fg': 'fg',
+        'nav-end-fg': 'fg',
     },
-    persistentStates: {},
+    // A limit mutes the arrows that cannot move: the colour token of those icons takes the disabled colour while it holds.
+    persistentStates: {
+        atStart: { prop: 'atStart', tokens: { 'nav-start-fg': 'fg-disabled' } },
+        atEnd: { prop: 'atEnd', tokens: { 'nav-end-fg': 'fg-disabled' } },
+    },
     previewStates: {},
-    statePseudo: {},
-    // Hover: each arrow takes a fill on hover (the page numbers are Pagination Items, which hover themselves).
+    statePseudo: { atStart: '[data-at-start]', atEnd: '[data-at-end]' },
+    // Each arrow steps the page in Play and takes a fill on hover (the page numbers are Pagination Items, which hover themselves); at its limit it is muted and takes no click.
     press: [
-        { slot: 'btnFirst', hoverFill: 'page-hover' },
-        { slot: 'btnPrev', hoverFill: 'page-hover' },
-        { slot: 'btnNext', hoverFill: 'page-hover' },
-        { slot: 'btnLast', hoverFill: 'page-hover' },
+        { slot: 'btnFirst', pageStep: 'first', hoverFill: 'page-hover', blockedBy: 'atStart' },
+        { slot: 'btnPrev', pageStep: 'prev', hoverFill: 'page-hover', blockedBy: 'atStart' },
+        { slot: 'btnNext', pageStep: 'next', hoverFill: 'page-hover', blockedBy: 'atEnd' },
+        { slot: 'btnLast', pageStep: 'last', hoverFill: 'page-hover', blockedBy: 'atEnd' },
     ],
     parts: [],
     playOnly: [],

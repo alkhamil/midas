@@ -19,7 +19,7 @@ export const TOOLTIP = {
     element: { tag: 'div', attrs: {}, blockClickProps: [] },
     anatomy: [
         { id: 'trigger', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
-        { id: 'bubble', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
+        { id: 'bubble', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center', startHidden: true },
         { id: 'leading', kind: 'icon', parent: 'bubble', optional: true, managed: true },
         { id: 'label', name: 'Text', kind: 'text', parent: 'bubble', optional: true, managed: true, typography: 'label', shownWhen: { prop: 'label', empty: false } },
     ],

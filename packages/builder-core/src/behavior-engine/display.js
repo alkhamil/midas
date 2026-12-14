@@ -149,7 +149,7 @@ export function dismissKeyOf(template) {
 export function toggleOf(template) {
     if (!template.toggle) return null;
     const attrs = stateAttributesOf(template);
-    return { attr: attrs.find(a => a.prop === template.toggle.prop)?.attr, clearsAttr: attrs.find(a => a.prop === template.toggle.clears)?.attr, once: template.toggle.once === true, exclusive: template.toggle.exclusive === true, aria: template.toggle.aria ?? 'checked', ...(template.toggle.slide !== undefined ? { slide: template.toggle.slide } : {}) };
+    return { attr: attrs.find(a => a.prop === template.toggle.prop)?.attr, clearsAttr: attrs.find(a => a.prop === template.toggle.clears)?.attr, once: template.toggle.once === true, exclusive: template.toggle.exclusive === true, aria: template.toggle.aria ?? 'checked', ...(template.toggle.slide !== undefined ? { slide: template.toggle.slide } : {}), ...(template.toggle.glideFill === true ? { glideFill: true } : {}) };
 }
 
 /**
@@ -209,6 +209,8 @@ export function pressAttrsOf(template, slot) {
     if (entry.dismiss) return { 'data-press': 'dismiss' };
     // A clear press empties a picker (picker-play.js).
     if (entry.clear) return { 'data-press': 'clear' };
+    // A page step (a Pagination arrow) moves the windowed page list of its root (window.js applyPageStep).
+    if (entry.pageStep !== undefined) return { 'data-press': 'page', 'data-press-page': entry.pageStep };
     // A calendar press (an arrow, or the title that switches the view) is read by calendar-play.js.
     if (entry.calendar !== undefined) return { 'data-press': 'calendar', 'data-press-calendar': entry.calendar };
     // A sort press is read by press.js applySort (the glyph's click sorts the column of its root).

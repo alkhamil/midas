@@ -14,7 +14,7 @@ export const POPOVER = {
     element: { tag: 'div', attrs: {}, blockClickProps: [] },
     anatomy: [
         { id: 'trigger', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
-        { id: 'panelBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
+        { id: 'panelBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true, startHidden: true },
         { id: 'title', name: 'Title', kind: 'text', parent: 'panelBox', optional: true, managed: true, typography: 'title', shownWhen: { prop: 'title', empty: false } },
         { id: 'description', name: 'Description', kind: 'text', parent: 'panelBox', optional: true, managed: true, typography: 'body', shownWhen: { prop: 'description', empty: false } },
         { id: 'actions', kind: 'frame', parent: 'panelBox', layout: 'horizontal', primaryAlign: 'end', counterAlign: 'center', fill: true },

@@ -54,7 +54,7 @@ test('the trigger is focusable and opens on Enter or Space, through its own clic
 test('the stylesheet hides the options box until the root carries the open attribute, and places it under the root', () => {
     const css = select().files['Select.css'];
     assert.match(css, /\.antd-select \{ position: relative; \}/);
-    assert.match(css, /\.antd-select:not\(\[data-open\]\) \.antd-select-optionsBox \{ display: none; \}/);
+    assert.match(css, /\.antd-select:not\(\[data-open\]\) \.antd-select-optionsBox \{ display: none; opacity: 0;/);
     assert.match(css, /\.antd-select-optionsBox \{ position: absolute; z-index: var\(--z-dropdown\); left: 0; right: 0; \}/);
 });
 

@@ -31,7 +31,7 @@ test('Dropdown Menu: the trigger opens the list in Play; a pick, an outside clic
     const root = `.play-overlay [data-node-id="${id}"]`;
     await page.waitForSelector(`${root} [data-popup]`, { state: 'attached' });
     await settle(page, 6);
-    const shown = () => page.evaluate(sel => { const box = document.querySelector(sel); const r = box.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(box).display !== 'none'; }, `${root} [data-popup]`);
+    const shown = () => page.evaluate(async sel => { await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {}))); const box = document.querySelector(sel); const r = box.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(box).display !== 'none'; }, `${root} [data-popup]`);
     assert.equal(await shown(), false, 'the list is hidden until the trigger opens it');
 
     const trigger = page.locator(`${root} [data-press="toggle"]`).first();

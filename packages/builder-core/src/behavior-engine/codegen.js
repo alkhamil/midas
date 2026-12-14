@@ -1176,8 +1176,16 @@ function popupRules(template) {
         const box = popupBoxSelector(template, popup);
         const rules = [
             `.${template.id} { position: relative; }`,
-            `.${template.id}:not([${attr}]) ${box} { display: none; }`,
         ];
+        // The entrance and the exit (Play and the export; the canvas is static): the box eases between shown and hidden over the Motion tokens, and `display` is a discrete
+        // transition, so the box stays drawn until its fade ends and is display none after (a flow box then gives its room back). A placed box zooms from the trigger's side with
+        // the individual `scale` property (its `transform` and `translate` place it); a list or a flow box drops in a few px. Reduced motion has no transition at all.
+        const away = popup.placement !== undefined ? 'scale: 0.9;' : 'transform: translateY(-4px);';
+        const ease = 'var(--motion-duration-base) var(--motion-easing-out)';
+        rules.push(
+            `${box} { transition: opacity ${ease}, transform ${ease}, scale ${ease}, display ${ease} allow-discrete; }`,
+            `.${template.id}:not([${attr}]) ${box} { display: none; opacity: 0; ${away} pointer-events: none; }`,
+            `@starting-style { .${template.id}[${attr}] ${box} { opacity: 0; ${away} } }`);
         // Icons that turn over while the popup is shown (an accordion's chevron), over the Motion tokens; reduced motion keeps the turn, not the glide.
         if (popup.turn?.length) {
             const turned = popup.turn.map(id => `.${template.id}[${attr}] .${template.id}-${id}`).join(', ');

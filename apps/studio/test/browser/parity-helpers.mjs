@@ -165,9 +165,9 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     await page.locator(`.play-overlay [data-mode="${mode}"]`).click();
     // The view menu stays open after a choice, and its panel would sit on the shot: Esc closes an open menu first (prototype-spec.md).
     if (await page.locator(`.play-overlay [data-mode="${mode}"]`).isVisible()) await page.keyboard.press('Escape');
-    // The top bar (the file name) shows over the frame until a click triggers nothing: a click on empty viewport hides it, or it covers the component.
+    // The top bar (the file name) shows over the frame until a click triggers nothing: a click on empty viewport (its far corner, so no pressable component is under it) hides it, or it covers the component.
     const centre = await page.locator('.play-overlay .play-viewport').boundingBox();
-    await page.mouse.click(centre.x + centre.width / 2, centre.y + centre.height / 2);
+    await page.mouse.click(centre.x + centre.width - 8, centre.y + centre.height - 8);
     await page.waitForSelector('.play-overlay.chrome-hidden');
     // The click above left the pointer over the component (its hover colour would be measured) and focus on it (an Input's focus ring); the canvas has neither.
     await page.mouse.move(2, 2);

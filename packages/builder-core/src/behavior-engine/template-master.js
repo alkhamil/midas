@@ -208,7 +208,8 @@ export function applyTemplateToFrame(template, { frame, children, binding, varia
             if (text && 'text' in node) node.text = text.value;
         }
         if (spec.role === 'content') { created.push(node); claimed.add(node.id); continue; }
-        if (spec.role === 'group') { created.push(node); claimed.add(node.id); holders.set(spec.key, node); layer.set(spec.key, node); continue; }
+        // A popup list (`startHidden`) is made hidden: the canvas shows the trigger alone, Play and the export draw the list from the template, and the designer shows it with the eye.
+        if (spec.role === 'group') { if (spec.slot?.startHidden === true) node.visible = false; created.push(node); claimed.add(node.id); holders.set(spec.key, node); layer.set(spec.key, node); continue; }
         created.push(node);
         claimed.add(node.id);
         layer.set(spec.key, node);

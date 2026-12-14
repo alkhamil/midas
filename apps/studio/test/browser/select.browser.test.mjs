@@ -24,6 +24,12 @@ test('Select: the trigger shows the selected option, on the canvas and after a c
         return doc.children(box.id).filter(c => c.sourceId === master.id).map(c => c.id);
     }, selectId);
     const [first, second] = await options();
+    // The list starts hidden on the canvas, sits flush under the trigger (no gap), and an option fills the list's width instead of a bound square.
+    const shape = await page.evaluate(([id, optionId]) => {
+        const doc = window.midas.doc, root = doc.get(id), box = doc.descendants(id).find(n => n.propBind?.slot === 'options'), option = doc.get(optionId);
+        return { hidden: box.visible === false, gap: root.vars?.gap ?? null, sizing: option.layoutSizingH, boundWidth: option.vars?.w ?? null };
+    }, [selectId, first]);
+    assert.deepEqual(shape, { hidden: true, gap: null, sizing: 'fill', boundWidth: null }, 'a hidden list, no gap, a filling option');
     const trigger = () => page.evaluate(id => window.midas.doc.descendants(id).find(n => n.name === 'triggerText').text, selectId);
 
     // The second option gets its own label; the trigger still shows the first (it is the selected one).

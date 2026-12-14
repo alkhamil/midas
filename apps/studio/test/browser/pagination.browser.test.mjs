@@ -141,6 +141,33 @@ test('Pagination at 100 pages: the window moves with page on the canvas and in P
     const want97 = at(['1', '…', '96', '97', '98', '99', '100'], 3);
     if (JSON.stringify(after.map(p => p.label)) !== JSON.stringify(want97.labels)) failures.push(`click 97: Play labels ${JSON.stringify(after.map(p => p.label))}`);
     if (JSON.stringify(after.map(p => p.active)) !== JSON.stringify(want97.active)) failures.push(`click 97: Play active ${JSON.stringify(after.map(p => p.active))}`);
+    // The look follows the page: the active number has the current fill and the others none; the arrows going forward are muted on the last page and take no click.
+    const looks = () => page.evaluate(id => {
+        const root = document.querySelector(`.play-overlay [data-node-id="${id}"]`);
+        const bg = el => getComputedStyle(el).backgroundColor;
+        const items = [...root.querySelectorAll('.antd-pagination-item')];
+        const icon = cls => { const el = root.querySelector(`.antd-pagination-${cls}`); return { color: getComputedStyle(el).color, pointer: getComputedStyle(el.closest('[class*="antd-pagination-btn"]')).pointerEvents }; };
+        return { filled: items.map(i => bg(i) !== 'rgba(0, 0, 0, 0)'), inked: items.map(i => getComputedStyle(i.querySelector('.antd-pagination-item-label')).color === getComputedStyle(items.find(o => bg(o) !== 'rgba(0, 0, 0, 0)').querySelector('.antd-pagination-item-label')).color), first: icon('first'), prev: icon('prev'), next: icon('next'), last: icon('last') };
+    }, id);
+    const filledWant = want97.active;
+    const l97 = await looks();
+    if (JSON.stringify(l97.filled) !== JSON.stringify(filledWant)) failures.push(`click 97: the fill follows ${JSON.stringify(l97.filled)}, want ${JSON.stringify(filledWant)}`);
+    if (l97.inked.filter(Boolean).length !== 1 || !l97.inked[3]) failures.push(`click 97: only the active number has the current text colour, got ${JSON.stringify(l97.inked)}`);
+    const arrowStep = cls => page.evaluate(([id, cls]) => document.querySelector(`.play-overlay [data-node-id="${id}"] .antd-pagination-btn${cls}`).click(), [id, cls]);
+    await arrowStep('Last');
+    const atEnd = await looks(), endLabels = (await playPages(page, id)).map(p => p.label);
+    if (JSON.stringify(endLabels) !== JSON.stringify(windows[100].labels)) failures.push(`last arrow: ${JSON.stringify(endLabels)}`);
+    if (atEnd.next.color !== atEnd.first.color && atEnd.next.color === l97.next.color) failures.push('on the last page the forward arrows are not muted');
+    if (atEnd.next.pointer !== 'none' || atEnd.last.pointer !== 'none') failures.push('on the last page the forward arrows take clicks');
+    if (atEnd.first.pointer === 'none') failures.push('on the last page the back arrows are blocked');
+    await arrowStep('First');
+    const atStart = await looks(), startLabels = (await playPages(page, id)).map(p => p.label);
+    if (JSON.stringify(startLabels) !== JSON.stringify(windows[1].labels)) failures.push(`first arrow: ${JSON.stringify(startLabels)}`);
+    if (atStart.first.pointer !== 'none' || atStart.prev.pointer !== 'none' || atStart.next.pointer === 'none') failures.push('on page 1 only the back arrows are blocked');
+    await arrowStep('Next');
+    await arrowStep('Next');
+    const two = (await playPages(page, id)).map(p => p.active);
+    if (JSON.stringify(two) !== JSON.stringify(windows[1].labels.map((_, i) => i === 2))) failures.push(`next twice: ${JSON.stringify(two)}`);
     await page.locator('[aria-label="Close (Esc)"]').click();
     await page.waitForSelector('.play-overlay', { state: 'detached' });
 

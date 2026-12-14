@@ -22,7 +22,9 @@ const liveTypingHidden = (template, props, n) => {
     const resolved = resolveProps(template, props);
     return slotWanted(template, slot, resolved) === true && slotShown(template, slot, resolved) === false;
 };
-const deadOf = (template, props, nodes) => nodes.filter(n => isDead(n) && !liveTypingHidden(template, props, n)).map(n => n.name ?? n.id);
+/** A popup list a template makes hidden on the canvas (`startHidden`): Play and the export draw it from the template, the eye shows it. */
+const startsHidden = (template, n) => template.anatomy.some(s => s.startHidden === true && s.id === n.behavior?.group);
+const deadOf = (template, props, nodes) => nodes.filter(n => isDead(n) && !liveTypingHidden(template, props, n) && !startsHidden(template, n)).map(n => n.name ?? n.id);
 
 /** The instance children as the anatomy planner sees them, with each layer's container. */
 function asChildren(root, nodes) {

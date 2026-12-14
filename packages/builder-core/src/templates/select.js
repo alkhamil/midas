@@ -4,8 +4,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder } from './size-modes.js';
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Select (antd Select, single): a trigger that shows the selected option's text, with a chevron, and under it the list of Select Option instances.
-// The list is drawn on the canvas always. In Play and the export the trigger opens it (a local `open` state): it sits under the trigger, flips above it when there is
-// no room below, and closes on an outside click, Escape or a pick (popup.js). Canvas stays the source: the list is real layers, not hidden ones.
+// The list is a layer that starts hidden on the canvas (`startHidden`) and sits flush under the trigger, as in Play (no gap). In Play and the export the trigger opens it (a local `open` state): it sits under the trigger, flips above it when there is
+// no room below, and closes on an outside click, Escape or a pick (popup.js). The list is real layers, made hidden.
 // The selected option is the one that is active (exclusive in the list); the trigger's text is that option's label, written by the sync (`mirror`) and,
 // in Play, on each click. Size is the one variable dimension. Ant Design structure only.
 
@@ -20,7 +20,8 @@ export const SELECT = {
         // The trigger's text: no prop, the sync writes the selected option's label into it (see the slot's mirror).
         { id: 'triggerText', kind: 'text', parent: 'trigger', typography: 'text', defaultText: 'Option', fill: true },
         { id: 'chevron', kind: 'icon', parent: 'trigger', managed: true, alwaysVisible: true },
-        { id: 'optionsBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
+        // The list starts hidden on the canvas (the eye shows it); Play and the export draw it as the trigger's popup.
+        { id: 'optionsBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true, startHidden: true },
     ],
     icons: [
         { slot: 'chevron', component: 'chevronIcon', label: 'Chevron icon', role: 'chevronDown', tokens: { colour: 'fg', disabledColour: 'fg-disabled', size: 'iconSize' } },
@@ -76,7 +77,6 @@ export const SELECT = {
     parts: [],
     playOnly: [],
     display: {
-        root: { gap: 'gap' },
         trigger: { fill: 'bg', stroke: 'trigger-border', strokeWidth: 'borderWidth', radius: 'radius', paddingX: 'paddingX', paddingY: 'paddingY', gap: 'gap' },
         triggerText: { fill: 'fg', typography: 'textTypography' },
         chevron: { size: 'iconSize' },

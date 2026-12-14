@@ -119,8 +119,8 @@ function renderNode(n, parent, scope, icon = false) {
         const slotClass = owner ? `${owner.id}-${n.behavior.slot}` : null;
         const style = { ...base, ...textStyle(n), ...effectStyle(n, scope, true) };
         if (slotClass && n.vars?.typography !== undefined) for (const key of ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing']) delete style[key];
-        // A text a press recolours on hover (the expand control) takes its colour from the stylesheet too: an inline colour would win over the hover rule.
-        if (owner && ((owner.press ?? []).some(p => p.glyph === n.behavior.slot && p.hoverFill !== undefined) || Object.values(owner.previewStates ?? {}).some(over => owner.display[n.behavior.slot]?.fill in over))) delete style.color;
+        // A text a press recolours on hover (the expand control), or whose colour token a persistent state swaps (a selected page number's label), takes its colour from the stylesheet too: an inline colour would win over the hover rule and outlive the state.
+        if (owner && ((owner.press ?? []).some(p => p.glyph === n.behavior.slot && p.hoverFill !== undefined) || Object.values(owner.previewStates ?? {}).some(over => owner.display[n.behavior.slot]?.fill in over) || Object.values(owner.persistentStates ?? {}).some(def => owner.display[n.behavior.slot]?.fill in (def.tokens ?? {})))) delete style.color;
         if (owner && n.behavior?.slot !== undefined && (owner.slots ?? []).some(s => s.overflow?.layer === n.behavior.slot)) return overflowElement(n, scope, owner, style);
         const element = textElement(n, style);
         // The text a box's selection writes (a Select's trigger): Play finds it by this attribute (mirror.js).
@@ -360,8 +360,10 @@ function renderTemplate(n, template, parent, scope) {
     if (derivedRules.length) attrs['data-derived'] = derivedRules.join(';');
     // A toggle control: the root says what a click changes (Play needs no template for it) and its aria-checked.
     const toggle = toggleOf(template);
-    if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });
+    if (toggle) Object.assign(attrs, { 'data-toggle': toggle.attr, ...(toggle.slide ? { 'data-toggle-slide': `${template.id}-${toggle.slide}` } : {}), ...(toggle.glideFill ? { 'data-toggle-glide-fill': true } : {}), ...(toggle.clearsAttr ? { 'data-toggle-clears': toggle.clearsAttr } : {}), ...(toggle.once ? { 'data-toggle-once': true } : {}), ...(toggle.exclusive && isBoxSlot(scope.byId.get(n.parentId)) ? { 'data-toggle-exclusive': true, 'data-toggle-group': n.sourceId } : {}),'data-toggle-aria': toggle.aria, [`aria-${toggle.aria}`]: ariaCheckedOf(template, props) });
     // A template with pressable glyphs marks its root, so a click finds the control it acts on (see press.js).
+    // A template with an exit motion plays it when its overlay is closed (Play's renderOverlays reads this).
+    if (template.motion?.exit) attrs['data-exit'] = '';
     if (template.press?.length || template.popups?.length || (template.slots ?? []).some(s => s.overflow)) attrs['data-press-root'] = '';
     // A prop flagged `dataAttr` is the root's own data attribute in Play (the date a calendar cell stands for, the number of a time option), while it holds something.
     for (const [name, def] of Object.entries(template.props)) if (def.dataAttr === true && props[name] !== '' && props[name] != null) attrs[`data-${name.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`)}`] = String(props[name]);
@@ -528,7 +530,9 @@ function renderTemplate(n, template, parent, scope) {
     function emitContainer(slot, out) {
         if (slot.shownWhen !== undefined && !conditionHolds(slot.shownWhen, props)) return;
         // The container's layer is the visible one: a hidden copy left by an earlier edit is not the container Play draws.
-        const group = below(n.id).find(c => c.visible !== false && c.behavior?.group === slot.id) ?? below(n.id).find(c => c.visible !== false && c.behavior?.slot === slot.id);
+        // A popup list that starts hidden on the canvas (`startHidden`) is still the box Play draws, so its hidden layer is the one it reads.
+        const seen = c => slot.startHidden === true || c.visible !== false;
+        const group = below(n.id).find(c => seen(c) && c.behavior?.group === slot.id) ?? below(n.id).find(c => seen(c) && c.behavior?.slot === slot.id);
         const inner = [];
         for (const child of template.anatomy.filter(c => c.parent === slot.id)) emitSlot(child, inner);
         for (const part of canvasPartsOf(template).filter(p => p.kind === 'frame' && p.parent === slot.id)) {

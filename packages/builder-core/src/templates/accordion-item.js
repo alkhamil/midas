@@ -3,7 +3,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Accordion Item (Modula WDS accordion; antd Collapse panel structure): a header (a chevron, an optional leading icon and the title) over a content box. The header is a press
-// that flips `open`; the content box is a flow popup: drawn on the canvas always, and in Play and the export shown only while the item is open, in place. Appearance is box (a
+// that flips `open`; the content box is a flow popup: a layer that starts hidden on the canvas (the item is closed, as in Play; the eye shows it), and in Play and the export shown only while the item is open, in place. Appearance is box (a
 // bordered card) or underline (a bottom line only). The chevron sits at the end, or at the start with Flip icon. Size is the five Midas steps. The chevron turns over
 // while it is open (Play and the export); Default open starts it open; Single open (the Accordion's) closes the other items when one opens (Play only).
 
@@ -25,7 +25,7 @@ export const ACCORDION_ITEM = {
         { id: 'title', name: 'Title', kind: 'text', parent: 'header', optional: true, fill: true, managed: true, typography: 'title', shownWhen: { prop: 'title', empty: false } },
         { id: 'chevronEnd', kind: 'icon', parent: 'header', optional: true, managed: true },
         // The content: a box (the slot) holding the text; Play shows it while the item is open.
-        { id: 'contentBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
+        { id: 'contentBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true, startHidden: true },
         { id: 'content', name: 'Content', kind: 'text', parent: 'contentBox', optional: true, fill: true, managed: true, typography: 'body', shownWhen: { prop: 'content', empty: false } },
     ],
     icons: [
@@ -43,7 +43,7 @@ export const ACCORDION_ITEM = {
         content: { source: 'literal', type: 'string', default: 'Accordion content goes here.', node: { key: 'content', field: 'text' } },
         hasIcon: { source: 'literal', type: 'boolean', default: false },
         icon: { source: 'literal', type: 'iconComponent', default: null, visibleIf: { prop: 'hasIcon', is: true }, remembered: true },
-        // Open at the start: Play and the export begin with the item open (the canvas always draws the content).
+        // Open at the start: Play and the export begin with the item open (the canvas starts closed).
         defaultOpen: { source: 'literal', type: 'boolean', default: false },
         // Single open: opening this item closes the other items of its box (Play; the export keeps each item's own state).
         single: { source: 'literal', type: 'boolean', default: false },

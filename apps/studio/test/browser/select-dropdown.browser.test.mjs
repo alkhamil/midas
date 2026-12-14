@@ -13,7 +13,9 @@ const selectAlone = async page => {
 };
 
 /** The Select's options box in Play and the state Play shows: whether it is drawn, the side it opened to, and the rects of the root and the box. */
-const popupState = page => page.evaluate(() => {
+const popupState = page => page.evaluate(async () => {
+    // The list eases in as it opens (a few px of travel): measure it at rest.
+    await Promise.all(document.getAnimations().filter(a => a.effect?.getComputedTiming().iterations !== Infinity).map(a => a.finished.catch(() => {})));
     const root = document.querySelector('.play-overlay [role="listbox"]');
     const box = root?.querySelector('[data-popup]');
     if (!root || !box) return null;

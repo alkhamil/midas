@@ -14,7 +14,7 @@ export const DROPDOWN_MENU = {
     element: { tag: 'div', attrs: {}, blockClickProps: [] },
     anatomy: [
         { id: 'trigger', kind: 'frame', layout: 'horizontal', primaryAlign: 'start', counterAlign: 'center' },
-        { id: 'menuBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
+        { id: 'menuBox', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true, startHidden: true },
     ],
     icons: [],
     rootLayout: 'vertical',
@@ -36,11 +36,10 @@ export const DROPDOWN_MENU = {
         },
     ],
     tokens: {
-        fromSize: ['gap', 'padding', 'radius', 'borderWidth', 'bg', 'border', 'shadow'],
+        fromSize: ['padding', 'radius', 'borderWidth', 'bg', 'border', 'shadow'],
     },
-    tokenKinds: { gap: 'length', padding: 'length', radius: 'length', borderWidth: 'length', bg: 'color', border: 'color', shadow: 'effect' },
+    tokenKinds: { padding: 'length', radius: 'length', borderWidth: 'length', bg: 'color', border: 'color', shadow: 'effect' },
     tokenRoles: {
-        gap: roleLadder(['gap-xs', 'gap-xs', 'gap-xs', 'gap-sm', 'gap-sm']),
         padding: spaceLadder([2, 4, 4, 4, 6]),
         radius: roleLadder(['radius-xs', 'radius-sm', 'radius', 'radius-lg', 'radius-xl']),
         borderWidth: 'border-width',
@@ -54,7 +53,6 @@ export const DROPDOWN_MENU = {
     parts: [],
     playOnly: [],
     display: {
-        root: { gap: 'gap' },
         menuBox: { fill: 'bg', stroke: 'border', strokeWidth: 'borderWidth', radius: 'radius', shadow: 'shadow', paddingX: 'padding', paddingY: 'padding' },
     },
     // The trigger's press flips the local `open` state; the menu box is the popup it shows. A Nav Item has a width of its own, so the box is not the trigger's width.

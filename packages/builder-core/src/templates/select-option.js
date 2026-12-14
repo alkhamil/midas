@@ -2,7 +2,7 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder } from './size-modes.js';
 
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
-// Select Option (one option of a Select's list): a row of the cell size holding its label. The selected option (active) takes the selected fill and text;
+// Select Option (one option of a Select's list): a row as high as the cell and as wide as its list, holding its label. The selected option (active) takes the selected fill and text;
 // an exclusive toggle, so a click in Play, or turning it on in the Behavior tab, turns the others off in the same box. Size is the one variable dimension.
 // Ant Design structure only (components/select option).
 
@@ -60,7 +60,8 @@ export const SELECT_OPTION = {
         { id: 'hover', reason: 'pointer state; the canvas shows the rest state and the Preview panel shows hover' },
     ],
     display: {
-        root: { size: 'cell', radius: 'radius', fill: 'bg', paddingX: 'paddingX' },
+        // The option's height is the Size cell; its width fills the list (a bound width would fix it, so none is mapped).
+        root: { height: 'cell', radius: 'radius', fill: 'bg', paddingX: 'paddingX' },
         label: { fill: 'fg', typography: 'optionTypography' },
     },
     events: [],

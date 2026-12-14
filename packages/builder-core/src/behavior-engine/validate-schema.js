@@ -862,8 +862,9 @@ function pressProblems(schema) {
         for (const field of ['hoverFill', 'activeFill']) if (entry[field] !== undefined && !tokens.includes(entry[field])) out.push(`press ${field} "${entry[field]}" on "${entry.slot}" is not a token`);
         if (entry.glyph !== undefined && !(Array.isArray(schema.anatomy) && schema.anatomy.some(s => isPlainObject(s) && s.id === entry.glyph && s.parent === entry.slot))) out.push(`press glyph "${entry.glyph}" is not a slot inside "${entry.slot}"`);
         if (entry.blockedBy !== undefined && !stateAttributesOf(schema).some(a => a.prop === entry.blockedBy)) out.push(`press blockedBy "${entry.blockedBy}" is not a state with an attribute`);
-        const actions = ['toggle', 'toggleState', 'step', 'resize', 'dismiss', 'copy', 'sort', 'calendar', 'clear'].filter(k => entry[k] !== undefined);
+        const actions = ['toggle', 'toggleState', 'step', 'resize', 'dismiss', 'copy', 'sort', 'calendar', 'clear', 'pageStep'].filter(k => entry[k] !== undefined);
         if (entry.calendar !== undefined && (!['prev', 'next', 'view'].includes(entry.calendar) || !schema.calendar)) out.push(`press calendar "${entry.calendar}" on "${entry.slot}" must be prev, next or view, on a template with a calendar`);
+        if (entry.pageStep !== undefined && (!['first', 'prev', 'next', 'last'].includes(entry.pageStep) || !(schema.slots ?? []).some(sl => sl.window))) out.push(`press pageStep "${entry.pageStep}" on "${entry.slot}" must be first, prev, next or last, on a template with a windowed slot`);
         // A press with no action is a hover (or active) fill only: the rule draws it, and a click does nothing.
         const hoverOnly = actions.length === 0 && (entry.hoverFill !== undefined || entry.activeFill !== undefined);
         if (actions.length > 1 || (actions.length === 0 && !hoverOnly)) { out.push(`press on "${entry.slot}" needs exactly one of toggle, toggleState, step, resize, dismiss or copy, or a hover or active fill`); continue; }
@@ -918,6 +919,7 @@ function toggleProblems(schema) {
     const out = [];
     // A slide names the anatomy frame whose bar glides between the items (a Tabs' ink bar).
     if (schema.toggle.slide !== undefined && !(typeof schema.toggle.slide === 'string' && schema.anatomy.some(a => a.id === schema.toggle.slide && a.kind === 'frame'))) out.push(`toggle slide "${schema.toggle.slide}" is not a frame of the anatomy`);
+    if (schema.toggle.glideFill !== undefined && schema.toggle.glideFill !== true) out.push('toggle glideFill must be true');
     for (const key of ['prop', 'clears']) {
         const name = schema.toggle[key];
         if (key === 'clears' && name === undefined) continue;
