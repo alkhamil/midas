@@ -899,6 +899,8 @@ function displayRules(template, master, childrenOf, geometry) {
             else if (['left', 'top', 'right', 'bottom'].includes(side)) decls.push('  box-sizing: border-box;\n', `  box-shadow: ${sideShadowOf(side,`var(${cssVarOf(template.id, props.strokeWidth)})`, `var(${cssVarOf(template.id, props.stroke)})`)};\n`);
             // A solid box stroke is drawn inside as an inset shadow: a border would add its width to a hugging box, which the canvas does not (its stroke takes no room).
             else if (w > 0 && lineStyleOf(box) === 'solid' && !('shadow' in props)) decls.push('  box-sizing: border-box;\n', `  box-shadow: inset 0 0 0 var(${cssVarOf(template.id, props.strokeWidth)}) var(${cssVarOf(template.id, props.stroke)});\n`, `  background-clip: border-box;\n`);
+            // A solid stroke on a box with a shadow: the shadow is its own declaration, so the stroke is an inside outline (no layout room, as the canvas has).
+            else if (w > 0 && lineStyleOf(box) === 'solid') decls.push('  box-sizing: border-box;\n', '  border-width: 0px;\n', '  border-style: none;\n', `  outline: var(${cssVarOf(template.id, props.strokeWidth)}) solid var(${cssVarOf(template.id, props.stroke)});\n`, `  outline-offset: calc(-1 * var(${cssVarOf(template.id, props.strokeWidth)}));\n`, `  background-clip: border-box;\n`);
             else decls.push('  box-sizing: border-box;\n', `  border-width: ${w}px;\n`, `  border-style: ${w === 0 ? 'none' : lineStyleOf(box)};\n`, `  background-clip: border-box;\n`);
         }
         // A control slot draws as a native input: it owns text only, so the reset comes first and the
