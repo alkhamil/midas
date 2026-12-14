@@ -9514,13 +9514,16 @@ function refreshUI() { renderPages(); renderLayers(); renderInspector(); if (FXW
     renderFxWindow(); if (FP.open && !document.getElementById('fill-picker')?.contains(document.activeElement))
     renderFillPicker(); if (vw.open && !document.getElementById('vars-window')?.contains(document.activeElement))
     renderVarsWindow(); $('#file-name').textContent = doc.data.name; syncTitle(); const t = $('#left-heading-title'); if (t && !t.querySelector('input')) t.textContent = doc.data.name; updateDocFolderLabel(); $('#canvas-page-name').textContent = doc.page.name; hydrateIcons(); gfScanSoon(); }
-function syncComponents(activeOnly = true) {
+// `only`: the ids of the layers an edit touched (an instance and what it holds). An instance prop edit changes no master, so the
+// other instances have nothing to take and are left alone; no orphan can appear either.
+function syncComponents(activeOnly = true, only = null) {
     if (lazyPages.size)
         return; // instances may point at components on pages that have not arrived yet: they would be detached as orphans
-    detachOrphans(activeOnly);
-    syncInstanceStructure(activeOnly);
+    if (!only)
+        detachOrphans(activeOnly);
+    syncInstanceStructure(activeOnly, only);
     // Managed layers keep the place anatomy sync gave them; a child the component gained is placed around them.
-    for (const inst of (activeOnly ? [doc.page] : doc.data.pages).flatMap(pg => pg.nodes).filter(n => n.isInstance && n.sourceId))
+    for (const inst of (activeOnly ? [doc.page] : doc.data.pages).flatMap(pg => pg.nodes).filter(n => n.isInstance && n.sourceId && (!only || only.has(n.id))))
         syncInstance(inst);
     const targetPages = activeOnly ? [doc.page] : doc.data.pages;
     const labels = labelIdsOfComponents();
@@ -9540,7 +9543,7 @@ function syncComponents(activeOnly = true) {
             if (n.parentId)
                 childCounts.set(n.parentId, (childCounts.get(n.parentId) ?? 0) + 1);
         for (const n of page.nodes) {
-            if (!n.sourceId)
+            if (!n.sourceId || (only && !only.has(n.id)))
                 continue;
             let src = components.get(n.sourceId) || pmap.get(n.sourceId);
             // A layer inside an instance whose source layer sits on another page (the component's own page) only follows
@@ -9601,19 +9604,19 @@ function syncComponents(activeOnly = true) {
             }
         }
     }
-    constrainInstanceLayers(targetPages);
+    constrainInstanceLayers(targetPages, only);
     doc.touch();
 }
 // An instance sized differently from its main component lays its layers out by their constraints (Scale, Left & Right, …),
 // as in Figma. Geometry copied from the main component is re-derived here, top-down, unless the layer has its own override.
-function constrainInstanceLayers(pages) {
+function constrainInstanceLayers(pages, only = null) {
     let all = null;
     for (const page of pages) {
         // Built once per page (visit below only moves geometry, never parents or overrides): one scan of the page per root
         // instance made this O(instances × layers), 650 ms per edit on a page of 9k layers.
         let kidsOf = null, resizedKids = null;
         for (const root of page.nodes) {
-            if (!root.isInstance || !root.sourceId)
+            if (!root.isInstance || !root.sourceId || (only && !only.has(root.id)))
                 continue;
             all ||= nodeIndex();
             if (!kidsOf) {
@@ -9749,7 +9752,11 @@ function viewOnlyNotice() {
         toast('View only: you can look around, but this account cannot change files.');
     }
 }
+// The layers an instance prop edit touched (setInstanceValueTo): its commit syncs only them. Taken by the next changed().
+let commitOnly = null;
 function changed({ ui = true, commit = false } = {}) {
+    const only = commitOnly;
+    commitOnly = null;
     if (commit && viewOnly()) {
         history.cancel();
         doc.refresh();
@@ -9769,7 +9776,7 @@ function changed({ ui = true, commit = false } = {}) {
             markSelectedOverrides();
         applyAllLayouts();
         if (scope.affects)
-            syncComponents();
+            syncComponents(true, only);
         autoMatchUnbound();
         doc.takeChanges();
         if (scope.affects) {
@@ -12114,6 +12121,9 @@ function setInstanceValueTo(inst, prop, value) {
         for (const { id, behavior } of plan.deselect) { const sib = doc.get(id); sib.behavior = behavior; doc.touch(sib); syncInstance(sib); }
         const template = templateOfInstance(inst);
         if (template) syncSeparators(inst, template);
+        // Alone (not inside a larger edit), this commit changed only these instances: the sync after it need not visit the others.
+        if (transactionDepth === 1)
+            commitOnly = new Set([inst, ...plan.deselect.map(d => doc.get(d.id))].filter(Boolean).flatMap(n => [n.id, ...doc.descendants(n.id).map(d => d.id)]));
     });
     if (reason) toast(`Managed layers were not updated: ${reason}.`);
     return !reason;
@@ -16397,7 +16407,7 @@ function instanceTree(page, rootId) {
     return out;
 }
 // Keeps the layer structure of instances in step with their main component (added / removed layers).
-function syncInstanceStructure(activeOnly = true) {
+function syncInstanceStructure(activeOnly = true, only = null) {
     let dirty = false;
     const sources = new Map();
     for (const page of doc.data.pages)
@@ -16418,7 +16428,7 @@ function syncInstanceStructure(activeOnly = true) {
             return slotOwnerOf(n, rootId, id => pn.get(id));
         };
         for (const root of [...page.nodes]) {
-            if (!root.isInstance || !root.sourceId)
+            if (!root.isInstance || !root.sourceId || (only && !only.has(root.id)))
                 continue;
             const src = sources.get(root.sourceId);
             if (!src)

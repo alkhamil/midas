@@ -3,7 +3,7 @@
 // something is left out or set by hand (a master token not bound, a layer rebound by hand). An
 // info note says something is stored but not drawn. Nothing is repaired; the editor shows the list.
 import { TEMPLATES, variableProps, sameModes, fallbackCollection } from './registry.js';
-import { resolveTokens, tokenValueOf, valueIn, variableIdNamed, variableKey, splitColor, withOpacity, restOf } from './tokens.js';
+import { resolveTokens, tokenValueOf, valueIn, variableIdNamed, variableKey, splitColor, withOpacity, restOf, indexItems } from './tokens.js';
 import { roleOf } from './auto-fix.js';
 import { primarySlotOf } from './anatomy.js';
 import ROLES from '../base-tokens/roles.json' with { type: 'json' };
@@ -72,8 +72,13 @@ export function diagnoseDocument(doc) {
     const variables = doc.variables || {};
     const collections = variables.collections || [];
     const items = variables.items || [];
+    // Built once for the whole file: every instance and every token reads it (a build per call was the cost).
+    const itemIndex = indexItems(items);
     const masters = nodes.filter(n => n.behavior && 'templateId' in n.behavior);
-    const childrenOf = (/** @type {string} */ id) => nodes.filter(n => n.parentId === id);
+    // The children of every layer, indexed once: a per-call filter made the instance checks quadratic in the file.
+    const kidsOf = new Map();
+    for (const n of nodes) (kidsOf.get(n.parentId) ?? kidsOf.set(n.parentId, []).get(n.parentId)).push(n);
+    const childrenOf = (/** @type {string} */ id) => kidsOf.get(id) ?? [];
     /** @type {Record<string, unknown>[]} */
     const out = [];
 
@@ -114,7 +119,7 @@ export function diagnoseDocument(doc) {
                 if (dimensionOfGroup(group, template.props) !== dim) continue;
                 for (const token of names) {
                     const variable = token;
-                    const item = items.find(i => i.collectionId === collection.id && variableKey(i.name) === variableKey(variable));
+                    const item = itemIndex.byName.get(`${collection.id}\u0000${variableKey(variable)}`)?.[0];
                     if (!item) {
                         out.push({ severity: 'error', code: 'variable-missing', node: m.name, nodeId: m.id, variable, collection: collection.name, message: `${m.name}: variable "${variable}" is missing from collection "${collection.name}".` });
                         continue;
@@ -158,7 +163,7 @@ export function diagnoseDocument(doc) {
             const collection = collections.find(c => c.id === binding.variables[dim]);
             modes[dim] = collection ? resolveMode(collection, inst, byId, page?.varModes) : null;
         }
-        const { unresolved } = resolveTokens(template, binding, modes, variables);
+        const { unresolved } = resolveTokens(template, binding, modes, variables, itemIndex);
         for (const u of unresolved) {
             // A missing variable, value or binding is reported once, on the master.
             if (u.reason === 'no-variable' || u.reason === 'no-value-in-mode' || u.reason === 'dimension-unbound' || u.reason === 'collection-missing') continue;

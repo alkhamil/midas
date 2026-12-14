@@ -154,23 +154,11 @@ export function restOf(item, modeName, items, collections, guard = new Set(), tr
 }
 
 /**
- * Resolves the base tokens of a template for one instance.
- * @param {import('../templates/schema.js').TemplateSchema} template
- * @param {{ variables: Record<string, string | null> }} binding the master's binding
- * @param {Record<string, string | null | undefined>} selectedModes the instance's selected mode per variable prop
- * @param {{ collections?: any[], items?: any[] }} variables the document's variables
- * @returns {{ vars: Record<string, string>, unresolved: { token: string, dimension: string | null, reason: string }[] }}
+ * The lookups resolveTokens reads from a document's items: by id, and by collection and name key (a list, first first).
+ * Built once per document, not per instance: a build per call was the cost of every instance in diagnoseDocument.
+ * @param {any[]} items
  */
-export function resolveTokens(template, binding, selectedModes, variables) {
-    const collections = variables?.collections || [];
-    /** @type {any[]} */
-    const items = variables?.items || [];
-    /** @type {Record<string, string>} */
-    const vars = {};
-    /** @type {{ token: string, dimension: string | null, reason: string }[]} */
-    const unresolved = [];
-    const props = Object.fromEntries(variableProps(template));
-    // One pass over the items instead of a scan per token (the top hotspot in docs/perf-baseline.md).
+export function indexItems(items) {
     const byId = new Map(items.map(i => [i.id, i]));
     /** @type {Map<string, any[]>} */
     const byName = new Map();
@@ -179,6 +167,27 @@ export function resolveTokens(template, binding, selectedModes, variables) {
         const list = byName.get(k);
         if (list) list.push(i); else byName.set(k, [i]);
     }
+    return { byId, byName };
+}
+
+/**
+ * Resolves the base tokens of a template for one instance.
+ * @param {import('../templates/schema.js').TemplateSchema} template
+ * @param {{ variables: Record<string, string | null> }} binding the master's binding
+ * @param {Record<string, string | null | undefined>} selectedModes the instance's selected mode per variable prop
+ * @param {{ collections?: any[], items?: any[] }} variables the document's variables
+ * @returns {{ vars: Record<string, string>, unresolved: { token: string, dimension: string | null, reason: string }[] }}
+ */
+export function resolveTokens(template, binding, selectedModes, variables, index = null) {
+    const collections = variables?.collections || [];
+    /** @type {any[]} */
+    const items = variables?.items || [];
+    /** @type {Record<string, string>} */
+    const vars = {};
+    /** @type {{ token: string, dimension: string | null, reason: string }[]} */
+    const unresolved = [];
+    const props = Object.fromEntries(variableProps(template));
+    const { byId, byName } = index ?? indexItems(items);
     // The mode a collection is read in: the instance's mode of the dimension bound to it, else the collection's first mode.
     const modeOf = collectionId => {
         const dimension = Object.keys(binding.variables || {}).find(d => binding.variables[d] === collectionId);

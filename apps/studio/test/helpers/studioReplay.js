@@ -129,7 +129,7 @@ export function studioReplay(extra = {}) {
         _pageMap: { get: id => doc.data.pages.find(p => p.nodes.some(n => n.id === id)) },
         nodeIndex: () => new Map(doc.data.pages.flatMap(p => p.nodes).map(n => [n.id, n])), allNodes: () => doc.data.pages.flatMap(p => p.nodes),
         _kidsMap: { get: id => doc.data.pages.flatMap(p => p.nodes).filter(n => n.parentId === id) },
-        FP: { open: false, target: 'fill' }, DESIGN_SYSTEM_LABEL: 'Generate Design System', transaction: (label, fn) => fn(), failedPages: new Set(), refreshUI: () => {}, history: { cancelled: 0, cancel() { this.cancelled++; } }, ...extra,
+        FP: { open: false, target: 'fill' }, DESIGN_SYSTEM_LABEL: 'Generate Design System', transaction: (label, fn) => fn(), transactionDepth: 0, failedPages: new Set(), refreshUI: () => {}, history: { cancelled: 0, cancel() { this.cancelled++; } }, ...extra,
     };
     const body = `with (S) {\n${FUNCTIONS.filter(name => !(name in stubs)).map(sliceFunction).join('\n')}\nreturn { ${FUNCTIONS.filter(name => !(name in stubs)).join(', ')} };\n}`;
     const scope = new Proxy(stubs, { has: (target, key) => typeof key === 'string' && key in target, get: (target, key) => (key === Symbol.unscopables ? undefined : target[key]) });
