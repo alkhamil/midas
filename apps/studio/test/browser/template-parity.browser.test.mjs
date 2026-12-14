@@ -9,7 +9,7 @@ import { isolatedStage, measurePair, setProp, templateAlone } from './parity-hel
 
 /** The components: the template, its name, and the masters it seeds (built first, so the seed finds them). */
 const CASES = [
-    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'], open: 'hover' },
+    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'], open: 'hover', placements: ['top', 'top-left', 'top-right', 'bottom', 'bottom-left', 'bottom-right', 'left', 'right'] },
     { name: 'Popover', id: 'antd-popover', deps: ['button'], open: 'press', props: { placement: 'top' } },
     { name: 'Drawer', id: 'antd-drawer', deps: ['button'] },
     { name: 'Segmented', id: 'antd-segmented', deps: ['antd-segment'] },
@@ -44,7 +44,7 @@ for (const c of CASES) {
         // The component sits in the middle of its frame, so Play's header does not cover it when the screenshot is taken.
         await page.evaluate(id => window.midas.transaction('Frame the component', () => {
             const doc = window.midas.doc; const inst = doc.get(id);
-            const w = Math.max(480, Math.round(inst.w) + 160), h = Math.max(360, Math.round(inst.h) + 480);
+            const w = Math.max(960, Math.round(inst.w) + 600), h = Math.max(360, Math.round(inst.h) + 480);
             const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false, visible: true });
             inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.refresh(); doc.touch(inst); // rebuilds the child index, as instantiate does
         }), id);
@@ -60,17 +60,25 @@ for (const c of CASES) {
         const modes = sizeColl ? await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(x => x.id === sizeColl).modes, sizeColl) : [null];
 
         const failures = [];
-        for (const mode of modes) {
-            if (mode) {
-                await page.locator('[data-inspector-tab="design"]').click();
-                await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
-                await page.evaluate(() => document.fonts.ready);
-                await settle(page, 6);
+        // A popup's placement is a prop: each placement the case lists is set, then every Size is measured with it.
+        for (const placement of c.placements ?? [null]) {
+            if (placement) {
+                await page.evaluate(id => window.midas.select([id]), id);
+                await setProp(page, 'placement', placement);
+                await settle(page, 4);
             }
-            const label = `${c.id} ${mode?.name ?? 'default'}`;
-            const pair = `pair-${c.id}-${(mode?.name ?? 'default').toLowerCase()}`;
-            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, open: c.open ?? null });
-            failures.push(...m.failures);
+            for (const mode of modes) {
+                if (mode) {
+                    await page.locator('[data-inspector-tab="design"]').click();
+                    await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
+                    await page.evaluate(() => document.fonts.ready);
+                    await settle(page, 6);
+                }
+                const label = `${c.id}${placement ? ' ' + placement : ''} ${mode?.name ?? 'default'}`;
+                const pair = `pair-${c.id}${placement ? '-' + placement : ''}-${(mode?.name ?? 'default').toLowerCase()}`;
+                const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, open: c.open ?? null });
+                failures.push(...m.failures);
+            }
         }
         assert.deepEqual(errors, [], 'console errors while measuring');
         assert.deepEqual(failures, [], 'canvas and Play differ');

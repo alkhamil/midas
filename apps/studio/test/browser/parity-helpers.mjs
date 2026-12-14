@@ -212,7 +212,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     // Esc closes Play: the close button is hidden with the chrome.
     await page.keyboard.press('Escape');
     // A dialog with Close on Esc takes the first Escape out of the frame, so Play closes on the second (it closes only when no element was dismissed).
-    if (await page.locator('.play-overlay').count()) await page.keyboard.press('Escape');
+    // An open popup takes an Escape too (a Tooltip's bubble shown by the pointer): each press closes one layer, so Play closes on the first press that finds none.
+    for (let i = 0; i < 3 && await page.locator('.play-overlay').count(); i++) { await page.keyboard.press('Escape'); await settle(page, 2); }
     await page.waitForSelector('.play-overlay', { state: 'detached' });
     return measured;
 }
