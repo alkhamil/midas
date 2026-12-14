@@ -48,8 +48,7 @@ test('a disabled radio does not animate', () => {
 test('reduced motion kills the transition and the draw-in', () => {
     const text = css();
     const tail = text.slice(text.indexOf('@media (prefers-reduced-motion: reduce)'));
-    assert.match(tail, /\.radio-box \{\s*transition: none;\s*\}/s);
-    assert.match(tail, /animation: none;/s);
+    assert.match(tail, /\*, \*::before, \*::after \{\s*transition: none !important;\s*animation: none !important;/s);
 });
 
 test('Play applies the same motion stylesheet as the export', () => {

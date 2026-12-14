@@ -41,7 +41,8 @@ function conditionProblem(prop, templateId, entry) {
 function transitionsOf(css) {
     const out = [];
     for (const [, list] of css.matchAll(/transition:\s*([^;]+);/g)) {
-        const parts = list.split(/,(?![^(]*\))/).map(p => p.trim()).filter(p => p && p !== 'none');
+        // `none` (and the reduced-motion `none !important`) is no transition.
+        const parts = list.split(/,(?![^(]*\))/).map(p => p.trim()).filter(p => p && !/^none( !important)?$/.test(p));
         const paired = parts.some(p => p.startsWith('outline-color'));
         for (const part of parts) {
             const tokens = part.split(/\s+(?![^(]*\))/);
@@ -79,7 +80,7 @@ test('the exported Button and Input follow the rule, and their transitions stop 
     for (const [css, id] of [[exports['antd-button'], 'button'], [exports.input, 'input']]) {
         const problems = transitionsOf(css).map(t => { const reason = conditionProblem(t.prop, id, t); return reason ? `${t.prop}: ${reason}` : null; }).filter(Boolean);
         assert.deepEqual(problems, [], `${id} export`);
-        assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;/, `${id} reduced motion`);
+        assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none !important;/, `${id} reduced motion`);
     }
 });
 

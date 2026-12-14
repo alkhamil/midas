@@ -1265,15 +1265,10 @@ function revealRules(template) {
 }
 
 function reducedMotion(template) {
-    const sel = `.${template.id}`;
-    const wave = template.interaction?.wave ? `\n  ${sel}[data-wave-on]::after {\n    animation: none;\n  }` : '';
     // A dismissed root under reduced motion has no exit: it is hidden at once.
-    const dismissed = template.motion?.exit ? `\n  ${sel}[data-dismissed] {\n    display: none;\n  }` : '';
-    const dis2 = notDisabledOf(template);
-    const motion = template.motion ? [...(template.motion.transitions ?? []).map(t => `\n  ${t.key === 'root' ? sel : `${sel}-${t.key}`} {\n    transition: none;\n  }`),
-        ...(template.motion.appearances ?? []).map(a => `\n  ${a.states.map(s => `${sel}[${stateAttributesOf(template).find(x => x.state === s)?.attr}]${dis2} ${sel}-${a.key}`).join(', ')} {\n    animation: none;\n  }`)] : [];
-    const enter = template.motion?.enter ? '\n    animation: none;' : '';
-    return `@media (prefers-reduced-motion: reduce) {\n  ${sel} {\n    transition: none;${enter}\n  }${wave}${dismissed}${motion.join('')}\n}\n`;
+    const dismissed = template.motion?.exit ? `\n  .${template.id}[data-dismissed] {\n    display: none;\n  }` : '';
+    // Every export and Play stylesheet carries the same global rule (docs/prioritas-p0-p3.md 3.2); the pseudo-elements are the wave's and the ring's.
+    return `@media (prefers-reduced-motion: reduce) {\n  *, *::before, *::after {\n    transition: none !important;\n    animation: none !important;\n  }${dismissed}\n}\n`;
 }
 
 /**
@@ -1635,7 +1630,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
     }
     if (template.interaction?.wave) blocks.push(waveRules(template));
     blocks.push(...overflowRules(template), ...expandRules(template), ...sortRules(template), ...pressRules(template), ...popupRules(template), ...glyphHoverRules(template), ...ratioRules(template), ...timePanelRules(template), ...fieldRules(template, master, childrenOf), ...gradientPatternRules(template, master, childrenOf), ...fillOverrideRules(template), ...cursorRules(template), ...listResetRules(template), ...multilineRules(template), ...revealRules(template), ...motionRules(template), ...groupRules(template, master, childrenOf), ...glyphRules(template), ...slotRules(template, master, childrenOf));
-    if (template.interaction || template.motion) blocks.push(reducedMotion(template));
+    blocks.push(reducedMotion(template));
     const css = blocks.join('\n');
     return [css, ...(css.includes('var(--motion-') ? [motionRootCss(variables, problems)] : []), ...(css.includes('var(--z-') ? [zRootCss(variables, problems)] : [])].join('\n');
 }

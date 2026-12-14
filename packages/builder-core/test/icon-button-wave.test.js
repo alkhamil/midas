@@ -55,7 +55,7 @@ test('the export emits the hooks Button emits: data-wave, the blocked click, ani
 });
 
 test('the stylesheet carries the same ring rules and keyframes as Button, in the wave-color token', () => {
-    for (const [pattern, label] of [[/\.[a-z-]+\[data-wave-on\]::after \{[^}]*\}/, 'run'], [/\.[a-z-]+::after \{[^}]*\}/, 'ring'], [/@keyframes midas-wave \{[\s\S]*?\n\}\n/, 'keyframes'], [/\[data-wave-on\]::after \{\s*animation: none;\s*\}/, 'reduced motion']]) {
+    for (const [pattern, label] of [[/\.[a-z-]+\[data-wave-on\]::after \{[^}]*\}/, 'run'], [/\.[a-z-]+::after \{[^}]*\}/, 'ring'], [/@keyframes midas-wave \{[\s\S]*?\n\}\n/, 'keyframes'], [/@media \(prefers-reduced-motion: reduce\) \{\n  \*, \*::before, \*::after \{[^}]*\}/, 'reduced motion']]) {
         const own = block(css, pattern), theirs = block(buttonFiles['Button.css'], pattern);
         assert.ok(own && theirs, label);
         assert.equal(neutral(own, 'icon-button', 'IconButton').replaceAll('--T-wave-color', 'C'), neutral(theirs, 'button', 'Button').replaceAll('--T-wave-color', 'C'), label);
@@ -109,11 +109,11 @@ test('an export is the same text on every checkout: functions the export embeds 
 test('Button and Input output match their pinned hashes (the Input text part is named value)', () => {
     const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16);
     assert.equal(hash(buttonFiles['Button.jsx']), '700fbfa68f3b6158', 'untyped .jsx: no TypeScript annotations or struct types (2026-11-17)');
-    assert.equal(hash(buttonFiles['Button.css']), '53ce996f0af12e86', 'the fill sits under the border (border-box); the focus transition reads the Motion variables (P0, 2026-12-11); the loading border mixes with transparent, not white (2026-12-13)');
+    assert.equal(hash(buttonFiles['Button.css']), 'd71970d3a90f2c60', 'the fill sits under the border (border-box); the focus transition reads the Motion variables (P0, 2026-12-11); the loading border mixes with transparent, not white (2026-12-13); reduced motion is the one global rule (2026-12-14, the only delta)');
     const im = inputModel({ ids: { variant: 'c-input-variant', status: 'c-input-status', size: 'c-input-size', semantic: 'c-input-semantic' }, prefix: 'in-' });
     const input = generateComponent(BUILT_IN_TEMPLATES.get('input'), im.binding, { collections: im.collections, items: im.items }, 'Input', { id: 'm', name: 'Input', type: 'frame', layout: 'horizontal' }, () => []).files;
     assert.equal(hash(input['Input.jsx']), '7c46452bfa29a69e', 'untyped .jsx: no TypeScript annotations or struct types (2026-11-17); the password eye swaps by a local revealed state (2026-12-07: its box is focusable, tabIndex, as a pressable frame is), plus the per-instance Gradient, Pattern and Fill channel (0763638987cfc7bb was recorded from a state the commit does not hold; the delta from b7ac69e36e2a7eeb is that channel only)');
-    assert.equal(hash(input['Input.css']), '8e1ce46f2e2831a5', 'a master with no layers lays the managed text slots out as an instance draws them (the value fills); a generated master gives the same sheet as before, plus the swap rules (hide-only, !important)');
+    assert.equal(hash(input['Input.css']), '58fb14a4dc26bfd6', 'a master with no layers lays the managed text slots out as an instance draws them (the value fills); a generated master gives the same sheet as before, plus the swap rules (hide-only, !important); reduced motion is the one global rule (2026-12-14, the only delta)');
 });
 
 test('two wave templates on one page do not fight over the keyframes: one shared midas-wave in the colour the ring sets on its own element', () => {

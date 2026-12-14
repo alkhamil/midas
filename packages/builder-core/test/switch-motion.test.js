@@ -61,7 +61,7 @@ test('a disabled switch does not animate', () => {
 test('reduced motion kills the transitions', () => {
     const text = css();
     const tail = text.slice(text.indexOf('@media (prefers-reduced-motion: reduce)'));
-    assert.match(tail, /\.switch-handle \{\s*transition: none;\s*\}/s);
+    assert.match(tail, /\*, \*::before, \*::after \{\s*transition: none !important;/s);
 });
 
 test('Play applies the same motion stylesheet as the export', () => {

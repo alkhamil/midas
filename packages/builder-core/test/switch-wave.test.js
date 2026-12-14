@@ -37,7 +37,7 @@ test('the export draws the wave ring in the accent colour and fires it on click'
 
 test('the wave is off while disabled or loading, and respects reduced motion', () => {
     const text = css();
-    assert.match(text, /@media \(prefers-reduced-motion: reduce\) \{\s*\.switch \{\s*transition: none;\s*\}\s*\.switch\[data-wave-on\]::after \{\s*animation: none;\s*\}/s);
+    assert.match(text, /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{\s*transition: none !important;\s*animation: none !important;/s);
     const model = modelFor(sw);
     const out = generateComponent(sw, model.binding, model.variables, 'Switch', model.frame, id => model.created.filter(n => n.parentId === id));
     assert.match(out.files['Switch.jsx'], /blocked \? undefined : \(e\) => \{ if \(onClick\) onClick\(e\); waveDown\(e\.currentTarget\); \}/);

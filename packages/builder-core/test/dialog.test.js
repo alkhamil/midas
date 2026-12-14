@@ -80,7 +80,7 @@ test('the dialog fades and scales in over the Motion tokens, and out when dismis
     assert.match(css, /\.antd-dialog \{\n {2}animation: midas-antd-dialog-enter var\(--motion-duration-slow\) var\(--motion-easing-out\);\n\}/);
     assert.match(css, /\.antd-dialog\[data-dismissed\] \{\n {2}opacity: 0;\n {2}transform: scale\(0\.9\);\n\}/);
     assert.match(css, /--motion-duration-slow: 300ms;/, 'the :root block carries the tokens the rules read');
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[^@]*\.antd-dialog \{\n {4}transition: none;\n {4}animation: none;/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\n {2}\*, \*::before, \*::after \{\n {4}transition: none !important;\n {4}animation: none !important;/);
 });
 
 test('an enter that names no CSS declaration or a bad time is refused', () => {

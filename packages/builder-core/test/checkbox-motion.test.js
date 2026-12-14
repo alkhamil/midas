@@ -60,8 +60,8 @@ test('reduced motion kills the transitions and the draw-in', () => {
     const at = text.indexOf('@media (prefers-reduced-motion: reduce)');
     assert.ok(at >= 0, 'reduced-motion block exists');
     const tail = text.slice(at);
-    assert.match(tail, /\.checkbox-box \{\s*transition: none;\s*\}/s);
-    assert.match(tail, /animation: none;/s);
+    // The global rule (docs/prioritas-p0-p3.md 3.2) turns every transition and animation off.
+    assert.match(tail, /\*, \*::before, \*::after \{\s*transition: none !important;\s*animation: none !important;/s);
 });
 
 test('Play applies the same motion stylesheet as the export', () => {

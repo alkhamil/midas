@@ -132,7 +132,7 @@ test('the ring animates; reduced motion removes transitions and the wave', () =>
     const css = generateComponent(TEMPLATES.get('button'), binding, store, 'Button', nodes[0], () => []).files['Button.css'];
     assert.match(css, /transition: outline-color var\(--motion-duration-base\) var\(--motion-easing-out\), outline-offset var\(--motion-duration-base\) var\(--motion-easing-out\);/);
     assert.match(css, /:root \{\n(?:  --[^\n]*\n)*  --motion-duration-base: 200ms;/);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?transition: none;[\s\S]*?\.button\[data-wave-on\]::after \{[\s\S]*?animation: none;/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\*, \*::before, \*::after \{\s*transition: none !important;\s*animation: none !important;/);
 });
 
 test('a missing outline-color-active is an error; an opaque outline-color warns and Auto Fix repairs it', () => {
