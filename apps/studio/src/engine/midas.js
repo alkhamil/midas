@@ -1456,6 +1456,7 @@ document.addEventListener('change', e => {
     const el = e.target;
     if (el.matches?.('[data-var-mode]')) {
         transaction('Set variable mode', () => writeVarMode(modeTargets(), el.dataset.varMode, el.value));
+        followOwnerMode(el.dataset.varMode);
     }
 });
 // ===== appearance: independent corners =====
@@ -12157,6 +12158,12 @@ function setBehaviorMode(inst, prop, modeId) {
  * The instances a box slot holds follow a variable prop of the component that holds them (the seed's `follow`, the nested Size rule): after the owner's mode
  * changes, each of them takes the mode of the same name in its own collection.
  */
+/** The Design tab's mode change on a component instance reaches its nested instances (the nested Size rule), as the Behavior tab's segments do. */
+function followOwnerMode(collectionId) {
+    const owner = activeNode();
+    const prop = owner?.isInstance && Object.entries(componentById(owner.sourceId)?.behavior?.variables ?? {}).find(([, c]) => c === collectionId)?.[0];
+    if (prop) followNestedModes(owner, prop);
+}
 function followNestedModes(owner, prop) {
     const template = templateOfInstance(owner);
     if (!template) return;
