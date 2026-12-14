@@ -10549,18 +10549,19 @@ function canvasPreviewOf() {
     canvasPreviewCache = { key, vars, value };
     return value;
 }
-// The findings of the open file, reused while its revision holds: the Behavior tab asks for them several times per render (every commit moves the revision).
+// The findings of one master or instance (the layer the Behavior tab shows), reused while the file's revision holds: the tab asks several
+// times per render, and checking the whole file on every render was the panel's largest cost.
 let findingsCache = null;
-function documentFindings() {
-    if (findingsCache?.data !== doc.data || findingsCache.rev !== doc.revision)
-        findingsCache = { data: doc.data, rev: doc.revision, value: diagnoseDocument(doc.data) };
+function documentFindings(n) {
+    if (findingsCache?.data !== doc.data || findingsCache.rev !== doc.revision || findingsCache.id !== n.id)
+        findingsCache = { data: doc.data, rev: doc.revision, id: n.id, value: diagnoseDocument(doc.data, { only: new Set([n.id]) }) };
     return findingsCache.value;
 }
 function behaviorTabHtml(n) {
     const collections = varStore().collections || [];
     if (!n?.component && !n?.isInstance) return behaviorPanelHtml({ kind: n?.type === 'frame' ? 'frame' : 'none', esc, templates: templateChoices(), custom: n?.type === 'frame' ? customBoxOf(n) : undefined });
     // Diagnostics need every page; while pages are still loading they are not shown (null).
-    const findings = lazyPages.size ? null : documentFindings();
+    const findings = lazyPages.size ? null : documentFindings(n);
     if (n.component) {
         const panel = masterPanel(n, collections), binding = n.behavior;
         const code = binding && 'templateId' in binding ? generateComponent(BEHAVIOR_TEMPLATES.get(binding.templateId), binding, varStore(), componentNameOf(BEHAVIOR_TEMPLATES.get(binding.templateId)), n, id => doc.children(id)) : null;
@@ -10897,7 +10898,7 @@ function bindTokensTo(master) {
 function fixableAutoFix(master) {
     const binding = master?.behavior;
     if (!master?.component || !binding || !('templateId' in binding) || lazyPages.size) return null;
-    const findings = documentFindings().filter(f => f.nodeId === master.id || !f.nodeId);
+    const findings = documentFindings(master).filter(f => f.nodeId === master.id || !f.nodeId);
     // A layer the template requires and the master lacks is added by the generator (Auto Fix runs it first).
     if (findings.some(f => f.code === 'part-missing' && f.nodeId === master.id)) return { fixable: true, count: findings.filter(f => f.code === 'part-missing' && f.nodeId === master.id).length };
     if (!findings.some(f => ['variable-missing', 'variable-missing-in-mode', 'dimension-unbound', 'collection-missing', 'lineheight-ratio', 'mode-mismatch', 'outline-not-transparent'].includes(f.code))) return null;
@@ -21496,10 +21497,21 @@ async function gfLoadFace(name, weight = 400, style = 'normal', text = 'Aa') {
     }
 }
 // After a face arrives, text using it must be measured and drawn again.
+// Every text layer measured before its face loads asks for it (requestTextFace), so faces arrive in bursts: the families that arrive
+// together are refreshed in one pass, not one cache reset and full re-layout per arrival.
+const gfArrived = new Set();
+let gfRefreshTimer = 0;
 function gfRefresh(family) {
+    gfArrived.add(family);
+    clearTimeout(gfRefreshTimer);
+    gfRefreshTimer = setTimeout(gfRefreshArrived, 50);
+}
+function gfRefreshArrived() {
+    const families = new Set(gfArrived);
+    gfArrived.clear();
     let any = false;
     for (const n of doc.nodes)
-        if (n.type === 'text' && n.fontFamily === family) {
+        if (n.type === 'text' && families.has(n.fontFamily)) {
             n.version = (n.version || 0) + 1;
             if (n.autoW)
                 hugText(n);

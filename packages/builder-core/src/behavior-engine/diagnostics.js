@@ -62,9 +62,10 @@ const transparentToken = (template, token, modeName) => {
 /**
  * Every finding in a document.
  * @param {{ variables?: { collections?: any[], items?: any[] }, pages?: { varModes?: Record<string, string>, nodes?: any[] }[] }} doc
+ * @param {{ only?: Set<string> | null }} [options] `only`: check these masters and instances alone (a panel showing one layer); the slot findings stay whole
  * @returns {Record<string, unknown>[]}
  */
-export function diagnoseDocument(doc) {
+export function diagnoseDocument(doc, { only = null } = {}) {
     const pages = doc.pages || [];
     const nodes = pages.flatMap(page => page.nodes || []);
     const byId = new Map(nodes.map(n => [n.id, n]));
@@ -74,7 +75,7 @@ export function diagnoseDocument(doc) {
     const items = variables.items || [];
     // Built once for the whole file: every instance and every token reads it (a build per call was the cost).
     const itemIndex = indexItems(items);
-    const masters = nodes.filter(n => n.behavior && 'templateId' in n.behavior);
+    const masters = nodes.filter(n => n.behavior && 'templateId' in n.behavior && (!only || only.has(n.id)));
     // The children of every layer, indexed once: a per-call filter made the instance checks quadratic in the file.
     const kidsOf = new Map();
     for (const n of nodes) (kidsOf.get(n.parentId) ?? kidsOf.set(n.parentId, []).get(n.parentId)).push(n);
@@ -83,7 +84,7 @@ export function diagnoseDocument(doc) {
     const out = [];
 
     // An instance of a library component whose library is not in the file: its component is missing, so the instance shows as missing.
-    for (const n of nodes.filter(x => x.isInstance && x.libRef && !byId.has(x.sourceId)))
+    for (const n of nodes.filter(x => x.isInstance && x.libRef && !byId.has(x.sourceId) && (!only || only.has(x.id))))
         out.push({ severity: 'warning', code: 'library-missing', node: n.name, nodeId: n.id, library: n.libRef.slice(0, n.libRef.indexOf(':')), message: `${n.name}: its library is not added to this file, so its component is missing.` });
 
     for (const m of masters) {
@@ -151,7 +152,7 @@ export function diagnoseDocument(doc) {
     }
 
     for (const inst of nodes) {
-        if (!inst.isInstance || !inst.behavior || !('props' in inst.behavior)) continue;
+        if (!inst.isInstance || !inst.behavior || !('props' in inst.behavior) || (only && !only.has(inst.id))) continue;
         const master = byId.get(inst.sourceId);
         const binding = master?.behavior;
         const template = binding && 'templateId' in binding ? TEMPLATES.get(binding.templateId) : undefined;
