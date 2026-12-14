@@ -149,7 +149,7 @@ export const canvasTree = (page, rootId) => page.evaluate(rootId => {
  * Opens Play on the instance (selected), measures its elements relative to its root, saves a screenshot of the root's Play element to
  * `name`, and closes Play. Animations are read at rest.
  */
-export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff', pad = PAD, mode = 'responsive') {
+export async function playTree(page, rootId, name, clipSize = null, background = '#ffffff', pad = PAD, mode = 'responsive', hover = false) {
     await page.evaluate(id => window.midas.select([id]), rootId);
     await page.locator('#play').click();
     await page.waitForSelector('.play-overlay');
@@ -171,6 +171,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     await page.waitForSelector('.play-overlay.chrome-hidden');
     // The click above left the pointer over the component (its hover colour would be measured) and focus on it (an Input's focus ring); the canvas has neither.
     await page.mouse.move(2, 2);
+    // A hover popup (a Tooltip's bubble) is open while the pointer is on its root: the canvas draws it, so Play is measured with it open.
+    if (hover) { const r = await page.locator(`.play-overlay [data-node-id="${rootId}"]`).boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await settle(page, 4); }
     // Focus moves to the overlay itself, not to the body: Escape (below) is read by the overlay, and only from inside it.
     await page.evaluate(() => { const o = document.querySelector('.play-overlay'); o.tabIndex = -1; o.focus({ preventScroll: true }); });
     // The stage is laid out at scale 1 (no transform) before anything is measured; the frames after it let the layout and the first paint settle.
@@ -260,7 +262,7 @@ async function placeholderRects(page, rootId, pad) {
     }, [rootId, pad]);
 }
 
-export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false, playMode = 'responsive' } = {}) {
+export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false, playMode = 'responsive', hover = false } = {}) {
     await page.evaluate(() => window.midas.select([]));
     await page.mouse.move(2, 2);
     await settle(page, 3);
@@ -270,11 +272,20 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     // component's ink, not two different backgrounds.
     const background = matchBackdrop ? await cornerColour(browser, canvasShot.file) : '#ffffff';
     // The canvas sets the crop size: both shots are the same size, so a width that rounds across a whole pixel cannot differ between them.
-    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background, CROP_PAD, playMode);
+    const play = await playTree(page, id, pair, { width: canvasShot.clip.width, height: canvasShot.clip.height }, background, CROP_PAD, playMode, hover);
     if (!play) return { failures: [label + ': Play draws no component'] };
     const { rows, unmapped } = compare(canvas, play);
     const ignore = await placeholderRects(page, id, CROP_PAD);
-    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: CROP_PAD * 2, tolerance: COLOUR_TOLERANCE, ignore, maskEdges });
+    // A hover popup is measured with the pointer on its root, which is on the trigger: the trigger's own hover colour (a Button's) is not the popup's, so the
+    // trigger's pixels are left out of the share. Its boxes are still compared above, and its own suite (Button) compares its colours.
+    const triggerRects = hover ? await page.evaluate(([rootId, pad]) => {
+        const dpr = window.devicePixelRatio || 1;
+        const root = window.midas.doc.world(rootId).box;
+        const trig = window.midas.doc.children(rootId).find(c => c.name === 'trigger');
+        const b = trig ? window.midas.doc.world(trig.id).box : null;
+        return b ? [{ x: Math.floor((pad + b.x - root.x) * dpr) - 2, y: Math.floor((pad + b.y - root.y) * dpr) - 2, w: Math.ceil(b.w * dpr) + 4, h: Math.ceil(b.h * dpr) + 4 }] : [];
+    }, [id, CROP_PAD]) : [];
+    const diff = await pixelDiff(browser, resolve(ARTIFACTS, pair + '-canvas.png'), resolve(ARTIFACTS, pair + '-play.png'), resolve(ARTIFACTS, pair + '-diff.png'), { inset: CROP_PAD * 2, tolerance: COLOUR_TOLERANCE, ignore: [...ignore, ...triggerRects], maskEdges });
     // The outline is the root's own box: both sides' width and height from the boxes, not the pixel edges of the shots (a half-pixel sub-pixel
     // position moves a pixel edge by up to 0.7px while the boxes agree within 0.02px).
     const boxEdges = { found: true, delta: Math.max(Math.abs(rows[0].canvas.w - rows[0].play.w), Math.abs(rows[0].canvas.h - rows[0].play.h)) };

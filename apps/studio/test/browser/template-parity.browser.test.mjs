@@ -9,7 +9,7 @@ import { isolatedStage, measurePair, templateAlone } from './parity-helpers.mjs'
 
 /** The components: the template, its name, and the masters it seeds (built first, so the seed finds them). */
 const CASES = [
-    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'] },
+    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'], hover: true },
     { name: 'Popover', id: 'antd-popover', deps: ['button'] },
     { name: 'Drawer', id: 'antd-drawer', deps: ['button'] },
     { name: 'Segmented', id: 'antd-segmented', deps: ['antd-segment'] },
@@ -64,7 +64,7 @@ for (const c of CASES) {
             }
             const label = `${c.id} ${mode?.name ?? 'default'}`;
             const pair = `pair-${c.id}-${(mode?.name ?? 'default').toLowerCase()}`;
-            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true });
+            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, hover: c.hover === true });
             failures.push(...m.failures);
         }
         assert.deepEqual(errors, [], 'console errors while measuring');
