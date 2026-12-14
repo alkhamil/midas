@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ARTIFACTS, ROOT, cornerColour, edgeCheck, integerClip, pixelDiff, settle, shotNode } from './harness.mjs';
+import { ICON_PREFIX, ICON_SET, iconNodes } from '../../../../packages/builder-core/src/behavior-engine/icon-set.js';
 
 export const FIXTURE = resolve(ROOT, 'testing.midas');
 // The pair crops: the root's box plus this padding, the same in both shots. Both are taken at zoom 1 (one document unit per CSS pixel).
@@ -21,8 +22,14 @@ export const PIXEL_SHARE_LIMIT = 0.015;
  * The testing file with its stage moved to an isolated page: the Testing page keeps one empty frame far from the canvas's centre, so
  * the components made for the test sit on nothing else. Returns the path of the written file.
  */
-export function isolatedStage({ icons = true, name = 'strict-parity.midas' } = {}) {
+export function isolatedStage({ icons = true, allIcons = false, name = 'strict-parity.midas' } = {}) {
     const data = JSON.parse(readFileSync(FIXTURE, 'utf8'));
+    // The bundle's icons (Generate Design System makes them; templateAlone does not): a template whose slot asks for a glyph draws nothing without it.
+    if (allIcons) {
+        const components = data.pages.find(p => p.name === 'Components');
+        const have = new Set(components.nodes.map(n => n.name));
+        for (const entry of ICON_SET) if (!have.has(ICON_PREFIX + entry.name)) components.nodes.push(...iconNodes(entry, key => 'pi-' + key.replace(/[^a-zA-Z0-9]+/g, '-')));
+    }
     // Without the icon library, the Components page keeps no Icon/ component (nor anything inside one).
     if (!icons) {
         const components = data.pages.find(p => p.name === 'Components');

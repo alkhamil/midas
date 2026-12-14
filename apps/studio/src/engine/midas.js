@@ -11621,7 +11621,9 @@ function seedSlot(owner, layer, def) {
             if (mode) varModes[collectionId] = mode.id;
         }
         const icon = seed.icon === undefined ? undefined : roleIconIds()[seed.icon] ?? defaultIconId();
-        const props = { ...template.sampleProps, ...(seed.props ?? {}), ...(icon === undefined ? {} : { icon }) };
+        // A seeded instance starts with the icons its slots show from the start (the default glyph of each), as an instance made from the Design tab does.
+        const base = { ...template.sampleProps, ...(seed.props ?? {}) };
+        const props = { ...base, ...createdIconDefaults(template, base, defaultIconId(), roleIconIds()), ...(icon === undefined ? {} : { icon }) };
         const copies = instanceOf(template, master, masterDescendantsOf(master), props, { id: () => uid(), varModes });
         copies[0].parentId = layer.id;
         copies[0].x = 0;

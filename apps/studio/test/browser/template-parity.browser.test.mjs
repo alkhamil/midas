@@ -36,7 +36,7 @@ for (const c of CASES) {
         mkdirSync(ARTIFACTS, { recursive: true });
         const browser = await launchBrowser();
         t.after(() => browser.close());
-        const { page, errors } = await openImportedFile(browser, isolatedStage({ name: `parity-${c.id}.midas` }));
+        const { page, errors } = await openImportedFile(browser, isolatedStage({ name: `parity-${c.id}.midas`, allIcons: true }));
 
         for (const dep of c.deps) await templateAlone(page, dep, { name: dep });
         const id = await templateAlone(page, c.id, { name: c.name });
