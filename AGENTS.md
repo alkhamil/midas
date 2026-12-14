@@ -9,7 +9,7 @@
 - Strict: no legacy, no migration shims; old files are regenerated.
 - Source of truth for decisions is `docs/behavior-spec.md`; it wins over the roadmap.
 - Plan: `docs/roadmap.md`. Component order and levels P0 to P3: `docs/prioritas-p0-p3.md`. Parity rules: `docs/parity.md`.
-- Priority (2026-12-11): P0 must be complete before P1 is generated. Motion P0 data is in (`Motion` in `ant-map.json`, collections Motion Duration and Motion Easing, tokenKinds `duration` and `easing`); Button and Dialog use it (Dialog: `motion.enter`/`exit`, 2026-12-13).
+- Priority (2026-12-11, P0 closed 2026-12-14; Spacing, Radius, Border, Shadow and Icon Size are variables, not separate collections): P0 must be complete before P1 is generated. Motion P0 data is in (`Motion` in `ant-map.json`, collections Motion Duration and Motion Easing, tokenKinds `duration` and `easing`); Button and Dialog use it (Dialog: `motion.enter`/`exit`, 2026-12-13).
 - Overlay layers (2026-12-13): the `Z-index` collection (`z-dropdown` to `z-tooltip`, `ZIndex` in `ant-map.json`) is read by engine rules as `var(--z-...)` and written to `:root` by `zRootCss`; never a z-index literal in a rule (the stack of a root's children is the one exception, `rootReverseZ`). A template's entrance is `motion.enter` (keyframe from declarations, played when the root is drawn); open and close stay the overlay's.
 
 ## Permanent rules

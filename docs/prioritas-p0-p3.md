@@ -51,6 +51,8 @@ P0 itu bukan komponen. P0 itu variabel dan aturan dasar yang dipakai semua kompo
 
 Kalo P0 belum beres, jangan Generate P1. Hasilnya pasti drift, tiap komponen ngarang nilainya sendiri.
 
+Status (2026-12-14): P0 ditutup. Spacing, Radius, Border, Shadow, dan Icon Size cukup sebagai variabel (keputusan user), tidak perlu koleksi terpisah. Motion 6 variabel ada dan dipakai Button dan Dialog; Dialog di canvas dan Play, serta export Input, Button, dan Dialog, lolos parity browser (4 tes).
+
 ### 3.1 Koleksi yang wajib ada di P0
 
 | Koleksi | Isi | Catatan |
