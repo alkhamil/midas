@@ -1,0 +1,73 @@
+// Parity of the components that had no browser parity run (2026-12-14): each one is built alone with templateAlone, its seeded parts first, then
+// measured on the canvas and in Play at every Size mode, the same comparison as the other suites (every canvas node is a Play element within 0.5px).
+// Run one at a time: `npm run test:browser -- --test-name-pattern="<Component>"`.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
+import { isolatedStage, measurePair, templateAlone } from './parity-helpers.mjs';
+
+/** The components: the template, its name, and the masters it seeds (built first, so the seed finds them). */
+const CASES = [
+    { name: 'Tooltip', id: 'antd-tooltip', deps: ['button'] },
+    { name: 'Popover', id: 'antd-popover', deps: ['button'] },
+    { name: 'Drawer', id: 'antd-drawer', deps: ['button'] },
+    { name: 'Segmented', id: 'antd-segmented', deps: ['antd-segment'] },
+    { name: 'Accordion', id: 'antd-accordion', deps: ['antd-accordion-item'] },
+    { name: 'Stepper', id: 'antd-stepper', deps: ['antd-badge', 'antd-step'] },
+    { name: 'Rating', id: 'antd-rating', deps: ['antd-rating-star'] },
+    { name: 'Slider', id: 'antd-slider', deps: [] },
+    { name: 'Calendar', id: 'antd-calendar', deps: ['antd-day-cell', 'antd-calendar-row'] },
+    { name: 'Time Panel', id: 'antd-time-panel', deps: ['button', 'antd-time-option'] },
+    { name: 'Date Picker', id: 'antd-date-picker', deps: ['antd-day-cell', 'antd-calendar-row', 'antd-calendar', 'button', 'antd-time-option', 'antd-time-panel'] },
+    { name: 'Time Picker', id: 'antd-time-picker', deps: ['button', 'antd-time-option', 'antd-time-panel'] },
+    { name: 'Progress', id: 'antd-progress', deps: [] },
+    { name: 'Timeline', id: 'antd-timeline', deps: ['antd-timeline-item'] },
+    { name: 'Tree', id: 'antd-tree', deps: ['antd-tree-node'] },
+    { name: 'Table', id: 'antd-table', deps: ['antd-table-cell', 'antd-table-row'] },
+    { name: 'Select', id: 'antd-select', deps: ['antd-select-option'] },
+    { name: 'Toast', id: 'antd-toast', deps: ['button'] },
+];
+
+for (const c of CASES) {
+    test(`${c.name} measures the same on the canvas and in Play at every Size, within 0.5px`, async t => {
+        const stop = await ensureDevServers();
+        t.after(stop);
+        mkdirSync(ARTIFACTS, { recursive: true });
+        const browser = await launchBrowser();
+        t.after(() => browser.close());
+        const { page, errors } = await openImportedFile(browser, isolatedStage({ name: `parity-${c.id}.midas` }));
+
+        for (const dep of c.deps) await templateAlone(page, dep, { name: dep });
+        const id = await templateAlone(page, c.id, { name: c.name });
+        // In a frame of its own, as the Design tab places it: Play starts at the frame that holds the selection, and a loose instance has none.
+        // The component sits in the middle of its frame, so Play's header does not cover it when the screenshot is taken.
+        await page.evaluate(id => window.midas.transaction('Frame the component', () => {
+            const doc = window.midas.doc; const inst = doc.get(id);
+            const w = Math.max(480, Math.round(inst.w) + 160), h = Math.max(360, Math.round(inst.h) + 160);
+            const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false });
+            inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.touch(inst);
+        }), id);
+        await settle(page, 4);
+
+        const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
+        const sizeColl = master.behavior.variables.size;
+        const modes = sizeColl ? await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(x => x.id === sizeColl).modes, sizeColl) : [null];
+
+        const failures = [];
+        for (const mode of modes) {
+            if (mode) {
+                await page.locator('[data-inspector-tab="design"]').click();
+                await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
+                await page.evaluate(() => document.fonts.ready);
+                await settle(page, 6);
+            }
+            const label = `${c.id} ${mode?.name ?? 'default'}`;
+            const pair = `pair-${c.id}-${(mode?.name ?? 'default').toLowerCase()}`;
+            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true });
+            failures.push(...m.failures);
+        }
+        assert.deepEqual(errors, [], 'console errors while measuring');
+        assert.deepEqual(failures, [], 'canvas and Play differ');
+    });
+}
