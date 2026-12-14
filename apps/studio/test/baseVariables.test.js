@@ -10,9 +10,9 @@ test('the bundled snapshot generates the base collections', () => {
     let n = 0;
     const plan = planFromSnapshot(BASE_SNAPSHOT);
     const stats = applyBasePlan(store, plan, () => `id${++n}`);
-    assert.equal(stats.collections, 3);
-    assert.equal(stats.items, 365);
-    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography']);
+    assert.equal(stats.collections, 6);
+    assert.equal(stats.items, 391);
+    assert.deepEqual(store.collections.map(c => c.name), ['Primitives', 'Semantic', 'Typography', 'Motion Duration', 'Motion Easing', 'Z-index']);
     const sem = store.collections.find(c => c.name === 'Semantic');
     assert.deepEqual(sem.modes.map(m => m.name), ['Light', 'Dark']);
 });

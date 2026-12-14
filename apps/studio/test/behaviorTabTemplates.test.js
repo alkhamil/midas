@@ -17,9 +17,9 @@ test('the instance tab does not name a text-colour variable: a template may have
 });
 
 test('a preview state the template does not have is shown as Default instead of throwing', () => {
-    assert.ok(tab.includes('previewStateOf(template, behaviorPreview)'));
+    assert.ok(tab.includes('previewStateOf(template, behaviorPreview, props)'));
     const canvas = src.slice(src.indexOf('function canvasPreviewOf('), src.indexOf('function behaviorTabHtml('));
-    assert.ok(canvas.includes('previewStateOf(template, behaviorPreview)'), 'the canvas colours follow the same guard');
+    assert.ok(canvas.includes('previewStateOf(template, behaviorPreview, props)'), 'the canvas colours follow the same guard');
     assert.ok(tab.includes('available: Object.keys(template.previewStates)'), 'the selector lists the states the template declares');
     assert.equal(previewStateOf(TEMPLATES.get('switch'), 'hover'), TEMPLATES.get('switch').previewStates.hover ? 'hover' : 'default');
     assert.equal(previewStateOf(TEMPLATES.get('button'), 'hover'), 'hover');

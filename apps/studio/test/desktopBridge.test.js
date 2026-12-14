@@ -54,10 +54,9 @@ function fakeTauri({ open = null, saveTo = null, bytes = new Uint8Array([7, 8, 9
             writeFile: async (path, data) => { calls.write.push({ path, data }); },
         },
         webview: {
-            getCurrentWebview: () => ({ label }),
+            getCurrentWebview: () => ({ label, listen: async (name, handler) => { calls.listen.push({ name, handler }); return () => { }; } }),
         },
         event: {
-            listen: async (name, handler) => { calls.listen.push({ name, handler }); return () => { }; },
             emit: async (name, payload) => { calls.emit.push({ name, payload }); },
         },
     };

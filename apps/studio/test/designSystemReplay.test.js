@@ -81,7 +81,7 @@ test('every demo instance holds the box and the handle and the label its sample 
         }
         // A glyph is a layer exactly while its condition holds at the sample props (a Password's eye is on from the start; a Checkbox's checkmark is not).
         for (const slot of template.anatomy.filter(s => s.kind === 'glyph')) assert.equal(layers.some(n => n.behavior?.slot === slot.id), core.slotWanted(template, slot.id, sample), `${template.id} demo ${slot.id} follows its condition`);
-        if (template.sampleProps?.label) assert.equal(layers.find(n => n.behavior?.slot === 'label')?.text, template.sampleProps.label, `${template.id} demo label`);
+        if (template.sampleProps?.label) assert.equal(layers.find(n => (n.behavior?.slot ?? n.name) === 'label')?.text, template.sampleProps.label, `${template.id} demo label`);
     }
 });
 
