@@ -33,7 +33,9 @@ const part = (root, name) => root.querySelector(`.${String(root.getAttribute('da
 function render(root) {
     const s = read(root), thumb = part(root, 3), lead = part(root, 0), fill = part(root, 2);
     if (!thumb) return;
-    const total = root.getBoundingClientRect().width, reserve = thumb.getBoundingClientRect().width * (s.range ? 2 : 1);
+    // The widths are written in the layers' own px (layout px): the stage may be scaled (a fit mode is a CSS scale), and client px would be the scaled size, so the fill came out too
+    // short or too long and the thumb fell behind the pointer. The pointer maths (sliderValueAt) stays in client px, where both sides are scaled alike.
+    const total = root.offsetWidth ?? root.getBoundingClientRect().width, reserve = (thumb.offsetWidth ?? thumb.getBoundingClientRect().width) * (s.range ? 2 : 1);
     if (fill) fill.style.width = `${ratioPx({ from: s.range ? s.start : s.min, to: s.value, min: s.min, max: s.max, total, reserve })}px`;
     if (lead && s.range) lead.style.width = `${ratioPx({ from: s.min, to: s.start, min: s.min, max: s.max, total, reserve })}px`;
     root.setAttribute('aria-valuenow', String(s.value));
