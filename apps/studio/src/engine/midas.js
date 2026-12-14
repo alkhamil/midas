@@ -9774,7 +9774,9 @@ function changed({ ui = true, commit = false } = {}) {
     if (commit) {
         if (scope.affects)
             markSelectedOverrides();
-        applyAllLayouts();
+        // The masters are laid out before the sync copies them; an instance-only edit changed no master, so the page is laid out once, after it.
+        if (!only)
+            applyAllLayouts();
         if (scope.affects)
             syncComponents(true, only);
         autoMatchUnbound();
