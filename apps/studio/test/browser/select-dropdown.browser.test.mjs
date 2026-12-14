@@ -4,7 +4,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
-import { createFromPanel, isolatedStage, setProp } from './parity-helpers.mjs';
+import { isolatedStage, setProp, templateAlone } from './parity-helpers.mjs';
+
+/** A Select alone, with its option master first: a new Select seeds its options from the Option master the file has (seedSlot). */
+const selectAlone = async page => {
+    await templateAlone(page, 'antd-select-option', { name: 'Select Option' });
+    return templateAlone(page, 'antd-select', { name: 'Select' });
+};
 
 /** The Select's options box in Play and the state Play shows: whether it is drawn, the side it opened to, and the rects of the root and the box. */
 const popupState = page => page.evaluate(() => {
@@ -43,7 +49,7 @@ test('Select in Play: open, pick, outside click, Escape, keyboard, and disabled'
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'select-dropdown.midas' }));
-    const id = await createFromPanel(page, 'antd-select');
+    const id = await selectAlone(page);
     await settle(page, 4);
     await playSelect(page, id);
 
@@ -120,7 +126,7 @@ test('a disabled Select never opens its list in Play', async t => {
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'select-disabled.midas' }));
-    const id = await createFromPanel(page, 'antd-select');
+    const id = await selectAlone(page);
     await settle(page, 4);
     await page.evaluate(id => window.midas.select([id]), id);
     await setProp(page, 'disabled', true);
@@ -138,7 +144,7 @@ test('a Select near the bottom of the window opens its list above the trigger, i
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'select-flip.midas' }));
-    const id = await createFromPanel(page, 'antd-select');
+    const id = await selectAlone(page);
     await settle(page, 4);
     // A tall frame with the Select at its foot: Play fits the frame to the window, so the Select sits near the window's bottom edge.
     await playSelect(page, id, { frameH: 900, at: { x: 40, y: 820 } });
