@@ -10142,7 +10142,9 @@ function transaction(label, fn) {
     transactionDepth++;
     try {
         fn();
-        changed({ commit: true });
+        // Only the outermost transaction commits: a nested one is part of it, and its changes are taken there (shortcut: a nested edit skips its own sync and checks).
+        const outermost = transactionDepth === 1;
+        changed({ commit: outermost, ui: outermost });
     }
     finally {
         protoBefore = outer;
@@ -10538,11 +10540,18 @@ function canvasPreviewOf() {
     canvasPreviewCache = { key, vars, value };
     return value;
 }
+// The findings of the open file, reused while its revision holds: the Behavior tab asks for them several times per render (every commit moves the revision).
+let findingsCache = null;
+function documentFindings() {
+    if (findingsCache?.data !== doc.data || findingsCache.rev !== doc.revision)
+        findingsCache = { data: doc.data, rev: doc.revision, value: diagnoseDocument(doc.data) };
+    return findingsCache.value;
+}
 function behaviorTabHtml(n) {
     const collections = varStore().collections || [];
     if (!n?.component && !n?.isInstance) return behaviorPanelHtml({ kind: n?.type === 'frame' ? 'frame' : 'none', esc, templates: templateChoices(), custom: n?.type === 'frame' ? customBoxOf(n) : undefined });
     // Diagnostics need every page; while pages are still loading they are not shown (null).
-    const findings = lazyPages.size ? null : diagnoseDocument(doc.data);
+    const findings = lazyPages.size ? null : documentFindings();
     if (n.component) {
         const panel = masterPanel(n, collections), binding = n.behavior;
         const code = binding && 'templateId' in binding ? generateComponent(BEHAVIOR_TEMPLATES.get(binding.templateId), binding, varStore(), componentNameOf(BEHAVIOR_TEMPLATES.get(binding.templateId)), n, id => doc.children(id)) : null;
@@ -10879,7 +10888,7 @@ function bindTokensTo(master) {
 function fixableAutoFix(master) {
     const binding = master?.behavior;
     if (!master?.component || !binding || !('templateId' in binding) || lazyPages.size) return null;
-    const findings = diagnoseDocument(doc.data).filter(f => f.nodeId === master.id || !f.nodeId);
+    const findings = documentFindings().filter(f => f.nodeId === master.id || !f.nodeId);
     // A layer the template requires and the master lacks is added by the generator (Auto Fix runs it first).
     if (findings.some(f => f.code === 'part-missing' && f.nodeId === master.id)) return { fixable: true, count: findings.filter(f => f.code === 'part-missing' && f.nodeId === master.id).length };
     if (!findings.some(f => ['variable-missing', 'variable-missing-in-mode', 'dimension-unbound', 'collection-missing', 'lineheight-ratio', 'mode-mismatch', 'outline-not-transparent'].includes(f.code))) return null;
