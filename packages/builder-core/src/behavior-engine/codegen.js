@@ -929,6 +929,8 @@ function displayRules(template, master, childrenOf, geometry) {
             if (!css || !tokens.includes(source)) continue;
             if (perMember) { for (const name of css) decls.push(`  ${name}: var(${cssVarOf(template.id, source)}-${name});\n`); continue; }
             for (const name of [css].flat()) { if (key === 'root' && (prop === 'paddingX' || prop === 'paddingY' || prop === 'paddingStart' || prop === 'paddingEnd')) { const bw = rootBorderWidthOf(master); if (stateSwaps(template, 'root', 'strokeWidth')) { decls.push(`  ${name}: max(0px, calc(var(${cssVarOf(template.id, source)}) - var(${cssVarOf(template.id, template.display.root.strokeWidth)})));\n`); continue; } if (bw > 0) { decls.push(`  ${name}: max(0px, calc(var(${cssVarOf(template.id, source)}) - ${bw}px));\n`); continue; } } decls.push(`  ${name}: var(${cssVarOf(template.id, source)});\n`); }
+            // A row line (`bottomBorder`) takes its width out of the bottom padding, so the box is as high as the canvas's (its stroke takes no room).
+            if (key === 'root' && prop === 'paddingY' && props.bottomBorder !== undefined) decls.push(`  padding-block-end: max(0px, calc(var(${cssVarOf(template.id, source)}) - var(${cssVarOf(template.id, props.bottomBorder)})));\n`);
         }
         if (kind === 'line') decls.push(...lineDecls(template, key, props, tokens));
         if (!decls.length) return '';

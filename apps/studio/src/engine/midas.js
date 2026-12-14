@@ -11799,7 +11799,9 @@ function ownedFieldsOf(n, getNode, components, labels) {
     const shownByCondition = !n.isInstance && template.anatomy.some(s => s.id === key && s.shownWhen) ? ['visible'] : [];
     // A mirror text (a Select's trigger) is written by the sync from the selection: the master's copy never overwrites it.
     const mirrored = !n.isInstance && template.slots?.some(sl => sl.mirror === key) ? ['text'] : [];
-    return [...literalFieldNames(template).filter(f => f.key === key).map(f => f.field), ...shownByValue, ...shownByCondition, ...mirrored];
+    // A layer a ratio sizes (a Slider's fill) is as wide as its share of the rail: the studio writes that width, so the master's copy never overwrites it.
+    const ratioSized = !n.isInstance && template.ratio?.layers.some(l => l.layer === key) ? ['w', 'layoutSizingH'] : [];
+    return [...literalFieldNames(template).filter(f => f.key === key).map(f => f.field), ...shownByValue, ...shownByCondition, ...mirrored, ...ratioSized];
 }
 /** The template of the bound instance a node belongs to (the instance root, or its label layer); null otherwise. */
 function ownedTemplateOf(n, getNode, components, labels) {

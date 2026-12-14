@@ -26,3 +26,8 @@ test('a Table Cell takes the hover fill while its row is hovered, with a colour 
     assert.match(css, /:is\(\.antd-table-row:hover \*\)/);
     assert.match(css, /transition: background-color var\(--motion-duration-base\)/);
 });
+
+// Parity (2026-12-14): a Table Cell's row line takes its width out of the bottom padding, so Play's box is as high as the canvas's.
+test('a Table Cell\'s bottom border width comes out of its bottom padding', () => {
+    assert.match(cssOf('antd-table-cell'), /padding-block-end: max\(0px, calc\(var\(--antd-table-cell-cell-padding-y\) - var\(--antd-table-cell-border-width-row\)\)\);/);
+});

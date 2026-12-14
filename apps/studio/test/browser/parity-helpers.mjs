@@ -265,7 +265,7 @@ async function placeholderRects(page, rootId, pad) {
     }, [rootId, pad]);
 }
 
-export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false, playMode = 'responsive', open = null } = {}) {
+export async function measurePair(page, browser, id, label, pair, { outline = true, outlineFromBox = false, tolerance = TOLERANCE_PX, rootTolerance = ROOT_WIDTH_TOLERANCE_PX, matchBackdrop = false, maskEdges = false, playMode = 'responsive', open = null, pixelShare = PIXEL_SHARE_LIMIT } = {}) {
     await page.evaluate(() => window.midas.select([]));
     await page.mouse.move(2, 2);
     await settle(page, 3);
@@ -299,7 +299,7 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
     const rootRow = rows[0];
     if (Math.abs(rootRow.canvas.w - rootRow.play.w) > rootTolerance) failures.push(label + ': root width ' + rootRow.canvas.w.toFixed(4) + ' on the canvas, ' + rootRow.play.w.toFixed(4) + ' in Play');
     if (diff.sizeA.join() !== diff.sizeB.join()) failures.push(label + ': canvas and Play crops differ in size');
-    else if (diff.changed / diff.pixels > PIXEL_SHARE_LIMIT) failures.push(label + ': ' + (100 * diff.changed / diff.pixels).toFixed(1) + '% of pixels differ');
+    else if (diff.changed / diff.pixels > pixelShare) failures.push(label + ': ' + (100 * diff.changed / diff.pixels).toFixed(1) + '% of pixels differ');
     for (const row of rows) {
         if (row.missing) failures.push(label + ': ' + row.name + ' is on the canvas but not in Play');
         else if (row.delta > tolerance) failures.push(label + ': ' + row.name + ' differs by ' + row.delta + 'px (canvas ' + JSON.stringify(row.canvas) + ', Play ' + JSON.stringify(row.play) + ')');
