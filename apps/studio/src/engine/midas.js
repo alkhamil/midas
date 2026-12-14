@@ -1,7 +1,7 @@
 // Midas editor engine (ported from midas.html). Runs once, after the React shell has mounted.
 import { errorBoundaryHtml, guarded } from './errorBoundary.js';
 import { mountFloatingWindow } from './floatingWindow.js';
-import { moveStopKeys, gradientColorAt, BLEND_MODES, contrastRatio, wcagLevels, patternStepOf, patternCellOf, gradientStops, gradientReverse, gradientAddStop, gradientRemoveStop, gradientSetStop, colorFormats, colorFromFormat, documentColors, imageAdjustFilter, imageRotationOf, isGradientFill, patternTileOf, patternPhaseOf, patternSvgUrl, patternTileId, imageSvgUrl, gradientCss, remapFillKeys, moveFillKeys, shiftStopKeys, stopBindingKey, parseStopKey, fillParamType, parseCssColor, gradientHandlePoints, gradientHandleMove, cropZoomFor, cropRotateFor, patternLayout, videoPosterOf, PLACEHOLDER_IMAGE, PLACEHOLDER_IMAGE_ID, VIDEO_PENDING, IMAGE_PENDING, slotListOf, betweenPlan, countPlan, windowCountOf, pageWindowOf, clampPage, planInstanceEdit, syncOpKindOf, selectedAtStart, variableKey, slotRefusal, slotRestricts, textWriteBacks, decorationLinesOf, pinnedFrame, liftedPartFrame, popupOffsetOf, markManagedContainers, multilineLayerBounds, nodeFieldPatch, sidedPartOrder, variantStrokePatch, activateDocumentTemplates, withDocumentTemplates, applyCustomSchema, remapCprops, templateIdsOf,layoutPads, layoutGap, layoutGapCross, sizingOf, fixBoundAxes, isContentSlot, diagnoseSlots, introducedSlotProblems, slotNotice, withoutFreshMinimums, slotVisible, slotFillPatch, releaseSlot, claimSlot, slotKeepsContent, slotOwnerOf, selectableThroughSlot, emptySlotFloor, canBeSlot as isSlotCandidate, slotCounts, slotFullMessage, slotAccepts, slotPreferredWith, slotPreferredWithout, slotLimitFrom, slotOptionPatch, uniqueSlotName, newSlotProp, slotPropsWithout, slotBadgeCenter, slotBadgeAt as findSlotBadge, layoutOrder, strokeOutside, operandPolygons, combine, resultPathOf, assertBehaviorData, restoreStrokePaint, setStrokeSide, setStrokeSides, strokeSidesOf, setStrokeWeight, strokeWeightOf, swatchPaint, variableValue, typographyOf, WEIGHT_NUMBER, INTER_FONT_STACK, DEFAULT_TYPOGRAPHY, applyTemplateToFrame, childOrderAfterBind, slotShown, newlyShownIconDefaults, createdIconDefaults, DESIGN_SYSTEM_PAGE, ICONS_SECTION, defaultIconOf, roleIconsOf, iconRolesOf, iconNodes, planIcons, designSystemSummary, planDesignSystem, rootSpec, sectionSpecs, iconBoundKeysOf, instanceOf, setMasterTemplate, fontFamilyCss, summaryOf, setMember, weightNamesOf, weightForFamily, unaliasMember, isAliasMember, attachedVars, detachedVars, nodeFieldsOf, withInstanceBehavior, masterPanel, instancePanel, setInstanceValue, clearsPreview, forgetCollection, planTemplateChange, planCollectionChange, applyPlan, pruneBehaviorData, resolveSelectTarget, planInstanceAnatomy, managedBehavior, managedSlotLayer, managedPartLayer, managedTextLayer, planManagedTextBindings, BEHAVIOR_DATA_VERSION, detachBehavior, managedRefusal, iconPickerEntries, iconEntryMatches, iconSlotBindings, iconColourTokenOf, iconFillSizing, partColourTargets, isIconSlotVarKey, iconSlotTargets, variableIdNamed, missingIconVariable, behaviorProblem, isManagedLayer, isSlotIconInstance, orderChildren, TEMPLATES as BEHAVIOR_TEMPLATES, previewOf, generateComponent, componentNameOf, diagnoseDocument, planAutoMatch, assertPagesBehavior, managedPasteRefusal, planStateBindings, resolveProps, resolveMode, activeStateOf, literalFields, partWrites, canvasPartsOf, planBindTokens, ownedVarKeys, literalFieldNames, withoutOwnedVars, mergeCopiedVars, sameVars, fieldsBoundBy, isCopiedField, isLayoutOwnedField, canvasColorsOf, previewStateOf, cssVarOf, labelLayerOf, masterLayersByKey, assertPrototypeData, saveBlockedBy, validatePrototype, introducedProblems, assertCanOwnInteractions, planNodeRemoval, planCopiedInteractions, withInteractions, withFlowStart, flowStartOf, destinationLabel, planDetach, removeInteraction, moveAction, addInteraction, editInteraction, setOverflow, overflowWarnings, playStartOf, interactionPatch, nestedPatch, navigateTo, conditionalOp, defaultVariableOf, CONDITION_OPERATORS, destinationOptions,nextInteractionId, defaultNavigate, transitionFieldsOf, flowFrames, varsWithOp, varModesWith, applyBindTokens, collectionOfProp, RECT_LIKE, hasRadii, cornerRadii, roundRectD, strokeIsOn, strokeClosed, pathSegments, strokeSideWidths, strokeSidesUniform, strokeDashArray, strokeMiterLimit, svgShapeEl, svgStrokeAttrs, svgStrokeExtra, strokeAreaOf, strokeWithPaintLayer, gradientRaster, pictureExtent, arcActive, arcParams, arcPoly, pathCommands, svgPathD, getFills, replayCommands, clamp, paintOf, topColorOf, topOpacityOf, topFillOf, withTopColor, cssBackgroundOf, displayFills, colorWithAlpha, svgNumber as f, escapeAttr as e, borderStyleOf, BASE_SNAPSHOT, planFromSnapshot, applyBasePlan, planAutoFix, applyAutoFix, pathCurveBounds, pathContours, normalizeVectorGeometry } from '@midas/builder-core';
+import { moveStopKeys, gradientColorAt, BLEND_MODES, contrastRatio, wcagLevels, patternStepOf, patternCellOf, gradientStops, gradientReverse, gradientAddStop, gradientRemoveStop, gradientSetStop, colorFormats, colorFromFormat, documentColors, imageAdjustFilter, imageRotationOf, isGradientFill, patternTileOf, patternPhaseOf, patternSvgUrl, patternTileId, imageSvgUrl, gradientCss, remapFillKeys, moveFillKeys, shiftStopKeys, stopBindingKey, parseStopKey, fillParamType, parseCssColor, gradientHandlePoints, gradientHandleMove, cropZoomFor, cropRotateFor, patternLayout, videoPosterOf, PLACEHOLDER_IMAGE, PLACEHOLDER_IMAGE_ID, VIDEO_PENDING, IMAGE_PENDING, slotListOf, betweenPlan, countPlan, windowCountOf, pageWindowOf, clampPage, planInstanceEdit, syncOpKindOf, selectedAtStart, variableKey, slotRefusal, slotRestricts, textWriteBacks, decorationLinesOf, pinnedFrame, liftedPartFrame, popupOffsetOf, markManagedContainers, multilineLayerBounds, nodeFieldPatch, sidedPartOrder, variantStrokePatch, activateDocumentTemplates, withDocumentTemplates, applyCustomSchema, remapCprops, templateIdsOf,layoutPads, layoutGap, layoutGapCross, sizingOf, fixBoundAxes, isContentSlot, diagnoseSlots, introducedSlotProblems, slotNotice, withoutFreshMinimums, slotVisible, slotFillPatch, releaseSlot, claimSlot, slotKeepsContent, slotOwnerOf, selectableThroughSlot, emptySlotFloor, canBeSlot as isSlotCandidate, slotCounts, slotFullMessage, slotAccepts, slotPreferredWith, slotPreferredWithout, slotLimitFrom, slotOptionPatch, uniqueSlotName, newSlotProp, slotPropsWithout, slotBadgeCenter, slotBadgeAt as findSlotBadge, layoutOrder, strokeOutside, operandPolygons, combine, resultPathOf, assertBehaviorData, restoreStrokePaint, setStrokeSide, setStrokeSides, strokeSidesOf, setStrokeWeight, strokeWeightOf, swatchPaint, variableValue, typographyOf, WEIGHT_NUMBER, INTER_FONT_STACK, DEFAULT_TYPOGRAPHY, applyTemplateToFrame, childOrderAfterBind, slotShown, newlyShownIconDefaults, createdIconDefaults, DESIGN_SYSTEM_PAGE, ICONS_SECTION, defaultIconOf, roleIconsOf, iconRolesOf, iconNodes, planIcons, designSystemSummary, planDesignSystem, rootSpec, sectionSpecs, iconBoundKeysOf, instanceOf, setMasterTemplate, fontFamilyCss, summaryOf, setMember, weightNamesOf, weightForFamily, unaliasMember, isAliasMember, attachedVars, detachedVars, nodeFieldsOf, withInstanceBehavior, masterPanel, instancePanel, themeRow, THEME_COLLECTION, setInstanceValue, clearsPreview, forgetCollection, planTemplateChange, planCollectionChange, applyPlan, pruneBehaviorData, resolveSelectTarget, planInstanceAnatomy, managedBehavior, managedSlotLayer, managedPartLayer, managedTextLayer, planManagedTextBindings, BEHAVIOR_DATA_VERSION, detachBehavior, managedRefusal, iconPickerEntries, iconEntryMatches, iconSlotBindings, iconColourTokenOf, iconFillSizing, partColourTargets, isIconSlotVarKey, iconSlotTargets, variableIdNamed, missingIconVariable, behaviorProblem, isManagedLayer, isSlotIconInstance, orderChildren, TEMPLATES as BEHAVIOR_TEMPLATES, previewOf, generateComponent, componentNameOf, diagnoseDocument, planAutoMatch, assertPagesBehavior, managedPasteRefusal, planStateBindings, resolveProps, resolveMode, activeStateOf, literalFields, partWrites, canvasPartsOf, planBindTokens, ownedVarKeys, literalFieldNames, withoutOwnedVars, mergeCopiedVars, sameVars, fieldsBoundBy, isCopiedField, isLayoutOwnedField, canvasColorsOf, previewStateOf, cssVarOf, labelLayerOf, masterLayersByKey, assertPrototypeData, saveBlockedBy, validatePrototype, introducedProblems, assertCanOwnInteractions, planNodeRemoval, planCopiedInteractions, withInteractions, withFlowStart, flowStartOf, destinationLabel, planDetach, removeInteraction, moveAction, addInteraction, editInteraction, setOverflow, overflowWarnings, playStartOf, interactionPatch, nestedPatch, navigateTo, conditionalOp, defaultVariableOf, CONDITION_OPERATORS, destinationOptions,nextInteractionId, defaultNavigate, transitionFieldsOf, flowFrames, varsWithOp, varModesWith, applyBindTokens, collectionOfProp, RECT_LIKE, hasRadii, cornerRadii, roundRectD, strokeIsOn, strokeClosed, pathSegments, strokeSideWidths, strokeSidesUniform, strokeDashArray, strokeMiterLimit, svgShapeEl, svgStrokeAttrs, svgStrokeExtra, strokeAreaOf, strokeWithPaintLayer, gradientRaster, pictureExtent, arcActive, arcParams, arcPoly, pathCommands, svgPathD, getFills, replayCommands, clamp, paintOf, topColorOf, topOpacityOf, topFillOf, withTopColor, cssBackgroundOf, displayFills, colorWithAlpha, svgNumber as f, escapeAttr as e, borderStyleOf, BASE_SNAPSHOT, planFromSnapshot, applyBasePlan, planAutoFix, applyAutoFix, pathCurveBounds, pathContours, normalizeVectorGeometry } from '@midas/builder-core';
 import { behaviorPanelHtml, codeDownloads } from './behaviorPanel.js';
 import { UI_ICON_STROKE, UI_ICONS } from './uiIcons.js';
 import { cachedSnapshot, cacheSnapshot } from '../libraryCache.js';
@@ -10571,6 +10571,8 @@ function behaviorTabHtml(n) {
     const template = binding && 'templateId' in binding ? BEHAVIOR_TEMPLATES.get(binding.templateId) : null;
     const modes = instanceModesOf(n, template ? binding : null);
     const panel = instancePanel(n, master, collections, modes);
+    const semantic = collections.find(c => c.name === 'Semantic');
+    if (template) panel.theme = themeRow(collections, semantic ? nodeMode(doc, n, semantic) : null);
     for (const r of panel.rows) if (r.kind === 'icon') r.name = componentById(r.value)?.name ?? null;
     // An addable slot lists its instances (the ones of the one template it accepts), each row with its own remove.
     for (const e of panel.slots ?? []) if (e.addable) {
@@ -11608,7 +11610,7 @@ function boxLayerKeyOf(node) {
 function makeSeparator(inst, def, template, values, layer) {
     if (values[def.between.kind] !== 'icon') return doc.add({ ...managedTextLayer(template, def.between.layer, values, { id: uid(), parentId: layer.id }), text: String(values[def.between.text] ?? '') });
     const before = new Set(doc.children(layer.id).map(c => c.id));
-    instantiate(values[def.between.icon], null, layer, { keepSelection: true });
+    instantiate(values[def.between.icon], null, layer, { keepSelection: true, boxLayer: true });
     const made = doc.children(layer.id).find(c => !before.has(c.id));
     if (!made) throw new Error(`${template.name}: the separator icon did not make a layer`);
     // The icon is the box's own layer too: marked as its separator, so the sync finds it again and the diagnostics do not count it.
@@ -12143,6 +12145,11 @@ function onBehaviorChange(e) {
     // A row of an addable slot names the instance its text belongs to (its own label), else the node being edited. A named node that is gone is no node.
     const n = t.dataset.bpNode ? doc.get(t.dataset.bpNode) : activeNode();
     if (!n) return;
+    // The Mode row (Light | Dark): the instance's own mode of the Semantic collection, one step; its layers inherit it.
+    if (kind === 'theme') {
+        transaction('Set mode', () => writeVarMode([n], t.dataset.bpCollection, t.value));
+        return;
+    }
     if (kind === 'preview') {
         behaviorPreview = t.value;
         invalidate();
@@ -12236,13 +12243,17 @@ function instanceModesOf(inst, binding) {
         }
         return coll.modes.some(m => m.id === pageModes?.[coll.id]);
     };
-    return Object.fromEntries(Object.keys(binding ? binding.variables : {}).map(prop => {
+    const modes = Object.fromEntries(Object.keys(binding ? binding.variables : {}).map(prop => {
         const coll = collections.find(c => c.id === binding.variables[prop]);
         if (!coll) return [prop, null];
         const want = template?.props[prop]?.defaultMode;
         if (want !== undefined && !hasOwnMode(coll)) return [prop, coll.modes.find(m => m.name === want)?.id ?? resolveMode(coll, inst, byId, pageModes)];
         return [prop, resolveMode(coll, inst, byId, pageModes)];
     }));
+    // The theme is no prop of the template: its mode rides along under the collection's id, which the token resolver reads for a collection that is no dimension.
+    const theme = collections.find(c => c.name === THEME_COLLECTION);
+    if (theme) modes[theme.id] = resolveMode(theme, inst, byId, pageModes);
+    return modes;
 }
 function renderInspector() {
     if (state.editing && isInput(document.activeElement) && document.activeElement !== $('#text-editor'))
@@ -13121,7 +13132,8 @@ function instantiate(id, at = null, parent = null, opts = {}) {
     if (!source)
         return;
     // A slot that only takes some templates (Radio Group's options take Radio) refuses a component of another template, here as in the Design tab's picker.
-    const holder = parent && isContentSlot(parent) ? cpropOf(parent, parent.propBind.slot) : null;
+    // A box's own layer (a Breadcrumb's icon separator) is not content the slot takes, so the slot's rules skip it.
+    const holder = parent && !opts.boxLayer && isContentSlot(parent) ? cpropOf(parent, parent.propBind.slot) : null;
     if (holder && slotRestricts(holder) && !slotAccepts(holder, { ids: [source.id], templates: templateIdsOf(doc.data.pages.flatMap(pg => pg.nodes), source.id) })) {
         toast(`Only ${slotRefusal(holder)} go in "${holder.name}".`);
         return;
@@ -13188,7 +13200,7 @@ function instantiate(id, at = null, parent = null, opts = {}) {
                 root.layoutPositioning = undefined;
             delete root.layoutPositioning;
             state.expanded.add(parent.id);
-            if (isContentSlot(parent)) {
+            if (!opts.boxLayer && isContentSlot(parent)) {
                 claimSlot(parent); // the instance now decides what this slot holds
                 // The slot's counter axis: filled once, when the layer is put there. An override, so the sync from the main component keeps it.
                 for (const [k, v] of Object.entries(slotFillPatch(cpropOf(parent, parent.propBind.slot), isAutoLayout(parent) ? parent.layout : null))) {

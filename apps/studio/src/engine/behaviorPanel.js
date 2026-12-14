@@ -145,7 +145,8 @@ function instanceHtml(panel, esc, findings, preview, expanded = false) {
     const props = segmentedModes + literal.filter(r => !r.slot).map(r => literalRow(r, esc)).join('');
     const slots = (panel.slots ?? []).map(slotRow).join('');
     const state = preview ? `<select data-bp="preview" aria-label="Preview state">${PREVIEW_STATES.filter(([id]) => id === 'default' || (preview.available ?? PREVIEW_STATES.map(([s]) => s)).includes(id)).map(([id, label]) => `<option value="${id}" ${id === preview.state ? 'selected' : ''}>${label}</option>`).join('')}</select>` : '';
-    return block('Collections', variable, esc)
+    const theme = panel.theme ? row('Mode', `<select data-bp="theme" data-bp-collection="${esc(panel.theme.collectionId)}" aria-label="Mode">${panel.theme.options.map(o => `<option value="${esc(o.id)}" ${o.id === panel.theme.value ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select>`, esc, 'theme') : '';
+    return block('Collections', theme + variable, esc)
         + block('Props', props, esc)
         + block('Slots', slots, esc)
         + (preview ? section('Preview', row('State', state, esc) + (preview.state === 'default' ? '' : `<div class="badge">Previewing: ${esc(labelOfState(preview.state))}</div>`), esc) : '')

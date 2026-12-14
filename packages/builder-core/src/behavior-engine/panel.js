@@ -8,6 +8,7 @@ import { iconNameOf, slotListOf } from './slot-list.js';
 import { isPropVisible, resolveProps, setInstanceProp } from './instance-props.js';
 import { bindSizePatch } from './template-master.js';
 import { BEHAVIOR_DATA_VERSION } from './data.js';
+import { THEME_COLLECTION } from './tokens.js';
 
 /** @typedef {import('../templates/schema.js').TemplateSchema} TemplateSchema */
 
@@ -127,6 +128,19 @@ function iconRowsOf(template, values, name) {
         rows.push({ prop: name, kind: 'icon', slot: true, value: values[name] ?? null, label: iconNameOf(def) });
     }
     return rows;
+}
+
+/**
+ * The Mode row every instance shows, whatever its template: the theme, the modes (Light | Dark) of the Semantic collection. It is no template prop; the instance
+ * writes it as its own mode of that collection, and its layers and nested instances inherit it (modes.js).
+ * @param {import('./binding.js').Collection[]} collections
+ * @param {string | null} modeId the mode the instance resolves to
+ * @returns {{ collectionId: string, value: string | null, options: { id: string, name: string }[] } | null} null when the file has no Semantic collection with two modes
+ */
+export function themeRow(collections, modeId) {
+    const semantic = collections.find(c => c.name === THEME_COLLECTION);
+    if (!semantic || (semantic.modes ?? []).length < 2) return null;
+    return { collectionId: semantic.id, value: modeId, options: options(semantic.modes) };
 }
 
 export function instancePanel(instance, master, collections, modes) {

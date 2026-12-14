@@ -32,6 +32,8 @@ const kebab = (/** @type {string} */ token) => token.replace(/([a-z0-9])([A-Z])/
  * @param {string} token
  */
 export const cssVarOf = (templateId, token) => `--${templateId}-${kebab(token)}`;
+/** The collection whose modes are the theme (Light | Dark): every instance reads it in its own mode, whatever its template. */
+export const THEME_COLLECTION = 'Semantic';
 
 /** The variable a token is named: `<group>/<token in kebab-case>`, e.g. `button/icon-size` for `iconSize`. */
 
@@ -174,7 +176,7 @@ export function indexItems(items) {
  * Resolves the base tokens of a template for one instance.
  * @param {import('../templates/schema.js').TemplateSchema} template
  * @param {{ variables: Record<string, string | null> }} binding the master's binding
- * @param {Record<string, string | null | undefined>} selectedModes the instance's selected mode per variable prop
+ * @param {Record<string, string | null | undefined>} selectedModes the instance's selected mode per variable prop, and per collection id for a collection that is no dimension (the theme)
  * @param {{ collections?: any[], items?: any[] }} variables the document's variables
  * @returns {{ vars: Record<string, string>, unresolved: { token: string, dimension: string | null, reason: string }[] }}
  */
@@ -192,6 +194,8 @@ export function resolveTokens(template, binding, selectedModes, variables, index
     const modeOf = collectionId => {
         const dimension = Object.keys(binding.variables || {}).find(d => binding.variables[d] === collectionId);
         if (dimension && selectedModes[dimension]) return selectedModes[dimension];
+        // A collection that is no dimension of the template (the theme, Semantic) is read in the mode the caller names by the collection's id, else its first mode.
+        if (selectedModes[collectionId]) return selectedModes[collectionId];
         return collections.find(c => c.id === collectionId)?.modes?.[0]?.id ?? null;
     };
     for (const [group, names] of Object.entries(template.tokens)) {

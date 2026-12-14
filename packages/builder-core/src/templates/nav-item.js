@@ -3,7 +3,8 @@ import { DEFAULT_SIZE_MODE, SIZE_MODES, roleLadder, spaceLadder } from './size-m
 /** @typedef {import('./schema.js').TemplateSchema} TemplateSchema */
 
 // Nav Item (antd Menu item): one row of a Menu, a label with an optional leading icon. Size sets the padding, the gap, the icon, the radius and the text
-// style. Active is the selected item: exclusive in its box (a click in Play, or the Behavior tab's Active, turns the others off) and drawn with the
+// style. Variant sets the colours: text (the quiet row, brand text and a subtle brand fill when active) or solid (white text, a brand fill on hover and when
+// active: the row for a dark brand panel such as the side navbar). Active is the selected item: exclusive in its box (a click in Play, or the Behavior tab's Active, turns the others off) and drawn with the
 // brand text and a subtle brand fill. Hover is the one preview state. Ant Design structure only: no sub menus, no badge, no collapsed look.
 
 /** @type {TemplateSchema} */
@@ -24,6 +25,7 @@ export const NAV_ITEM = {
     rootAlign: 'center',
     rootPrimaryAlign: 'start',
     props: {
+        variant: { source: 'variable', collection: 'Variant', modes: ['text', 'solid'], defaultMode: 'text' },
         size: { source: 'variable', collection: 'Size', modes: SIZE_MODES, defaultMode: DEFAULT_SIZE_MODE, standard: true },
         label: { source: 'literal', type: 'string', default: 'Nav item', node: { key: 'label', field: 'text' } },
         hasIcon: { source: 'literal', type: 'boolean', default: false },
@@ -32,7 +34,8 @@ export const NAV_ITEM = {
         disabled: { source: 'literal', type: 'boolean', default: false },
     },
     tokens: {
-        fromSize: ['paddingX', 'paddingY', 'gap', 'iconSize', 'radius', 'labelTypography', 'bg', 'bg-hover', 'bg-active', 'fg', 'fg-active', 'fg-disabled'],
+        fromSize: ['paddingX', 'paddingY', 'gap', 'iconSize', 'radius', 'labelTypography'],
+        fromVariant: ['bg', 'bg-hover', 'bg-active', 'fg', 'fg-active', 'fg-disabled'],
     },
     tokenKinds: {
         paddingX: 'length', paddingY: 'length', gap: 'length', iconSize: 'length', radius: 'length', labelTypography: 'typography',
@@ -46,10 +49,10 @@ export const NAV_ITEM = {
         radius: roleLadder(['radius-xs', 'radius-sm', 'radius', 'radius-lg', 'radius-xl']),
         labelTypography: roleLadder(['text-xs', 'text-sm', 'text-base', 'text-base', 'text-lg']),
         bg: 'transparent',
-        'bg-hover': 'bg-subtle',
-        'bg-active': 'preset-primary-subtle',
-        fg: 'fg',
-        'fg-active': 'preset-primary-text',
+        'bg-hover': { text: 'bg-subtle', solid: 'brand', default: 'bg-subtle' },
+        'bg-active': { text: 'preset-primary-subtle', solid: 'brand', default: 'preset-primary-subtle' },
+        fg: { text: 'fg', solid: 'solid-text', default: 'fg' },
+        'fg-active': { text: 'preset-primary-text', solid: 'solid-text', default: 'preset-primary-text' },
         'fg-disabled': 'fg-disabled',
     },
     // Active takes the brand text and fill; disabled is declared last, so it wins.

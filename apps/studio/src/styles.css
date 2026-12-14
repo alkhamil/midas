@@ -3779,7 +3779,7 @@ body.view-only #file-name::after { content: " · View only"; color: var(--muted)
 .warning-icon { flex: none; width: 14px; height: 14px; color: var(--warning) }
 .warning-icon svg { width: 14px; height: 14px; display: block }
 .play-overlay { position: fixed; inset: 0; z-index: 1000; overflow: hidden; color: #fff; background: #1e1e20 }
-.play-viewport { position: absolute; inset: 0; display: flex; justify-content: center; align-items: flex-start; overflow: auto }
+.play-viewport { position: absolute; inset: 0; display: flex; justify-content: safe center; align-items: flex-start; overflow: auto }
 .play-sizer { position: relative; flex: none }
 .play-stage { position: absolute; left: 0; top: 0 }
 .play-topbar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: rgba(30,30,32,0.92); transition: opacity 0.3s, visibility 0.3s }

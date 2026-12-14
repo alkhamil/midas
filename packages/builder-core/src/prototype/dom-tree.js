@@ -10,7 +10,7 @@
 // Anything the DOM does not draw is listed in `unsupported`, never drawn silently: a boolean group with no stored result, masks inside an
 // auto layout, image fills on vector layers and effects with no DOM form (glass).
 import { TEMPLATES, variableProps } from '../behavior-engine/registry.js';
-import { cssVarOf } from '../behavior-engine/tokens.js';
+import { cssVarOf, THEME_COLLECTION } from '../behavior-engine/tokens.js';
 import { emptySlotFloor, slotHolderLayout } from '../behavior-engine/content-slots.js';
 import { glyphFillRuleAttr, glyphPathD } from '../behavior-engine/glyphs.js';
 import { resolveMode } from '../behavior-engine/modes.js';
@@ -281,7 +281,7 @@ function templateOf(n, scope) {
     if (!template) return null;
     if (!scope.styles.has(template.id)) {
         const name = componentNameOf(template);
-        const generated = generateComponent(template, binding, scope.variables, name, master, scope.childrenOf);
+        const generated = generateComponent(template, binding, scope.variables, name, master, scope.childrenOf, { themes: true });
         if (!generated.files) {
             scope.problems.push(...generated.problems.map(p => ({ ...p, nodeId: n.id })));
             return undefined;
@@ -330,6 +330,9 @@ function renderTemplate(n, template, parent, scope) {
         // The element's tag may follow a mode (a Title's level): the mode's name picks it, never its id.
         if (template.element.tagBy?.prop === dim) tag = elementTagOf(template, collection?.modes.find(m => m.id === attrs[`data-${dim}`])?.name);
     }
+    // The theme: the instance's mode of the theme collection (its own, its parents', the page's), which the stylesheet's `[data-theme]` rules follow.
+    const themeCollection = (scope.variables.collections || []).find(c => c.name === THEME_COLLECTION && (c.modes?.length ?? 0) > 1);
+    if (themeCollection) attrs['data-theme'] = resolveMode(themeCollection, n, scope.byId, scope.pageVarModes) ?? '';
     const props = resolveProps(template, n.behavior?.props ?? {});
     // The layout, gap and width props reach the stylesheet's rules as the export gives them: a data attribute and custom properties on the root.
     const fields = fieldStyleOf(template, props, scope.assets);

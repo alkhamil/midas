@@ -241,6 +241,12 @@ Status (2026-12-13, keputusan user untuk lebar persen: rasio di sync): template 
 - Time Panel: kolom jam, menit, detik berisi Time Option bernomor (00 sampai 23 dan 59), tinggi kolom tetap dan dapat digulir; Now dan OK; di Play pilihan menulis `HH:mm:ss` ke field, kolom digulir ke pilihannya saat dibuka atau Now, Now memilih jam sekarang, OK menutup.
 - Date Picker dan Time Picker: trigger (teks, ikon) yang membuka popup berisi Calendar atau Time Panel; tanggal, rentang ("a – b") dan jam ditulis ke teks trigger di Play, Time Panel di sebelah Calendar menambah jam (showTime). Status default | error, Appearance box | underline (underline hanya sisi bawah, tanpa radius dan fill), tombol clear (Clearable; mengosongkan tanggal, jam, dan pilihan kalender, placeholder kembali; export melaporkan `onClear`), Disabled, Read only. Belum: Min dan Max pada picker (milik Calendar), label dan hint (milik FormItem).
 
+**Batch P1-H: Layout dan navigasi WDS, diserap dari Modula (2026-12-15)**
+
+Keputusan user: PageHeader, SectionHeader, SideNavbar, FileUpload, TableToolbar, Table, Profile, NavItem, ChipInput dibuat atau diperbaiki mengikuti halaman Modula (struktur dan prop dari Modula, nilai dari variabel Midas, animasi, wave, dan fokus dari antd). Header (`antd-header`) diganti PageHeader. Tab mendapat slot badge. Tema Light | Dark adalah mode koleksi Semantic yang dipilih lewat baris Mode di tab Behavior untuk semua komponen. NavItem mendapat Variant `text | solid` seperti Button (bukan Appearance); latar SideNavbar gelap memakai `brand-active`, tanpa role baru.
+
+Status (2026-12-15): baris Mode (Play dan canvas lewat mode node; export belum), dan Variant NavItem sudah ada. Belum: PageHeader (menggantikan Header, Layout, tes dan registry ikut), SectionHeader, badge di Tab, Profile, SideNavbar, FileUpload (+ File Card), TableToolbar (Filter, Drawer, state filtered), Table (header putih/abu, hover dan selected, kolom checkbox, loading, view kosong/error, kolom aksi, sticky), ChipInput, CellValue. Dari Modula yang belum ada dan masuk P2: OtpInput, PinInput, QuantitySelector, CompactSelect, ActivityFeed, MiniTable, StatCard, FilterBar; P3: Chart, Leaderboard, GoalCard.
+
 **Batch P1-G: Progress, Timeline, Tree, diserap dari Modula (2026-12-13)**
 
 Naik dari P2 dengan alasan P1-D: bilah kemajuan, riwayat aktivitas, dan hirarki dipakai di modul CMS.

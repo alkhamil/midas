@@ -9,7 +9,7 @@ import { resolveProps } from './instance-props.js';
 import { popupBoxOf, popupPlacementOf, NODE_FIELDS, NODE_PROPERTIES, LOADING_OPACITY, dismissKeyOf, elementTagOf, textDecorationOf, textPropOfKey, alignValuesOf, enumAttrOf, canvasPartsOf, fieldWritersOf, localAttrOf, maskUnlessOf, placeholderPartOf, stateAttributesOf, targetKindOf, toggleStatesOf } from './display.js';
 import { pathCommands, svgPathD } from '../geometry/shapes.js';
 import { boxesOf, controlOf, iconDefsOf, placementsOfDef, slotDefsOf, swapDefsOf } from './anatomy.js';
-import { cssVarOf, splitColor, tokenValueOf } from './tokens.js';
+import { cssVarOf, splitColor, THEME_COLLECTION, tokenValueOf } from './tokens.js';
 import { glyphFillRuleAttr, glyphPathD } from './glyphs.js';
 import { commitNumber, resizeHeight, resizeLimits, startResizeDrag } from '../prototype/press.js';
 import { nextOption } from '../prototype/popup.js';
@@ -1560,7 +1560,7 @@ function fillOverrideRules(template) {
         return `.${template.id}[data-${key}Fill]${target} {\n  background: var(--${template.id}-${key}Fill);\n}\n`;
     });
 }
-function stylesheet(template, binding, variables, problems, master, childrenOf) {
+function stylesheet(template, binding, variables, problems, master, childrenOf, options = {}) {
     const dims = variableProps(template).map(([prop]) => prop);
     /** @type {Record<string, string[]>} */
     const modes = {};
@@ -1588,19 +1588,19 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
     }
     const { disabledState } = template.element;
     const defaults = resolveProps(template, {});
-    for (const combo of combos) {
-        const selector = `.${template.id}${dims.map(dim => `[data-${dim}="${combo[dim]}"]`).join('')}`;
-        const base = previewOf(template, binding, combo, variables, defaults, 'default');
-        for (const u of base.unresolved) problems.push({ ...u, ...combo });
-        if (Object.keys(base.vars).length) blocks.push(`${selector} {\n${declarations(base.vars)}}\n`);
-        // A studio preview (studioPreviews) is the canvas's view only: Play and the export never draw it.
-        for (const state of [...Object.keys(template.persistentStates).filter(name => !template.persistentStates[name].as || template.persistentStates[name].inert === true), ...Object.keys(template.previewStates).filter(s => !(template.studioPreviews ?? []).includes(s))]) {
+    // A studio preview (studioPreviews) is the canvas's view only: Play and the export never draw it.
+    const stateNames = [...Object.keys(template.persistentStates).filter(name => !template.persistentStates[name].as || template.persistentStates[name].inert === true), ...Object.keys(template.previewStates).filter(s => !(template.studioPreviews ?? []).includes(s))];
+    /** The tokens a state draws with, in the modes `modesNow`. */
+    const changedOf = (state, modesNow) => {
+        const persistent = template.persistentStates[state];
+        return persistent
+            ? previewOf(template, binding, modesNow, variables, { ...defaults, [persistent.prop]: true }, 'default').vars
+            : previewOf(template, binding, modesNow, variables, template.previewRequires?.[state] ? { ...defaults, [template.previewRequires[state]]: true } : defaults, state).vars;
+    };
+    /** The rules of one state under `selector`: `delta` is what the state changes. */
+    const emitState = (state, selector, delta) => {
             const pseudo = pseudoOf(template, state);
             const persistent = template.persistentStates[state];
-            const changed = persistent
-                ? previewOf(template, binding, combo, variables, { ...defaults, [persistent.prop]: true }, 'default').vars
-                : previewOf(template, binding, combo, variables, template.previewRequires?.[state] ? { ...defaults, [template.previewRequires[state]]: true } : defaults, state).vars;
-            const delta = Object.fromEntries(Object.entries(changed).filter(([name, value]) => base.vars[name] !== value));
             // The interaction switch reads the active variable, so status and mode colours fall out of the mode
             // blocks; only the rest colour is resolved. Schema-driven: any template declaring the token pair.
             const restVar = cssVarOf(template.id, 'outline-color');
@@ -1618,7 +1618,7 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
             const noDisabled = wrapperTarget ? [':not(:has(:disabled))', ...inertPseudosOf(template).map(p => `:not(:has(${p}))`)].join('') : notDisabledOf(template);
             // A marker state (strong, code) says how the text looks, not what it is doing: a disabled element keeps it, so it carries no disabled guard.
             const guard = state === disabledState || persistent?.marker === true || persistent?.inert === true ? '' : `${noDisabled}${blockedGuard}`;
-            if (!Object.keys(delta).length) continue;
+            if (!Object.keys(delta).length) return;
             // A preview state does not apply while a state the root says as an attribute replaces the tokens it changes (the checked look wins over hover).
             const replaced = persistent ? '' : stateAttributesOf(template).filter(a => Object.keys(template.persistentStates[a.state].tokens).some(base => Object.hasOwn(template.previewStates[state] ?? {}, base))).map(a => `:not(${template.statePseudo[a.state]})`).join('');
             // A preview state gated by a boolean prop (Card's hover needs Hoverable) matches only while the root says the prop's attribute.
@@ -1630,6 +1630,27 @@ function stylesheet(template, binding, variables, problems, master, childrenOf) 
                 : pseudo === ':focus' || pseudo === ':focus-visible' ? [`${selector}:has(:focus-visible)${guard}`, `${selector}:focus-within${guard}`]
                 : [`${selector}${pseudo}${guard}`];
             for (const sel of sels) blocks.push(`${sel} {\n${declarations(delta)}}\n`);
+    };
+    for (const combo of combos) {
+        const selector = `.${template.id}${dims.map(dim => `[data-${dim}="${combo[dim]}"]`).join('')}`;
+        const base = previewOf(template, binding, combo, variables, defaults, 'default');
+        for (const u of base.unresolved) problems.push({ ...u, ...combo });
+        if (Object.keys(base.vars).length) blocks.push(`${selector} {\n${declarations(base.vars)}}\n`);
+        for (const state of stateNames) emitState(state, selector, Object.fromEntries(Object.entries(changedOf(state, combo)).filter(([name, value]) => base.vars[name] !== value)));
+    }
+    // The theme: the first mode of the theme collection is what the rules above read; each other mode adds the values that differ from it, on the root that says its mode
+    // (`data-theme`, written by Play from the node's resolved mode). A state's rule repeats what it changes in that mode, and what the mode changes under it.
+    const themeCollection = options.themes ? (variables.collections || []).find(c => c.name === THEME_COLLECTION && (c.modes?.length ?? 0) > 1) : undefined;
+    const differs = (a, b) => Object.fromEntries(Object.entries(a).filter(([name, value]) => b[name] !== value));
+    for (const theme of (themeCollection?.modes ?? []).slice(1).map(m => m.id)) for (const combo of combos) {
+        const selector = `.${template.id}${dims.map(dim => `[data-${dim}="${combo[dim]}"]`).join('')}[data-theme="${theme}"]`;
+        const now = { ...combo, [themeCollection.id]: theme }, first = { ...combo, [themeCollection.id]: themeCollection.modes[0].id };
+        const base = previewOf(template, binding, now, variables, defaults, 'default').vars;
+        const baseDelta = differs(base, previewOf(template, binding, first, variables, defaults, 'default').vars);
+        if (Object.keys(baseDelta).length) blocks.push(`${selector} {\n${declarations(baseDelta)}}\n`);
+        for (const state of stateNames) {
+            const drawn = changedOf(state, now);
+            emitState(state, selector, { ...differs(drawn, base), ...differs(drawn, changedOf(state, first)) });
         }
     }
     // A hiding state takes the root out of Play and the export while it holds (the canvas keeps the node).
@@ -1726,16 +1747,17 @@ function tagMapOf(template, binding, variables) {
  * @param {string} name the component name, e.g. `Button`
  * @param {any} master the master's node: the root's layout comes from its fields
  * @param {(id: string) => any[]} childrenOf how to reach the master's subtree, for the label layer
+ * @param {{ themes?: boolean }} [options] `themes`: the stylesheet also carries the rules of every theme mode but the first (Play); the export is not themed
  * @returns {{ files: Record<string, string> | null, problems: Record<string, unknown>[] }}
  */
-export function generateComponent(template, binding, variables, name, master, childrenOf) {
+export function generateComponent(template, binding, variables, name, master, childrenOf, options = {}) {
     if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) throw new Error(`"${name}" is not a component name`);
     if (!master) throw new Error('generateComponent needs the master node');
     if (typeof childrenOf !== 'function') throw new Error('generateComponent needs a childrenOf lookup');
     /** @type {any[]} */
     const problems = [];
     const jsx = componentSource(template, name, problems, partWidthOf(master, childrenOf), tagMapOf(template, binding, variables), imageTileBases(template, master, childrenOf));
-    const css = stylesheet(template, binding, variables, problems, master, childrenOf);
+    const css = stylesheet(template, binding, variables, problems, master, childrenOf, options);
     if (problems.length) return { files: null, problems };
     return { files: { [`${name}.${template.slots?.length ? 'tsx' : 'jsx'}`]: jsx, [`${name}.css`]: css }, problems: [] };
 }
