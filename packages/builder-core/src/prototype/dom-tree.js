@@ -715,7 +715,9 @@ function placement(n, parent, responsive) {
     const style = {};
     if (!parent) {
         // A top-level layer is its frame's size, unless it hugs its content (a component instance): then its content gives the size, as it does on the canvas.
-        if (responsive) Object.assign(style, { width: '100%', height: '100%' });
+        // Responsive fills the window with a top-level frame only; a top-level component instance keeps its own size (as in actual size), so a
+        // loose Button is not stretched over the window and its box and fill are not lost.
+        if (responsive && !n.isInstance) Object.assign(style, { width: '100%', height: '100%' });
         else Object.assign(style, ownSizingOf(n, 'h') === 'hug' ? {} : { width: `${n.w}px` }, ownSizingOf(n, 'v') === 'hug' ? {} : { height: `${n.h}px` });
     }
     else if (isAutoLayout(parent) && n.layoutPositioning !== 'absolute') {
