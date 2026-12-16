@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
+import { isolatedStage, measurePair, setProp, templateAlone } from './parity-helpers.mjs';
 
 /** Every state sets all of its props, so the order of the states does not matter. */
 const STATES = [
@@ -27,7 +27,17 @@ test('a created Toast measures the same on the canvas and in Play at every Size 
 
     const report = [];
     const failures = [];
-    const id = await createFromPanel(page, 'antd-toast');
+    // Built alone, not through Generate Design System: that keeps the page busy and the Play click never returns (AGENTS.md).
+    await templateAlone(page, 'button', { name: 'button' });
+    const id = await templateAlone(page, 'antd-toast', { name: 'Toast' });
+    // In a frame of its own, as the Design tab places it: Play starts at the frame that holds the selection (see template-parity).
+    await page.evaluate(id => window.midas.transaction('Frame the component', () => {
+        const doc = window.midas.doc; const inst = doc.get(id);
+        const w = Math.max(960, Math.round(inst.w) + 600), h = Math.max(360, Math.round(inst.h) + 480);
+        const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false, visible: true });
+        inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.refresh(); doc.touch(inst);
+    }), id);
+    await settle(page, 4);
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
     const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);

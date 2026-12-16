@@ -20,7 +20,7 @@ export const TOAST = {
         { id: 'icon', kind: 'icon', optional: true, managed: true },
         { id: 'content', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
         { id: 'label', name: 'Title', kind: 'text', parent: 'content', optional: true, managed: true, typography: 'label', shownWhen: { prop: 'label', empty: false } },
-        { id: 'description', kind: 'text', parent: 'content', optional: true, managed: true, typography: 'description', shownWhen: { prop: 'description', is: true } },
+        { id: 'description', kind: 'text', parent: 'content', optional: true, managed: true, fill: true, typography: 'description', shownWhen: { prop: 'description', is: true } },
         { id: 'actionBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', managed: true, shownWhen: { prop: 'action', is: true } },
         { id: 'closer', kind: 'frame', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', managed: true, shownWhen: { prop: 'closable', is: true } },
         { id: 'close', kind: 'icon', parent: 'closer', optional: true, managed: true },
