@@ -312,12 +312,12 @@ export async function measurePair(page, browser, id, label, pair, { outline = tr
  * Places a component in a frame of its own, as the Design tab does: Play starts at the frame that holds the selection, and a loose instance has none
  * (the Prototype panel's frame options and Play's header then miss it). The frame is sized to the component with room around it.
  */
-export async function frameComponent(page, id) {
-    await page.evaluate(id => window.midas.transaction('Frame the component', () => {
+export async function frameComponent(page, id, { fill = null } = {}) {
+    await page.evaluate(([id, fill]) => window.midas.transaction('Frame the component', () => {
         const doc = window.midas.doc; const inst = doc.get(id);
         const w = Math.max(960, Math.round(inst.w) + 600), h = Math.max(360, Math.round(inst.h) + 480);
-        const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: [], clip: true, component: false, visible: true });
+        const frame = doc.add({ id: `parity-frame-${id}`, type: 'frame', name: 'Parity', parentId: null, x: 0, y: 0, w, h, fills: fill ? [{ type: 'solid', color: fill, opacity: 1, visible: true }] : [], clip: true, component: false, visible: true, opacity: 1 });
         inst.parentId = frame.id; inst.x = Math.round((w - inst.w) / 2); inst.y = Math.round((h - inst.h) / 2); doc.refresh(); doc.touch(inst); // rebuilds the child index, as instantiate does
-    }), id);
+    }), [id, fill]);
     await settle(page, 4);
 }

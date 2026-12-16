@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
+import { frameComponent, templateAlone, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
 
 const STATES = [
     { name: 'plain', props: { hasIcon: false, iconPlacement: 'start', loading: false } },
@@ -22,8 +22,10 @@ test('a Button with and without an icon, and loading, measures the same on the c
     mkdirSync(ARTIFACTS, { recursive: true });
     const browser = await launchBrowser();
     t.after(() => browser.close());
-    const { page, errors } = await openImportedFile(browser, isolatedStage());
-    const id = await createFromPanel(page, 'button');
+    const { page, errors } = await openImportedFile(browser, isolatedStage({ allIcons: true }));
+    const id = await templateAlone(page, 'button', { name: 'button' });
+    // In a frame of its own: Responsive pins a loose instance to the window's corner, under Play's top bar.
+    await frameComponent(page, id, { fill: '#ffffff' });
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
     const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);
@@ -42,7 +44,9 @@ test('a Button with and without an icon, and loading, measures the same on the c
             await page.locator('[data-bp-prop="iconPlacement"]').first().selectOption(state.props.iconPlacement).catch(() => {});
             const label = `button ${mode.name} ${state.name}`;
             const pair = `pair-icon-${mode.name.toLowerCase()}-${state.name}`;
-            const m = await measurePair(page, browser, id, label, pair);
+            // The outline is the root's box (as strict-parity measures a Button).
+            const m = await measurePair(page, browser, id, label, pair, { outlineFromBox: true, matchBackdrop: true, // the label text's anti-aliasing differs about a pixel between the canvas and Play (AGENTS.md), so the text's share is allowed here, as Badge does
+                pixelShare: 0.04 });
             failures.push(...m.failures);
             if (m.rows) report.push({ label, rows: m.rows, unmapped: m.unmapped, diff: m.diff, edges: m.edges });
         }
