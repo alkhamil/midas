@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { frameComponent, templateAlone, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
 
 // Play clips the bottom of the frame at the item (the last thing in it), so the frame gets room below it, as Statistic and Search Field do.
 async function frameWithRoom(page, id, room) {
@@ -37,7 +37,9 @@ async function measureTemplate(t, template, states) {
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: `${template}.midas` }));
-    const id = await createFromPanel(page, template);
+    if (template === 'antd-menu') await templateAlone(page, 'antd-nav-item', { name: 'antd-nav-item' });
+    const id = await templateAlone(page, template, { name: template });
+    await frameComponent(page, id);
     await frameWithRoom(page, id, 200);
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
