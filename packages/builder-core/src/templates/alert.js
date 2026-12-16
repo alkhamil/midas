@@ -40,7 +40,7 @@ export const ALERT = {
         // The message and the description stack in one column, between the icon and the action.
         { id: 'content', kind: 'frame', layout: 'vertical', primaryAlign: 'start', counterAlign: 'start', fill: true },
         { id: 'label', name: 'Title', kind: 'text', parent: 'content', optional: true, managed: true, typography: 'label', shownWhen: { prop: 'label', empty: false } },
-        { id: 'description', kind: 'text', parent: 'content', optional: true, managed: true, typography: 'description', shownWhen: { prop: 'description', is: true } },
+        { id: 'description', kind: 'text', parent: 'content', optional: true, managed: true, fill: true, typography: 'description', shownWhen: { prop: 'description', is: true } },
         // The action sits right of the message block, before the close: a box of its own that holds the Action slot.
         { id: 'actionBox', kind: 'frame', layout: 'horizontal', primaryAlign: 'center', counterAlign: 'center', managed: true, shownWhen: { prop: 'action', is: true } },
         // The close is an icon in a box of its own: the dismiss press takes the box out.
