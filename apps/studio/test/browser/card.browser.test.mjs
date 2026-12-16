@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { frameComponent, templateAlone, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
 
 /** Every state sets all of its props, so the order of the states does not matter. */
 const STATES = [
@@ -28,7 +28,10 @@ test('a created Card measures the same on the canvas and in Play at every Size a
 
     const report = [];
     const failures = [];
-    const id = await createFromPanel(page, 'antd-card');
+    await templateAlone(page, 'antd-link', { name: 'antd-link' });
+    await templateAlone(page, 'icon-button', { name: 'icon-button' });
+    const id = await templateAlone(page, 'antd-card', { name: 'antd-card' });
+    await frameComponent(page, id);
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
     const modes = await page.evaluate(sizeColl => window.midas.doc.data.variables.collections.find(c => c.id === sizeColl).modes, sizeColl);
