@@ -7,8 +7,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ARTIFACTS, ensureDevServers, inkIn, openImportedFile, launchBrowser, shotNode } from './harness.mjs';
-import { PAD, canvasTree, createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { ARTIFACTS, ensureDevServers, inkIn, openImportedFile, launchBrowser, shotNode, settle } from './harness.mjs';
+import { frameComponent, PAD, canvasTree, createFromPanel, templateAlone, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
 
 /** The canvas rectangle of a layer, in device pixels of the pair screenshot (the crop starts PAD CSS pixels outside the root). */
 const pairRect = (layer, dsf = 2) => ({ x: (PAD + layer.box.x) * dsf, y: (PAD + layer.box.y) * dsf, w: layer.box.w * dsf, h: layer.box.h * dsf });
@@ -20,14 +20,18 @@ test('Has Icon on with the library: the slot holds the library icon, draws ink i
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ icons: true, name: 'icon-default-stage.midas' }));
-    const id = await createFromPanel(page, 'button');
+    const id = await templateAlone(page, 'button');
+    await frameComponent(page, id);
     await setProp(page, 'hasIcon', true);
     const slot = await page.evaluate(id => window.midas.doc.children(id).find(c => c.behavior?.slot === 'iconStart'), id);
     assert.ok(slot, 'the start slot exists');
     const icon = await page.evaluate(slotId => window.midas.doc.children(slotId).map(c => c.name), slot.id);
     assert.deepEqual(icon, ['Icon/check'], 'the slot holds the library icon');
 
-    const m = await measurePair(page, browser, id, 'button with the library icon', 'pair-icon-default-start');
+    // The fonts settle before the canvas measures the label (a canvas label measured on the fallback face is narrower than Play's); the outline is the root's box.
+    await page.evaluate(() => document.fonts.ready);
+    await settle(page, 8);
+    const m = await measurePair(page, browser, id, 'button with the library icon', 'pair-icon-default-start', { outlineFromBox: true, matchBackdrop: true, pixelShare: 0.04 });
     assert.deepEqual(m.failures, [], 'the canvas and Play keep the gate');
     const canvas = await canvasTree(page, id);
     const layer = canvas.find(n => n.name === 'iconStart');
