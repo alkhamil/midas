@@ -261,21 +261,24 @@ Status (2026-12-13): template dan tes unit ada (`batch4.test.js`), browser parit
 
 ### 4.1a Status parity P1 (2026-12-16)
 
-Parity dijalankan per file (`npm run test:browser -- test/browser/<file>`), dengan komponen dibangun lewat `templateAlone` (bukan Generate Design System, lihat AGENTS.md). Sudah lulus dibangun ulang: Toast (`toast.browser.test.mjs`, commit dc115e6c). Yang lain di tabel ini belum lulus setelah konversi ke `templateAlone`; hasil lama dengan Generate Design System tidak dipakai sebagai bukti.
+Parity dijalankan per file (`MIDAS_STUDIO_PORT=5180 npm run test:browser -- test/browser/<file>`; port 5174 dipakai proses VibeDesign), komponen dibangun lewat `templateAlone` dengan frame sendiri (`frameComponent`), bukan Generate Design System (AGENTS.md).
 
 | Komponen | Status | Catatan |
 |---|---|---|
-| Alert | Belum | Konsol 503 saat ukur; uji ulang setelah fix description fill |
-| Card | Belum | Canvas dan Play beda |
-| Icon Button / Button icon states | Belum | Timeout menunggu `.play-overlay.chrome-hidden` |
-| Icon default | Belum | Timeout `waitForSelector` |
-| Layout (Header, Content, Footer, Layout) | Belum | Canvas dan Play beda |
-| Menu dan Nav Item | Belum | Timeout `selectOption` (pemilih mode) |
-| Pagination dan Table Toolbar | Belum | Timeout `selectOption` |
-| Paragraph | Belum | Timeout `selectOption` |
-| Skeleton | Belum | Timeout `selectOption` |
-| Spin, Empty, Statistic, Switch | Belum | Canvas dan Play beda |
-| Tabs | Belum | Timeout `selectOption` |
+| Toast | Lulus (commit dc115e6c) | Deskripsi mengisi kolom; xl sama dengan Play |
+| Card | Lulus (b9745bc0) | |
+| Menu dan Nav Item | Lulus (cfbb22dd) | |
+| Skeleton | Lulus (8701c68a) | |
+| Alert | Lulus (37d00fc3) | Gap deskripsi masuk `STATE_PROPS`; outline dari kotak root |
+| Icon Default | Lulus (f95b77f5) | Tes Generate Design System tetap `createFromPanel` |
+| Icon States (Button) | Lulus (ae7bd759) | Frame tanpa `opacity` membuat kanvas NaN; teks 4% |
+| Tabs | Belum | Di xs kanvas membuang padding horizontal tab (±3,3 px tiap sisi), Play tidak |
+| Tabs Options | Belum | Prop `indicatorFixed` sudah diganti `indicatorSize: 'custom'`; belum dijalankan ulang |
+| Pagination dan Table Toolbar | Belum | Prop `position` Pagination diganti `page`/`pageCount`; belum dijalankan ulang |
+| Layout (Header, Content, Footer, Layout) | Belum | Sider dan Header dibangun dulu; no-footer masih beda 56 px; belum dijalankan ulang |
+| Paragraph | Belum | Ellipsis + Expand md 2,6% piksel |
+| Spin Types | Belum | Ring Dot sm 4,3% piksel |
+| Spin, Empty, Statistic, Switch | Belum | Statistic sm 3,7–7,1% piksel; belum dijalankan ulang |
 | Text, Title, Link | Terbuka | Di-skip (glyph) |
 | FormItem | Tidak ada suite | Perlu suite baru |
 | PageHeader, SectionHeader, SideNavbar, Profile, FileUpload, ChipInput, CellValue | Belum dibuat | Lihat 4.1 Batch P1-H |
