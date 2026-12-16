@@ -259,6 +259,27 @@ Naik dari P2 dengan alasan P1-D: bilah kemajuan, riwayat aktivitas, dan hirarki 
 
 Status (2026-12-13): template dan tes unit ada (`batch4.test.js`), browser parity belum. Progress: rel dengan bagian terisi selebar bagian dari nilainya (`ratio` Slider tanpa thumb: `thumb` opsional, seluruh rel adalah ruangnya), Status normal | success | error mewarnai isi, Size tinggi rel; tanpa teks info. Timeline: kolom Timeline Item (tiga di awal, Plus menambah), tiap item titik berwarna (Color default | success | error), konektor ke item berikutnya (matikan di item terakhir), judul dan deskripsi. Tree: kolom Tree Node (empat di awal, yang pertama terpilih, eksklusif), Level l1 sampai l4 menggeser baris (indent), chevron saat punya anak. Belum: Tree tidak melipat (turunan adalah baris di bawahnya), tidak ada checkbox di node, kolom Progress tidak punya teks persen atau tipe lingkaran.
 
+### 4.1a Status parity P1 (2026-12-16)
+
+Parity dijalankan per file (`npm run test:browser -- test/browser/<file>`), dengan komponen dibangun lewat `templateAlone` (bukan Generate Design System, lihat AGENTS.md). Sudah lulus dibangun ulang: Toast (`toast.browser.test.mjs`, commit dc115e6c). Yang lain di tabel ini belum lulus setelah konversi ke `templateAlone`; hasil lama dengan Generate Design System tidak dipakai sebagai bukti.
+
+| Komponen | Status | Catatan |
+|---|---|---|
+| Alert | Belum | Konsol 503 saat ukur; uji ulang setelah fix description fill |
+| Card | Belum | Canvas dan Play beda |
+| Icon Button / Button icon states | Belum | Timeout menunggu `.play-overlay.chrome-hidden` |
+| Icon default | Belum | Timeout `waitForSelector` |
+| Layout (Header, Content, Footer, Layout) | Belum | Canvas dan Play beda |
+| Menu dan Nav Item | Belum | Timeout `selectOption` (pemilih mode) |
+| Pagination dan Table Toolbar | Belum | Timeout `selectOption` |
+| Paragraph | Belum | Timeout `selectOption` |
+| Skeleton | Belum | Timeout `selectOption` |
+| Spin, Empty, Statistic, Switch | Belum | Canvas dan Play beda |
+| Tabs | Belum | Timeout `selectOption` |
+| Text, Title, Link | Terbuka | Di-skip (glyph) |
+| FormItem | Tidak ada suite | Perlu suite baru |
+| PageHeader, SectionHeader, SideNavbar, Profile, FileUpload, ChipInput, CellValue | Belum dibuat | Lihat 4.1 Batch P1-H |
+
 ### 4.2 Kenapa Table dan Select tetap P1 walau susah
 
 Karena frekuensi dan ketergantungan menang atas kompleksitas.
