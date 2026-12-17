@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { ARTIFACTS, ensureDevServers, openImportedFile, launchBrowser, settle } from './harness.mjs';
-import { createFromPanel, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
+import { frameComponent, templateAlone, isolatedStage, measurePair, setProp } from './parity-helpers.mjs';
 
 const STATES = [
     { name: 'ellipsis-expand', props: { ellipsis: true, expandable: true, copyable: false } },
@@ -35,7 +35,9 @@ test('a created Paragraph with Ellipsis and Expand, and with Copyable, measures 
     t.after(() => browser.close());
     const { page, errors } = await openImportedFile(browser, isolatedStage({ name: 'antd-paragraph-parity.midas' }));
 
-    const id = await createFromPanel(page, 'antd-paragraph');
+    const id = await templateAlone(page, 'antd-paragraph');
+
+    await frameComponent(page, id);
     await frameWithRoom(page, id, 200);
     const master = await page.evaluate(id => window.midas.doc.get(window.midas.doc.get(id).sourceId), id);
     const sizeColl = master.behavior.variables.size;
@@ -47,11 +49,14 @@ test('a created Paragraph with Ellipsis and Expand, and with Copyable, measures 
         for (const mode of modes) {
             await page.locator('[data-inspector-tab="design"]').click();
             await page.selectOption(`select[data-var-mode="${sizeColl}"]`, mode.id);
+            // The canvas measures the paragraph's face when it is requested, so the faces of this Size settle before it measures (as Icon Default does).
             await page.evaluate(() => document.fonts.ready);
-            await settle(page, 6);
+            await page.evaluate(() => document.fonts.load('400 14px Inter', 'Aa'));
+            await settle(page, 12);
             const label = `antd-paragraph ${state.name} ${mode.name}`;
             const pair = `pair-antd-paragraph-${state.name}-${mode.name.toLowerCase()}`;
-            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true });
+            // The text's anti-aliasing is the rasterizer's residue (AGENTS.md: a label may carry 4%), as Badge and Icon Default allow.
+            const m = await measurePair(page, browser, id, label, pair, { outline: false, matchBackdrop: true, pixelShare: 0.04 });
             failures.push(...m.failures);
         }
     }

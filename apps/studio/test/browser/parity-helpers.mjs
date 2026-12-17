@@ -181,6 +181,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
     await page.waitForFunction(() => { const s = document.querySelector('.play-overlay .play-stage'); return !!s && (s.style.transform === '' || s.style.transform === 'none'); });
     await settle(page, 6);
     await page.evaluate(() => document.getAnimations().forEach(anim => anim.cancel()));
+    // The pixels are compared at rest: the canvas draws no animation, so Play has none either (loops, pulses and spins are switched off; transitions are left as they are, switching them off moved a text label's measure).
+    await page.evaluate(() => { const st = document.createElement('style'); st.id = 'parity-rest'; st.textContent = '.play-overlay *, .play-overlay *::before, .play-overlay *::after { animation: none !important; }'; document.head.append(st); });
     const measured = await page.evaluate(rootId => {
         const overlay = document.querySelector('.play-overlay');
         const rootEl = overlay.querySelector(`[data-node-id="${rootId}"]`);
@@ -209,6 +211,8 @@ export async function playTree(page, rootId, name, clipSize = null, background =
         const r = await page.locator(`.play-overlay [data-node-id="${rootId}"]`).boundingBox();
         await page.screenshot({ path: resolve(ARTIFACTS, `${name}-play.png`), clip: { ...integerClip({ x: r.x, y: r.y, w: r.width, h: r.height }, pad), ...(clipSize ? { width: clipSize.width, height: clipSize.height } : {}) } });
     }
+    // The rest style is for this measurement only: a later Play run (the Spin test reads motion) animates again.
+    await page.evaluate(() => document.getElementById('parity-rest')?.remove());
     // Esc closes Play: the close button is hidden with the chrome.
     await page.keyboard.press('Escape');
     // A dialog with Close on Esc takes the first Escape out of the frame, so Play closes on the second (it closes only when no element was dismissed).
